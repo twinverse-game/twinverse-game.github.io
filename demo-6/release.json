@@ -70,7 +70,7 @@
     "assets/volumetricLightingRenderVolume.vertex-DfrChTm1.js": "789ceb6822d1b5fd1a5e7708b9c333d18059aceb05b0f35cff7f91dbebccb8e6",
     "assets/webAudioBus-CYa8gAS8.js": "acc925d61a499e87a1208b029d9e134b63a4123fdd84e33e0cfc72a2d1d7e80b",
     "assets/webAudioMainBus-BEpN7pUm.js": "aedea2858ea4043159aa9272d1713778d0af0d5db0ba1696bee7a4d2dcb64843",
-    "index.html": "f3e24d1bfabea66081c60f555ea5abfc0b0dda455039880223857d4741b7efe4",
+    "index.html": "c8ab455b203e1350a4916330d629f289fe6e892d6b86c8d7e7181ecc16cd1d26",
     "assets/ignazio-arcade-r1-walk.webp": "434e93986c461e8a14166a1cace0df375463b88d685ce67e33649ae8f5ab6d3e",
     "assets/ignazio-arcade-r1.js": "e50ca09a81007b71efa7f94c73d855fb677bfcbf43f500150526e44dd1afebf4",
     "assets/ignazio-arcade-r1-action.webp": "72d04547616d8475874ec2f8deb8a2e08a3672f1da2103b7b7dffc38005b772a",
@@ -85,8 +85,12 @@
     "assets/evy-arcade-r1-actions.webp": "44a0628d189b2be6a9fda77596bbdbf6d321c0ffc77b5745690d643c225f0835",
     "assets/demo6-camera-r1.js": "777732c093858d3a2aefb744574a78c3b2dc4d59987619fd3b423a030100d9a3",
     "assets/camera-facing-r1.js": "7739fd29e1cb8ad018edaa68e63d790cd08f5abbb75b528c21936e0f03668bfe",
-    "assets/evy-camera-r1-render.js": "e8f20be383d5aed6028118017fc04c1802633d69f2852682db387bc300ac435d"
+    "assets/evy-camera-r1-render.js": "e8f20be383d5aed6028118017fc04c1802633d69f2852682db387bc300ac435d",
+    "assets/demo6-station-portal-r1.js": "3e74bc46f51ca4e06ebca2d0b0173cbd729f867d60048e330cb93c859805368f",
+    "assets/corridor-r1.js": "7ddd7a5a79dfa25ced9626f740d60ba48a4106c6176c9fc735ff89abd78fe7ca",
+    "assets/porthole-r1.js": "d28b9ece62a5ad6ff1687499c4eec548d411c9d60e06fc7ac7a149086928f765",
+    "assets/dimension-door-r1.js": "02662f6ec04c847517c9123c832a57cebb342ac3b2147d2d81f98226b2f2250c"
   },
-  "overlayRevision": "demo6-camera-facing-r1",
-  "basePagesCommit": "76a993fb4c9c958fd35061f00e47776928c0ff01"
+  "overlayRevision": "demo6-station-portal-r1",
+  "basePagesCommit": "18ee97b431dd0bf296ec6448dc29af1c4a59c6c1"
 }
