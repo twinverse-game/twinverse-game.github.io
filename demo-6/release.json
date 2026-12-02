@@ -70,6 +70,12 @@
     "assets/volumetricLightingRenderVolume.vertex-DfrChTm1.js": "789ceb6822d1b5fd1a5e7708b9c333d18059aceb05b0f35cff7f91dbebccb8e6",
     "assets/webAudioBus-CYa8gAS8.js": "acc925d61a499e87a1208b029d9e134b63a4123fdd84e33e0cfc72a2d1d7e80b",
     "assets/webAudioMainBus-BEpN7pUm.js": "aedea2858ea4043159aa9272d1713778d0af0d5db0ba1696bee7a4d2dcb64843",
-    "index.html": "65530238d3a054ad11d7cb523b01447c9eeb2e3ba6c7ae1a138fa335cc780651"
-  }
+    "index.html": "8b0a1fcfde4b688164f4efb3ad51e12e9dd7c79de0f3e63601a857ca1b0099a1",
+    "assets/ignazio-arcade-r1-walk.webp": "434e93986c461e8a14166a1cace0df375463b88d685ce67e33649ae8f5ab6d3e",
+    "assets/ignazio-arcade-r1.js": "e50ca09a81007b71efa7f94c73d855fb677bfcbf43f500150526e44dd1afebf4",
+    "assets/ignazio-arcade-r1-action.webp": "72d04547616d8475874ec2f8deb8a2e08a3672f1da2103b7b7dffc38005b772a",
+    "assets/ignazio-arcade-r1-idle.webp": "4afd30c8c1e62577726d5fb5567a849a57fe36d504cf1bfd6138289b57a322ee"
+  },
+  "overlayRevision": "demo6-ignazio-arcade-r1",
+  "basePagesCommit": "80e406cd4b59bd49e8c94c60fbc80a5e14778cba"
 }
