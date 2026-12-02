@@ -70,13 +70,20 @@
     "assets/volumetricLightingRenderVolume.vertex-DfrChTm1.js": "789ceb6822d1b5fd1a5e7708b9c333d18059aceb05b0f35cff7f91dbebccb8e6",
     "assets/webAudioBus-CYa8gAS8.js": "acc925d61a499e87a1208b029d9e134b63a4123fdd84e33e0cfc72a2d1d7e80b",
     "assets/webAudioMainBus-BEpN7pUm.js": "aedea2858ea4043159aa9272d1713778d0af0d5db0ba1696bee7a4d2dcb64843",
-    "index.html": "404cb2965fa8b47786b1359364314d114bf71344af3ea4e3518a6a642c4e17b1",
+    "index.html": "35d1af26793834efe4abad0f5f237c7eca9852b42c5afe7bcab6b01d79b8dcc0",
     "assets/ignazio-arcade-r1-walk.webp": "434e93986c461e8a14166a1cace0df375463b88d685ce67e33649ae8f5ab6d3e",
     "assets/ignazio-arcade-r1.js": "e50ca09a81007b71efa7f94c73d855fb677bfcbf43f500150526e44dd1afebf4",
     "assets/ignazio-arcade-r1-action.webp": "72d04547616d8475874ec2f8deb8a2e08a3672f1da2103b7b7dffc38005b772a",
     "assets/ignazio-arcade-r1-idle.webp": "4afd30c8c1e62577726d5fb5567a849a57fe36d504cf1bfd6138289b57a322ee",
-    "assets/ignazio-arcade-r2.js": "830038ba95623a355b52c1e76aea1f4d87de4929e41bd194a9ad4955b7d57b8d"
+    "assets/ignazio-arcade-r2.js": "830038ba95623a355b52c1e76aea1f4d87de4929e41bd194a9ad4955b7d57b8d",
+    "assets/twinverse-grapple-r1-director.js": "1ee3bc9caaf495f897471df1acdf80f03d0593f3625a2c9b2a70b6d23e93a582",
+    "assets/evy-arcade-r1-idle.webp": "d1ca673e824968bb8fb7a5a6d0b5c29b15e11a6e3b4a5ff7a4dbf1d9693b2006",
+    "assets/evy-arcade-r1-walk.webp": "f9b29e9d3a5f75ccb69cbc93e103e7f42bde84d138bcbdec2414e168b6a9e863",
+    "assets/twinverse-grapple-r1-adapter.js": "0643fbe2314e9d29a20c600071f6add4f214cdb9795c6966eae2c1c5c9014889",
+    "assets/evy-arcade-r1-render.js": "88b145cbfa4a4adf0df07625aacbdf507ab14b9ed087a5b96d5e857fe91cf207",
+    "assets/evy-arcade-r1.js": "fbc108ab04e7c2985f11a28f99c62aebfe3962e2529d86554a87bcd139fd7a08",
+    "assets/evy-arcade-r1-actions.webp": "44a0628d189b2be6a9fda77596bbdbf6d321c0ffc77b5745690d643c225f0835"
   },
-  "overlayRevision": "demo6-ignazio-arcade-r2",
-  "basePagesCommit": "80e406cd4b59bd49e8c94c60fbc80a5e14778cba"
+  "overlayRevision": "demo6-evy-grapple-r1",
+  "basePagesCommit": "96f66d8668b826cb9b7be4f684ac36c1a1bedc05"
 }
