@@ -67,3 +67,23 @@ body:is([data-intro-state=room],[data-intro-state=inspect],[data-intro-state=str
 @media (max-width:570px){#diegetic-frame{padding-inline:4px}#hud{left:6px;right:6px}#mini{right:6px}#caption,#hint{max-width:90%}}
 @media (max-height:430px){#console-shell{padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px}#diegetic-frame{grid-template-rows:minmax(0,1fr) 19px}#game-window .title-card,#game-window .panel{padding-block:14px}}
 #chapter{display:block;align-content:center;min-width:0}
+
+/* Classic portable-console cross, with a continuous two-axis zone beneath it. */
+:root{--console-shell:#bbbbb5}
+#console-shell{background:var(--console-shell)}
+#controls{background:var(--console-shell);border-top:1px solid #83847e;box-shadow:inset 0 1px 0 #f2f1e7;justify-content:space-between}
+#controls .console-buttons>div{color:#254d5b}
+#controls .console-buttons>div:last-child{color:#593b0e}
+#controls .console-info{background:#a7a8a0;border-color:#898b84;box-shadow:inset 0 1px 4px #53575325}
+#controls .console-info strong{color:#35332a}
+#controls #keys{color:#393d37;text-shadow:none}
+.analog-cross{width:clamp(94px,13vw,132px);height:auto;aspect-ratio:1;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+.analog-cross:active{cursor:grabbing}
+.analog-cross svg{width:100%;height:100%;pointer-events:none;transform:translate(var(--tilt-x,0),var(--tilt-y,0));filter:drop-shadow(0 3px 1px #3438318a)}
+.analog-cross .cross-rim{fill:#282b2d;stroke:#1c1e20;stroke-width:3}
+.analog-cross .cross-edge{fill:#3d4143;stroke:#555958;stroke-width:1.5;stroke-linejoin:round}
+.analog-cross .cross-dish{fill:#343839;stroke:#2c3031;stroke-width:1.6}
+.analog-cross .arm{fill:#929694}
+.analog-cross[data-active~="top"] .top,.analog-cross[data-active~="bottom"] .bottom,.analog-cross[data-active~="left"] .left,.analog-cross[data-active~="right"] .right{fill:#f4d18c}
+@media (orientation:portrait){.analog-cross{width:min(37vw,142px)}#controls .directions{margin-left:clamp(8px,6vw,32px)}#controls .console-buttons{margin-right:clamp(8px,6vw,30px)}}
+@media (max-height:430px) and (orientation:landscape){.analog-cross{width:94px}}

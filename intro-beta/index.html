@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r4">
+<link rel="stylesheet" href="./intro.css?v=r5">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -51,11 +51,14 @@
  </div>
  <section id="controls" aria-label="Plancia Comandi Console Portatile" hidden>
   <div class="directions">
-   <div id="joystick" class="joystick" data-testid="virtual-joystick" aria-label="Joystick"><i></i><b></b></div>
-   <div class="pad" aria-label="Direzioni">
-    <button type="button" data-dir="up-left" aria-label="Su a sinistra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(-45deg)"><path d="M8 3 14 12H2Z"/></svg></button><button type="button" data-dir="up" aria-label="Su"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(0deg)"><path d="M8 3 14 12H2Z"/></svg></button><button type="button" data-dir="up-right" aria-label="Su a destra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(45deg)"><path d="M8 3 14 12H2Z"/></svg></button>
-    <button type="button" data-dir="left" aria-label="Sinistra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(-90deg)"><path d="M8 3 14 12H2Z"/></svg></button><span>8-DIR</span><button type="button" data-dir="right" aria-label="Destra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(90deg)"><path d="M8 3 14 12H2Z"/></svg></button>
-    <button type="button" data-dir="down-left" aria-label="Giù a sinistra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(-135deg)"><path d="M8 3 14 12H2Z"/></svg></button><button type="button" data-dir="down" aria-label="Giù"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(180deg)"><path d="M8 3 14 12H2Z"/></svg></button><button type="button" data-dir="down-right" aria-label="Giù a destra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(135deg)"><path d="M8 3 14 12H2Z"/></svg></button>
+   <div id="dpad" class="analog-cross" role="group" aria-label="Croce direzionale analogica. Tocca e trascina per muoverti. Su PC usa le frecce o WASD.">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+     <path class="cross-rim" d="M47 6H73Q80 6 80 13V40H107Q114 40 114 47V73Q114 80 107 80H80V107Q80 114 73 114H47Q40 114 40 107V80H13Q6 80 6 73V47Q6 40 13 40H40V13Q40 6 47 6Z"/>
+     <path class="cross-edge" d="M47 12H73V46H108V73H73V108H47V73H12V46H47Z"/>
+     <circle class="cross-dish" cx="60" cy="60" r="13"/>
+     <path class="arm top" d="M60 19 52 31H68Z"/><path class="arm bottom" d="M60 101 52 89H68Z"/>
+     <path class="arm left" d="M19 60 31 52V68Z"/><path class="arm right" d="M101 60 89 52V68Z"/>
+    </svg>
    </div>
   </div>
   <div class="console-info"><strong id="console-phase">ESPLORAZIONE</strong><p id="keys">Frecce / WASD · E o Spazio interagisce</p></div>
@@ -65,6 +68,6 @@
   </div>
  </section>
 </main>
-<script type="module" src="./intro.mjs?v=r4"></script>
+<script type="module" src="./intro.mjs?v=r5"></script>
 </body>
 </html>

@@ -14,10 +14,11 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const dirMap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow;
-const stick=$('joystick'),brake=$('actionB'),brakes=new Set(),spots=new Map();
+const dpad=$('dpad'),brake=$('actionB'),brakes=new Set(),spots=new Map();
 let phase='title',phaseClock=0,last=0,paused=false,muted=false,serial=0,modeTarget=null,briefUntil=0,captionUntil=0,cafeVisited=false,crossing=false,wakeSaid=false;
 let pos={x:0,z:0},heading={x:0,z:1},modeInfo='',closeKind='';
-const down=new Set(), pointers=new Map();
+const down=new Set();
+const touch={id:null,x:0,y:0};
 const aim={eye:null,target:null,fov:.75,ortho:false,width:14,snap:false};
 let camSwitch=false, oldMode=null;
 const wakeDuration=minimal?3.9:6.25;
@@ -41,13 +42,19 @@ function setPhase(next){
 function say(text,seconds=3.0){caption.textContent=text;caption.hidden=false;captionUntil=phaseClock+seconds;}
 function prompt(text){hint.textContent=text;hint.hidden=!text;}
 function flashHint(text){modeInfo=text;briefUntil=phaseClock+2.25;prompt(text)}
-function resetStick(){stick.style.setProperty('--jx','0px');stick.style.setProperty('--jy','0px')}
-function clearInput(){down.clear();pointers.clear();brakes.clear();brake.classList.remove('held');resetStick();document.querySelectorAll('.pad button').forEach(e=>e.classList.remove('down'))}
+function paintCross(){
+ dpad.style.setProperty('--tilt-x',touch.x+'px');
+ dpad.style.setProperty('--tilt-y',-touch.y+'px');
+ dpad.dataset.active=(touch.x>.16?' right':touch.x<-.16?' left':'')+(touch.y>.16?' top':touch.y<-.16?' bottom':'');
+}
+function releaseCross(){
+ const id=touch.id;touch.id=null;touch.x=touch.y=0;paintCross();
+ if(id!==null)try{if(dpad.hasPointerCapture(id))dpad.releasePointerCapture(id)}catch{}
+}
+function clearInput(){down.clear();releaseCross();brakes.clear();brake.classList.remove('held')}
 function axes(){
- const q=[...pointers.values()];
- const a=n=>down.has(n)||q.some(p=>p.dir?.split('-').includes(n));
- const joy=q.find(p=>p.stick);
- return {x:clamp(+a('right')-+a('left')+(joy?.x??0),-1,1),y:clamp(+a('up')-+a('down')+(joy?.y??0),-1,1)};
+ const a=n=>down.has(n);
+ return {x:clamp(+a('right')-+a('left')+touch.x,-1,1),y:clamp(+a('up')-+a('down')+touch.y,-1,1)};
 }
 function wakeSound(){
  if(muted)return;
@@ -263,7 +270,7 @@ function walkStep(dt){
  walking=false;if(crossing)return;
  const a=axes(),v=Math.hypot(a.x,a.y);
  if(v){
-  const speed=phase==='room'?3.45:5.25,area=phase==='room'?room:town;
+  const speed=(phase==='room'?3.45:5.25)*Math.min(1,v),area=phase==='room'?room:town;
   const mx=a.x/v,mz=a.y/v;
   const x=pos.x+mx*speed*dt,z=pos.z+mz*speed*dt;
   const before={...pos};
@@ -454,31 +461,29 @@ function updateSpots(){
  }
 }
 function releasePointer(e){
- const p=pointers.get(e.pointerId);
- if(p?.button)p.button.classList.remove('down');
- if(p?.stick)resetStick();
- pointers.delete(e.pointerId);brakes.delete(e.pointerId);
+ if(touch.id===e.pointerId)releaseCross();
+ brakes.delete(e.pointerId);
  if(!brakes.size)brake.classList.remove('held');
 }
-function trackStick(e){
- const p=pointers.get(e.pointerId);if(!p?.stick)return;
- const r=stick.getBoundingClientRect(),rx=e.clientX-r.left-r.width/2,ry=e.clientY-r.top-r.height/2;
- const d=Math.hypot(rx,ry),cap=r.width*.265,scale=d?Math.min(1,cap/d):0;
- stick.style.setProperty('--jx',rx*scale+'px');stick.style.setProperty('--jy',ry*scale+'px');
- p.x=d>6?rx/d:0;p.y=d>6?-ry/d:0;
+function trackCross(e){
+ if(touch.id!==e.pointerId)return;
+ const r=dpad.getBoundingClientRect(),rx=e.clientX-r.left-r.width/2,ry=r.top+r.height/2-e.clientY;
+ const d=Math.hypot(rx,ry),inner=r.width*.105,full=r.width*.415;
+ const strength=clamp((d-inner)/(full-inner),0,1);
+ touch.x=d?rx/d*strength:0;touch.y=d?ry/d*strength:0;
+ paintCross();
 }
-stick.addEventListener('pointerdown',e=>{if(paused||pointers.has(e.pointerId))return;e.preventDefault();wakeSound();pointers.set(e.pointerId,{stick:true,x:0,y:0});try{stick.setPointerCapture(e.pointerId)}catch{}trackStick(e)});
-stick.addEventListener('lostpointercapture',releasePointer);
-for(const button of document.querySelectorAll('.pad button')){
- button.addEventListener('pointerdown',e=>{if(paused||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();wakeSound();pointers.set(e.pointerId,{dir:button.dataset.dir,button});button.classList.add('down');try{button.setPointerCapture(e.pointerId)}catch{}});
- button.addEventListener('lostpointercapture',releasePointer);
-}
+dpad.addEventListener('pointerdown',e=>{
+ if(paused||crossing||!$('modal').hidden||touch.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;
+ e.preventDefault();wakeSound();touch.id=e.pointerId;
+ try{dpad.setPointerCapture(e.pointerId)}catch{}
+ trackCross(e);
+});
+dpad.addEventListener('lostpointercapture',releasePointer);
 window.addEventListener('pointermove',e=>{
- const p=pointers.get(e.pointerId);if(!p)return;
+ if(touch.id!==e.pointerId)return;
  if(e.pointerType==='mouse'&&e.buttons===0){releasePointer(e);return}
- if(p.stick){trackStick(e);return}
- const r=p.button?.getBoundingClientRect();
- if(r&&(e.clientX<r.left-7||e.clientX>r.right+7||e.clientY<r.top-7||e.clientY>r.bottom+7))releasePointer(e);
+ trackCross(e);
 },{capture:true});
 for(const k of ['pointerup','pointercancel'])window.addEventListener(k,releasePointer,{capture:true});
 $('controls').addEventListener('contextmenu',e=>e.preventDefault());
