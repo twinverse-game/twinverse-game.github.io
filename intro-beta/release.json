@@ -10,12 +10,12 @@
     "../demo-6/assets/ignazio-arcade-r1-action.webp"
   ],
   "files": {
-    "index.html": "cd8aefc445b270a06f0c3de7f7e2ed388b474b756a0b89a097af237c5d4a9061",
+    "index.html": "c42ac1d0f31979ef5b0bb5d866790907e2d840d01db3c4c55522326c25c1ac8b",
     "intro.css": "ceb41a85656d08e87d15fb543feb565da0c9e48353bee24559637520e6fa2d37",
     "engine.mjs": "6231ebe1e46b5f883bedf02262502a7be2e5fe4a3801b19f7491ab2f4ebb57e1",
-    "intro.mjs": "4d1e12ac06a97384d3592ab22a1db5917964d64a3f97befbc67543c0b14c89a2",
+    "intro.mjs": "635731942d882655245fecc69d1cd052e5c2898b7e96ea26e8d6223a3baf9731",
     "apartment.mjs": "f8047382690005361925a5ccd93cb69ab4f869f9f2ae7e6160f2a3c0ebc81bc7",
-    "neighborhood.mjs": "ca86847c2b36eb0813bfcbd0a94685181e6ceca48ae37297c3bfa959a35dc2dc",
+    "neighborhood.mjs": "669dac7e1aa448740c3411e4741fb5becf782829dbc05e6f8ed9368f0a508815",
     "neighborhood-art.mjs": "a607a6a801635858fe35f963e5a49c0f5ba3c916221d488af6d9b304caeac62f",
     "arrival.mjs": "445259e9eed25fa228a0421d6f07bfd29b04c9deac1a1d4bef64c07e76d487b5",
     "driving.mjs": "e6593f81089edade3236537dc3005989b60aefe21f2189920242a818ec343232"

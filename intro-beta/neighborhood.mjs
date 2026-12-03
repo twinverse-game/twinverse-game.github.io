@@ -1,4 +1,4 @@
-import {attachCarArt,smokeForCar} from './neighborhood-art.mjs';
+import {attachCarArt,smokeForCar} from './neighborhood-art.mjs?v=r2';
 /** Compact 1990s/2000s Italian district, +Z north; all dimensions in world metres. */
 export function createNeighborhood(B,scene){
  const root=new B.TransformNode('Quartiere',scene),solids=[],props=[],decor=[],parked=[];

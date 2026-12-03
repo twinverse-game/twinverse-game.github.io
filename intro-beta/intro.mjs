@@ -1,8 +1,8 @@
 import {loadEngine} from './engine.mjs';
 import {createApartment} from './apartment.mjs';
-import {createNeighborhood} from './neighborhood.mjs';
-import {createDriveFleet} from './driving.mjs';
-import {createArrival} from './arrival.mjs';
+import {createNeighborhood} from './neighborhood.mjs?v=r2';
+import {createDriveFleet} from './driving.mjs?v=r2';
+import {createArrival} from './arrival.mjs?v=r2';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),game=$('game'),fade=$('fade'),lids=$('lids');
