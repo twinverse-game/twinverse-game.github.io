@@ -1,7 +1,7 @@
 {
   "name": "TwinVerse · Introduzione beta",
-  "revision": "intro-beta-r9",
-  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto.",
+  "revision": "intro-beta-r10",
+  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto. Porta e Lettera 22 segnalate con l’anello giallo pulsante della Demo 6.",
   "engine": "Babylon.js 9.38.0 (già incluso nella Demo 6)",
   "runtimeAssets": [
     "../demo-6/assets/index-CU2YU7Vm.js",
@@ -10,10 +10,10 @@
     "../demo-6/assets/ignazio-arcade-r1-action.webp"
   ],
   "files": {
-    "index.html": "ee2ad21e3c5209c72e97f0d7ff2b716b6ebe6eb5e6c69128dbeb8e708c37a938",
+    "index.html": "2e1f44f970f7f5d21559c026e0bcfe5d995dd5cd10737ebaaea4e0aff0b96a4e",
     "intro.css": "9a8b0eb08d4ff552484154b8089f713151012b83cdb108141f2a63704a0c6bef",
     "engine.mjs": "6231ebe1e46b5f883bedf02262502a7be2e5fe4a3801b19f7491ab2f4ebb57e1",
-    "intro.mjs": "d2da77b1434be6c6caa43495ac9e0711614ef20904d5ea3bfe309bef544f7ac5",
+    "intro.mjs": "c606b191f099da7ff6a3bc54c796316ec718f29a1eacdd47dccd2c1aa706dcfe",
     "apartment.mjs": "a69171c05b3c8d4af61b90db94b261f285b7c5937a34f0a7bc0a2502e6f6f0f6",
     "neighborhood.mjs": "86ebc940cdac54b0a6e9b06c1198138fe202ace7546d6e8b4186b686b9f6c503",
     "neighborhood-art.mjs": "a607a6a801635858fe35f963e5a49c0f5ba3c916221d488af6d9b304caeac62f",

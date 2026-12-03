@@ -14,7 +14,8 @@ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),lerp=(a,b,t)=>a+(b-a)*t,ease=x=>{
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const dirMap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
-let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow;
+let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow,interactionRing;
+let apartmentInteractions=[];
 const dpad=$('dpad'),brake=$('actionB'),brakes=new Set(),spots=new Map();
 let phase='title',phaseClock=0,last=0,paused=false,muted=false,serial=0,modeTarget=null,briefUntil=0,captionUntil=0,cafeVisited=false,crossing=false,wakeSaid=false;
 let pos={x:0,z:0},heading={x:0,z:1},modeInfo='',closeKind='';
@@ -117,6 +118,11 @@ async function run(){
  room=createApartment(B,scene);town=createNeighborhood(B,scene);town.root.setEnabled(false);room.ceiling?.(false);
  const [idle,walk,action]=await textures;insideAvatar=createCharacter(idle,walk,action);insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
  icon=createOverhead();icon.setEnabled(false);
+ apartmentInteractions=[
+  {kind:'leave',label:'Porta',object:room.door,radius:1.50,ground:{x:room.door.x,z:room.door.z-.71}},
+  {kind:'typewriter',label:'Lettera 22',object:room.letter,radius:1.38,ground:{x:room.letter.x-1.60,z:room.letter.z}}
+ ];
+ interactionRing=createInteractionRing();
  resetFleet();pos={...room.spawn};
  setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
@@ -162,6 +168,22 @@ function createOverhead(){
   q.metadata={heading:cell.dir,frame:cell.frame};
  };
  return q;
+}
+// Identical visual recipe to Demo 6's InteractHighlightRing; the
+// floor anchors are adjusted for the furniture and doorway of this room.
+function createInteractionRing(){
+ const material=new B.StandardMaterial('InteractRingMat',scene);
+ material.diffuseColor=B.Color3.Black();material.emissiveColor=new B.Color3(.98,.82,.08);material.alpha=.9;
+ const ring=B.MeshBuilder.CreateTorus('InteractHighlightRing',{diameter:1.35,thickness:.06,tessellation:32},scene);
+ ring.material=material;ring.isPickable=false;ring.parent=room.root;ring.setEnabled(false);return ring;
+}
+function updateInteractionRing(now){
+ const target=(phase==='room'&&!paused&&!crossing)?modeTarget?.interaction:null;
+ interactionRing.setEnabled(!!target);
+ if(target){
+  interactionRing.position.set(target.ground.x,.05,target.ground.z);
+  const t=1+Math.sin(now*.007)*.08;interactionRing.scaling.set(t,1,t);
+ }
 }
 function createShadow(){
  const m=new B.StandardMaterial('Ombra Ignazio',scene);m.diffuseColor=B.Color3.Black();m.emissiveColor=new B.Color3(.08,.07,.07);m.disableLighting=true;m.alpha=.21;
@@ -235,7 +257,7 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode},damageStage:driver?.damageStage,overhead:icon?.metadata??null}},
+  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode},damageStage:driver?.damageStage,overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
   get config(){return {room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),solids:town.solids,bounds:town.bounds}}}
  };
 }
@@ -260,7 +282,7 @@ function loop(){
   cameraAim(dt);
  }
  sound.run(phase==='drive'&&!paused&&!driver?.immobilized,driver?.speed??0);
- scene.render();updateSpots();
+ updateInteractionRing(now);scene.render();updateSpots();
 }
 let walking=false;
 function overlap(x,z,solid,r=.19){
@@ -299,9 +321,15 @@ function walkStep(dt){
   if(walking)heading={x:mx,z:mz};
  }
  if(phase==='room'){
-  if(distance(pos,room.door)<1.50){modeTarget={kind:'leave'};setContext('Esci','A / E · Apri la porta')}
-  else if(distance(pos,room.letter)<1.38){modeTarget={kind:'typewriter'};setContext('Osserva','A / E · Osserva la Lettera 22')}
-  else{modeTarget=null;setContext('Interagisci','Raggiungi la porta. Puoi fermarti al tavolino.')}
+  let interaction=null,nearest=Infinity;
+  for(const candidate of apartmentInteractions){
+   const d=distance(pos,candidate.object);
+   if(d<=candidate.radius&&d<nearest){interaction=candidate;nearest=d;}
+  }
+  modeTarget=interaction?{kind:interaction.kind,interaction}:null;
+  if(interaction?.kind==='leave')setContext('Esci','A / E · Apri la porta');
+  else if(interaction?.kind==='typewriter')setContext('Osserva','A / E · Osserva la Lettera 22');
+  else setContext('Interagisci','Raggiungi la porta. Puoi fermarti al tavolino.');
  }else if(distance(pos,town.destination)<1.50){modeTarget={kind:'cafe-door'};setContext('Entra','A / E · Entra al Caffè Aurora')}
  else if(fleet.nearest(pos,{reach:2.38})){
   const next=fleet.nearest(pos,{reach:2.38});modeTarget={kind:'enter',entry:next.entry};setContext('Sali',next.entry.owned?'A / E · Sali sulla tua auto':'A / E · Sali su quest’auto');
@@ -458,8 +486,11 @@ function updateSpots(){
  const all=[];
  if(!crossing&&!paused&&$('modal').hidden){
   if(phase==='room'){
-   all.push(['typewriter','Lettera 22',room.letter.x,(room.letter.y??.76)+.42,room.letter.z]);
-   all.push(['leave','Porta',room.door.x,1.47,room.door.z]);
+   const active=modeTarget?.interaction;
+   if(active){
+    const o=active.object;
+    all.push([active.kind,active.label,o.x,active.kind==='leave'?1.47:(o.y??.76)+.42,o.z]);
+   }
   }else if(phase==='street'){
    const own=fleet.get(town.ownCar);
    all.push(['enter','Auto di Ignazio',own.x,.6,own.z,town.ownCar]);
