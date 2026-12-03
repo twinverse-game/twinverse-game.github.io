@@ -60,7 +60,7 @@ function paintCross(){
 }
 function releaseCross(){
  const id=touch.id;touch.id=null;touch.x=touch.y=0;paintCross();
- if(id!==null)try{if(dpad.hasPointerCapture(id))dpad.releasePointerCapture(id)}catch{}
+ if(typeof id==='number')try{if(dpad.hasPointerCapture(id))dpad.releasePointerCapture(id)}catch{}
 }
 function clearInput(){down.clear();releaseCross();brakes.clear();brake.classList.remove('held')}
 function axes(){
@@ -702,25 +702,47 @@ function releasePointer(e){
  brakes.delete(e.pointerId);
  if(!brakes.size)brake.classList.remove('held');
 }
-function trackCross(e){
- if(touch.id!==e.pointerId)return;
- const r=dpad.getBoundingClientRect(),rx=e.clientX-r.left-r.width/2,ry=r.top+r.height/2-e.clientY;
+function trackCross(clientX,clientY){
+ const r=dpad.getBoundingClientRect(),rx=clientX-r.left-r.width/2,ry=r.top+r.height/2-clientY;
  const d=Math.hypot(rx,ry),inner=r.width*.105,full=r.width*.415;
  const strength=clamp((d-inner)/(full-inner),0,1);
  touch.x=d?rx/d*strength:0;touch.y=d?ry/d*strength:0;
  paintCross();
 }
+const crossAvailable=()=>dpad.getAttribute('aria-disabled')!=='true'&&!paused&&!crossing&&$('modal').hidden&&touch.id===null;
+const nativeTouchEvents='ontouchstart' in window;
+const nativeId=finger=>'touch:'+finger.identifier;
+function trackedFinger(list){
+ if(typeof touch.id!=='string')return null;
+ return Array.from(list).find(f=>nativeId(f)===touch.id)??null;
+}
+// Once touchstart's default is canceled, read TouchEvents directly instead
+// of depending on which compatibility PointerEvents Safari chooses to emit.
+dpad.addEventListener('touchstart',e=>{
+ if(e.cancelable)e.preventDefault();
+ const f=e.changedTouches[0];
+ if(!f||!crossAvailable())return;
+ wakeSound();touch.id=nativeId(f);trackCross(f.clientX,f.clientY);
+},{passive:false});
+dpad.addEventListener('touchmove',e=>{
+ if(e.cancelable)e.preventDefault();
+ const f=trackedFinger(e.changedTouches);
+ if(f)trackCross(f.clientX,f.clientY);
+},{passive:false});
+for(const event of ['touchend','touchcancel'])dpad.addEventListener(event,e=>{
+ if(trackedFinger(e.changedTouches))releaseCross();
+},{passive:true});
 dpad.addEventListener('pointerdown',e=>{
- if(dpad.getAttribute('aria-disabled')==='true'||paused||crossing||!$('modal').hidden||touch.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;
+ if((nativeTouchEvents&&e.pointerType==='touch')||!crossAvailable()||(e.pointerType==='mouse'&&e.button!==0))return;
  e.preventDefault();wakeSound();touch.id=e.pointerId;
  try{dpad.setPointerCapture(e.pointerId)}catch{}
- trackCross(e);
+ trackCross(e.clientX,e.clientY);
 });
 dpad.addEventListener('lostpointercapture',releasePointer);
 window.addEventListener('pointermove',e=>{
  if(touch.id!==e.pointerId)return;
  if(e.pointerType==='mouse'&&e.buttons===0){releasePointer(e);return}
- trackCross(e);
+ trackCross(e.clientX,e.clientY);
 },{capture:true});
 for(const k of ['pointerup','pointercancel'])window.addEventListener(k,releasePointer,{capture:true});
 $('controls').addEventListener('contextmenu',e=>e.preventDefault());

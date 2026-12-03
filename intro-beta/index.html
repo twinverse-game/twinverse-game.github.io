@@ -69,11 +69,13 @@
  </section>
 </main>
 <script type="module">
-// Preserve the pad's Pointer Events, but cancel the native tap action on its
-// separate TouchEvent stream. iOS web views can otherwise zoom on repeated taps.
+// Cancel the browser's gesture at the first contact, before a second tap
+// can become a native zoom. The app owns the directional pad's touch stream.
 const pad=document.getElementById('dpad');
 const preventNativeGesture=event=>{if(event.cancelable)event.preventDefault();};
-pad.addEventListener('touchend',preventNativeGesture,{passive:false});
+for(const event of ['touchstart','touchmove','touchend','dblclick']) {
+ pad.addEventListener(event,preventNativeGesture,{passive:false});
+}
 const game=document.getElementById('game');
 for(const event of ['gesturestart','gesturechange']) {
  game.addEventListener(event,preventNativeGesture,{capture:true,passive:false});
@@ -104,7 +106,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r18').catch(blocked);
+import('./intro.mjs?v=r19').catch(blocked);
 </script>
 </body>
 </html>
