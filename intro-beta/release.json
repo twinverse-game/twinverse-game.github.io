@@ -1,7 +1,7 @@
 {
   "name": "TwinVerse · Introduzione beta",
-  "revision": "intro-beta-r15",
-  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto. Porta e Lettera 22 segnalate con l’anello giallo pulsante della Demo 6. Pulsanti A e B ingranditi per il touch, con A leggermente più grande. Cinque auto in circolazione, portiere animate, ingresso su veicoli vuoti e presa di auto con conducente che può fuggire o tentare di riprenderle. Pacchetto di avvio completo e recupero esplicito in caso di caricamento fallito. Pedoni con reazioni arcade agli urti, ambulanza con equipaggio e trasporto al Pronto Soccorso. Veicoli con curve ad arco e collisioni perimetrali; manovre dell’ambulanza in avanti e in retromarcia. Tocchi rapidi senza zoom involontario.",
+  "revision": "intro-beta-r16",
+  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto. Porta e Lettera 22 segnalate con l’anello giallo pulsante della Demo 6. Pulsanti A e B ingranditi per il touch, con A leggermente più grande. Cinque auto in circolazione, portiere animate, ingresso su veicoli vuoti e presa di auto con conducente che può fuggire o tentare di riprenderle. Pacchetto di avvio completo e recupero esplicito in caso di caricamento fallito. Pedoni con reazioni arcade agli urti, ambulanza con equipaggio e trasporto al Pronto Soccorso. Veicoli con curve ad arco e collisioni perimetrali; manovre dell’ambulanza in avanti e in retromarcia. Tocchi rapidi senza zoom involontario. Scocca continua senza linea tra schermo e plancia.",
   "engine": "Babylon.js 9.38.0 (già incluso nella Demo 6)",
   "runtimeAssets": [
     "../demo-6/assets/index-CU2YU7Vm.js",
@@ -10,8 +10,8 @@
     "../demo-6/assets/ignazio-arcade-r1-action.webp"
   ],
   "files": {
-    "index.html": "53721a7036a711f3becf4924d1c58d5a7765f4ac2c3389cb05a4fb1a6f809456",
-    "intro.css": "66ca4ce133ddb2e49ecbfa15df8eb58250390cdb33bae9e17d1388ab0618b9b2",
+    "index.html": "440f919804f3e962c1d489d8aa30350c4e6c4cd184e7410ff533773b9880edf6",
+    "intro.css": "91afc61d058751ab5cd14ecce5eaf2ac21dfcc17a0cbe299f01250eef96f02c1",
     "engine.mjs": "7098f66b3befba26e84c3125e830b1601f891fd5b679e065889af024df6bdfc9",
     "intro.mjs": "419302a338ee60e60e74b983817dfece61571a28c2d0e3582c25042b7ff18cc7",
     "apartment.mjs": "a69171c05b3c8d4af61b90db94b261f285b7c5937a34f0a7bc0a2502e6f6f0f6",

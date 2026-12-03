@@ -1,0 +1,103 @@
+/* Demo 6 presentation only: retain original React, camera, inputs and timing. */
+:root{--console-shell:#bbbbb5;--console-deck:clamp(112px,30dvh,168px);--console-mark:clamp(22px,3.8dvh,34px);--console-top:max(7px,env(safe-area-inset-top));--console-side-l:max(8px,env(safe-area-inset-left));--console-side-r:max(8px,env(safe-area-inset-right));--console-cross:clamp(94px,13vw,132px);--console-a:80px;--console-b:72px;--console-gap:10px}
+html,body{background:var(--console-shell);touch-action:manipulation;overscroll-behavior:none}
+[data-testid="console-chassis"]{
+ position:relative;isolation:isolate;box-sizing:border-box;width:100%;height:100dvh;
+ padding:var(--console-top) var(--console-side-r) 0 var(--console-side-l);
+ background:var(--console-shell);border:0;box-shadow:none
+}
+[data-testid="console-chassis"]>section[aria-label^="Viewport 3D"]{
+ flex:1 1 0;min-height:0;width:100%;height:auto;
+ border:5px solid #303234;border-top-width:4px;border-bottom-width:var(--console-mark);
+ border-radius:8px;box-shadow:0 0 0 1px #424549,inset 0 1px 1px #fff3;
+ margin:0 0 5px;background:#050505;
+}
+[data-testid="console-chassis"]::after{
+ content:"TV";pointer-events:none;position:absolute;z-index:11;
+ bottom:calc(var(--console-deck) + 5px);height:var(--console-mark);left:50%;transform:translateX(-50%);
+ display:grid;place-items:center;color:#edb441;background:linear-gradient(90deg,#edb441 50%,#5bb8d1 50%);
+ background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+ font:italic 950 clamp(14px,2.1dvh,19px)/1 system-ui,sans-serif;letter-spacing:-.08em;
+}
+[data-testid="console-chassis"]>section[aria-label="Plancia Comandi Console Portatile"]{
+ position:relative;flex:0 0 var(--console-deck);box-sizing:border-box;height:var(--console-deck);min-height:0;
+ background:var(--console-shell);border:0;box-shadow:none;
+ padding:8px clamp(8px,3vw,24px) max(8px,env(safe-area-inset-bottom));gap:clamp(8px,2vw,18px);
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:contain;
+}
+section[aria-label="Plancia Comandi Console Portatile"]>div:first-child{gap:0;min-width:0}
+section[aria-label="Plancia Comandi Console Portatile"]>div:first-child>div:nth-child(2){
+ display:contents
+}
+section[aria-label="Plancia Comandi Console Portatile"]>div:first-child>div:nth-child(2)>:not(:is([data-testid="btn-grapple"],[aria-label^="Presa:"])){
+ display:none!important
+}
+section[aria-label="Plancia Comandi Console Portatile"] :is([data-testid="btn-grapple"],[aria-label^="Presa:"]){
+ position:absolute;z-index:4;bottom:max(7px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;
+ display:grid;place-items:center;min-height:32px;min-width:52px;padding:3px 7px;border:1px solid #555958;border-radius:4px;
+ color:#f4d18c;background:#343839;font:750 10px/1 system-ui,sans-serif;touch-action:none;
+}
+section[aria-label="Plancia Comandi Console Portatile"]>[class*="max-w-xl"]{
+ max-width:570px;min-width:0;background:#a7a8a0;border-color:#898b84;
+ color:#393d37;box-shadow:inset 0 1px 4px #53575325
+}
+section[aria-label="Plancia Comandi Console Portatile"]>[class*="max-w-xl"]>*,
+section[aria-label="Plancia Comandi Console Portatile"]>[class*="max-w-xl"]>* *{
+ color:#343a32;border-color:#898b84
+}
+section[aria-label="Plancia Comandi Console Portatile"]>div:last-child{gap:var(--console-gap)}
+section[aria-label="Plancia Comandi Console Portatile"]>div:last-child>div>span{
+ max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#254d5b;
+ font:650 clamp(9px,1.3vw,11px)/1.15 system-ui,sans-serif
+}
+section[aria-label="Plancia Comandi Console Portatile"]>div:last-child>div:last-child>span{color:#593b0e}
+section[aria-label="Plancia Comandi Console Portatile"] [data-testid="btn-action-1"],
+section[aria-label="Plancia Comandi Console Portatile"] [data-testid="btn-action-2"]{
+ box-sizing:border-box;flex:none;border:4px solid #0f172a;border-radius:50%;
+ padding:0;aspect-ratio:1;height:auto;box-shadow:0 6px 12px #0008;touch-action:none;
+}
+section[aria-label="Plancia Comandi Console Portatile"] [data-testid="btn-action-1"]{
+ width:var(--console-a);background:linear-gradient(#fbbf24,#d97706)
+}
+section[aria-label="Plancia Comandi Console Portatile"] [data-testid="btn-action-2"]{
+ width:var(--console-b);background:linear-gradient(#06b6d4,#0e7490)
+}
+section[aria-label="Plancia Comandi Console Portatile"] [data-testid="btn-action-1"]>span:first-child{font-size:clamp(1.48rem,6.65vw,1.88rem)}
+section[aria-label="Plancia Comandi Console Portatile"] [data-testid="btn-action-2"]>span:first-child{font-size:clamp(1.36rem,5.75vw,1.65rem)}
+section[aria-label="Plancia Comandi Console Portatile"] [data-testid^="btn-action-"]>span+span{font-size:clamp(.47rem,1.8vw,.58rem);line-height:1.04}
+section[aria-label="Plancia Comandi Console Portatile"] [data-testid="virtual-joystick"]{
+ position:relative;display:grid;place-items:center;flex:none;width:var(--console-cross);height:auto;aspect-ratio:1;
+ background:none;border:0;border-radius:0;box-shadow:none;touch-action:none;
+ user-select:none;-webkit-touch-callout:none;cursor:grab;
+}
+[data-testid="virtual-joystick"]>div{display:none!important}
+[data-testid="virtual-joystick"]::before{
+ content:"";position:absolute;inset:0;display:block;pointer-events:none;
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Cpath%20fill%3D%22%23282b2d%22%20stroke%3D%22%231c1e20%22%20stroke-width%3D%223%22%20d%3D%22M47%206H73Q80%206%2080%2013V40H107Q114%2040%20114%2047V73Q114%2080%20107%2080H80V107Q80%20114%2073%20114H47Q40%20114%2040%20107V80H13Q6%2080%206%2073V47Q6%2040%2013%2040H40V13Q40%206%2047%206Z%22%2F%3E%3Cpath%20fill%3D%22%233d4143%22%20stroke%3D%22%23555958%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%20d%3D%22M47%2012H73V46H108V73H73V108H47V73H12V46H47Z%22%2F%3E%3Ccircle%20fill%3D%22%23343839%22%20stroke%3D%22%232c3031%22%20stroke-width%3D%221.6%22%20cx%3D%2260%22%20cy%3D%2260%22%20r%3D%2213%22%2F%3E%3Cpath%20fill%3D%22%23929694%22%20d%3D%22M60%2019%2052%2031H68Z%20M60%20101%2052%2089H68Z%20M19%2060%2031%2052V68Z%20M101%2060%2089%2052V68Z%22%2F%3E%3C%2Fsvg%3E");
+ transform:translate(var(--tv6-cross-x,0),var(--tv6-cross-y,0));
+ filter:drop-shadow(0 3px 1px #3438318a)
+}
+[data-testid="virtual-joystick"][data-tv6-pressed]::before{filter:drop-shadow(0 2px 1px #3438317a) brightness(1.10)}
+[data-testid="virtual-joystick"]:active{cursor:grabbing}
+[data-testid="babylon-canvas"]{touch-action:none}
+@media(min-width:900px) and (min-height:460px){
+ :root{--console-a:88px;--console-b:80px;--console-gap:14px}
+}
+@media(orientation:portrait){
+ :root{--console-deck:clamp(141px,25dvh,190px);--console-cross:min(37vw,142px);
+ --console-a:clamp(68px,20.52vw,80px);--console-b:clamp(60px,18.47vw,72px);--console-gap:9px}
+ [data-testid="console-chassis"]>section[aria-label="Plancia Comandi Console Portatile"]>div:first-child{margin-left:clamp(5px,4.4vw,25px)}
+ [data-testid="console-chassis"]>section[aria-label="Plancia Comandi Console Portatile"]>div:last-child{margin-right:clamp(5px,4.4vw,25px)}
+ section[aria-label="Plancia Comandi Console Portatile"]>[class*="max-w-xl"]{display:none}
+}
+@media(orientation:portrait) and (max-width:350px){
+ :root{--console-cross:min(36vw,113px)}
+ [data-testid="console-chassis"]>section[aria-label="Plancia Comandi Console Portatile"]>div:first-child,
+ [data-testid="console-chassis"]>section[aria-label="Plancia Comandi Console Portatile"]>div:last-child{margin-inline:0}
+}
+@media(max-width:570px){section[aria-label="Plancia Comandi Console Portatile"]>[class*="max-w-xl"]{display:none}}
+@media(max-height:430px) and (orientation:landscape){
+ :root{--console-top:max(4px,env(safe-area-inset-top));--console-mark:19px;--console-cross:94px}
+}
+@media(orientation:landscape) and (max-height:360px){:root{--console-a:74px;--console-b:66px}}
+
