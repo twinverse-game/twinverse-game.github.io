@@ -29,15 +29,20 @@ function setPhase(next){
  $('start').hidden=next!=='title';$('finish').hidden=next!=='complete';
  hud.hidden=next==='title'||next==='wake'||next==='complete';
  const contextual=['room','inspect','street','drive'].includes(next);
- requestAnimationFrame(syncRenderDensity);
- $('console-phase').textContent=next==='drive'?'GUIDA':'ESPLORAZIONE';
+ const label=next==='title'?'Inizia':next==='complete'?'Rigioca':'Interagisci';
+ $('a-label').textContent=label;
+ $('console-phase').textContent=next==='drive'?'GUIDA':next==='wake'?'IL RISVEGLIO':next==='title'||next==='complete'?'TWINVERSE':'ESPLORAZIONE';
  $('b-label').textContent=next==='drive'?'Frena':next==='inspect'?'Chiudi':'Pausa';
  $('b-key').textContent=next==='drive'?'MAIUSC':'P / ESC';
  brake.setAttribute('aria-label','Tasto B: '+$('b-label').textContent.toLowerCase());
- controls.hidden=!contextual;mini.hidden=next!=='street'&&next!=='drive';
+ brake.setAttribute('aria-disabled',String(!contextual));
+ act.setAttribute('aria-disabled',String(next==='wake'||(next==='title'&&btn.disabled)));
+ dpad.setAttribute('aria-disabled',String(!['room','street','drive'].includes(next)));
+ controls.hidden=false;
+ mini.hidden=next!=='street'&&next!=='drive';
  hint.hidden=true;caption.hidden=true;captionUntil=0;
  chapter.textContent=next==='room'||next==='inspect'?'01 / CASA DI IGNAZIO':next==='street'?'02 / IL QUARTIERE':next==='drive'?'02 / VERSO IL LAVORO':'INTRO / BETA';
- keys.textContent=next==='drive'?'Su: accelera · Giù: frena / retro · E: esci':'Frecce / WASD · E o Spazio interagisce';
+ keys.textContent=next==='drive'?'Su: accelera · Giù: frena / retro · E: esci':next==='wake'?'':'Frecce / WASD · E o Spazio interagisce';
 }
 function say(text,seconds=3.0){caption.textContent=text;caption.hidden=false;captionUntil=phaseClock+seconds;}
 function prompt(text){hint.textContent=text;hint.hidden=!text;}
@@ -112,10 +117,10 @@ async function run(){
  const [idle,walk,action]=await textures;insideAvatar=createCharacter(idle,walk,action);insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
  icon=createOverhead();icon.setEnabled(false);
  resetFleet();pos={...room.spawn};
- setTitleCamera();captureSafe();
+ setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
  last=performance.now();engine.runRenderLoop(loop);
- btn.disabled=false;btn.textContent='Inizia';
+ btn.disabled=false;btn.textContent='Inizia';act.setAttribute('aria-disabled','false');
 }
 function grabMat(name,img,width,height){
  const tex=new B.DynamicTexture(name,{width,height},scene,false,B.Texture.NEAREST_SAMPLINGMODE);tex.hasAlpha=true;
@@ -413,7 +418,7 @@ function action(){
  if(!room)return;
  wakeSound();
  if(!$('modal').hidden){dismiss();return}
- if(phase==='title'){startGame();return}
+ if(phase==='title'){if(!btn.disabled)startGame();return}
  if(phase==='complete'){startGame();return}
  if(paused||crossing)return;
  const kind=modeTarget?.kind;
@@ -482,7 +487,7 @@ function trackCross(e){
  paintCross();
 }
 dpad.addEventListener('pointerdown',e=>{
- if(paused||crossing||!$('modal').hidden||touch.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;
+ if(dpad.getAttribute('aria-disabled')==='true'||paused||crossing||!$('modal').hidden||touch.id!==null||(e.pointerType==='mouse'&&e.button!==0))return;
  e.preventDefault();wakeSound();touch.id=e.pointerId;
  try{dpad.setPointerCapture(e.pointerId)}catch{}
  trackCross(e);
@@ -503,7 +508,7 @@ $('modalClose').addEventListener('click',dismiss);$('sound').addEventListener('c
 window.addEventListener('keydown',e=>{
  if((e.ctrlKey&&!e.code.startsWith('Control'))||e.metaKey||e.altKey)return;
  const k=e.code;if(phase==='drive'&&['ShiftLeft','ShiftRight'].includes(k)){e.preventDefault();brakes.add(k);brake.classList.add('held');}
- else if(dirMap[k]){e.preventDefault();if(!paused)down.add(dirMap[k]);}
+ else if(dirMap[k]){e.preventDefault();if(!paused&&dpad.getAttribute('aria-disabled')!=='true')down.add(dirMap[k]);}
  else if(!e.repeat&&['KeyE','Enter','Space','ControlRight','ControlLeft'].includes(k)){e.preventDefault();action()}
  else if(!e.repeat&&k==='KeyM'){e.preventDefault();toggleMute()}
  else if(!e.repeat&&['Escape','KeyP'].includes(k)){e.preventDefault();if(!$('modal').hidden)dismiss();else togglePause()}

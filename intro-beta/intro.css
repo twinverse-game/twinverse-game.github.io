@@ -87,3 +87,9 @@ body:is([data-intro-state=room],[data-intro-state=inspect],[data-intro-state=str
 .analog-cross[data-active~="top"] .top,.analog-cross[data-active~="bottom"] .bottom,.analog-cross[data-active~="left"] .left,.analog-cross[data-active~="right"] .right{fill:#f4d18c}
 @media (orientation:portrait){.analog-cross{width:min(37vw,142px)}#controls .directions{margin-left:clamp(8px,6vw,32px)}#controls .console-buttons{margin-right:clamp(8px,6vw,30px)}}
 @media (max-height:430px) and (orientation:landscape){.analog-cross{width:94px}}
+
+/* The console is a physical object: there's no cinematic resize or disappearance. */
+:root{--deck:clamp(112px,30dvh,168px)}
+@media(orientation:portrait){:root{--deck:clamp(141px,25dvh,190px)}}
+#controls [aria-disabled="true"]{cursor:default}
+#controls [aria-disabled="true"]:active{transform:none;filter:none}

@@ -1,7 +1,7 @@
 {
   "name": "TwinVerse · Introduzione beta",
-  "revision": "intro-beta-r6",
-  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento.",
+  "revision": "intro-beta-r7",
+  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive.",
   "engine": "Babylon.js 9.38.0 (già incluso nella Demo 6)",
   "runtimeAssets": [
     "../demo-6/assets/index-CU2YU7Vm.js",
@@ -10,10 +10,10 @@
     "../demo-6/assets/ignazio-arcade-r1-action.webp"
   ],
   "files": {
-    "index.html": "a90e3b50d1df6896a32121bbc231c803fbf32975bc42b560c83911211a37d251",
-    "intro.css": "897a3ffa7658a8ad23725ac6ecc9244d98ef5057012469ecb945e198769817d8",
+    "index.html": "05185250c3d6705637db0f10823d6678bdcf8d19246e310cff4f1442edba73a4",
+    "intro.css": "9a8b0eb08d4ff552484154b8089f713151012b83cdb108141f2a63704a0c6bef",
     "engine.mjs": "6231ebe1e46b5f883bedf02262502a7be2e5fe4a3801b19f7491ab2f4ebb57e1",
-    "intro.mjs": "25e3d5c57d25d89c33e49b088aa4407d10e43f1c31fe54d9f7c5b976370f89f0",
+    "intro.mjs": "2742fb8779de74eea188e74d57bd93dc9d7103701fda9a38f7c805743f142e94",
     "apartment.mjs": "a69171c05b3c8d4af61b90db94b261f285b7c5937a34f0a7bc0a2502e6f6f0f6",
     "neighborhood.mjs": "86ebc940cdac54b0a6e9b06c1198138fe202ace7546d6e8b4186b686b9f6c503",
     "neighborhood-art.mjs": "a607a6a801635858fe35f963e5a49c0f5ba3c916221d488af6d9b304caeac62f",
