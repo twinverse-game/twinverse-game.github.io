@@ -225,6 +225,13 @@ function freeze(dt){
  }
  camSwitch=false;oldMode=useOrtho;
 }
+// Optics from Demo 6's controllable INDOOR_EXPLORE camera, not its duel
+// or scripted shots. Bedroom width only changes the tracking center.
+const INDOOR_EXPLORE=Object.freeze({height:3.58,targetY:1.24,setback:8.45,fov:.9});
+function roomCameraCenter(p,aspect){
+ const follow=lerp(.88,.56,clamp((aspect-.68)/.65,0,1));
+ return {x:clamp(p.x*follow,-3.6,3.6),z:clamp(p.z*.38+.42,-1.4,1.8)};
+}
 function cameraAim(dt){
  if(!room)return;
  if(phase==='title'){freeze(dt);return;}
@@ -243,10 +250,9 @@ function cameraAim(dt){
    aim.eye=new B.Vector3(v.x+lerp(1.46,-1.15,a),v.y+1.12,v.z-1.82);
    aim.target=new B.Vector3(v.x,v.y+.10,v.z);aim.fov=.58;
   }else{
-   const v=room.anchors?.overview??{x:.15,y:7.05,z:-8.15};
-   const tall=canvas.clientWidth<canvas.clientHeight;
-   aim.eye=new B.Vector3(v.x+pos.x*(tall?.84:.15),v.y,v.z+pos.z*.095);
-   aim.target=new B.Vector3(pos.x*(tall?.92:.26),.78,.70+pos.z*.20);aim.fov=.78;
+   const q=roomCameraCenter(pos,canvas.clientWidth/Math.max(1,canvas.clientHeight)),r=INDOOR_EXPLORE;
+   aim.eye=new B.Vector3(q.x,r.height,q.z-r.setback);
+   aim.target=new B.Vector3(q.x,r.targetY,q.z);aim.fov=r.fov;
   }
   aim.ortho=false;
  }else{
@@ -270,7 +276,7 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
+  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
   get config(){return {room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds}}}
  };
 }
