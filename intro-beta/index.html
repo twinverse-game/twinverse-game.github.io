@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r17">
+<link rel="stylesheet" href="./intro.css?v=r22">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -43,7 +43,7 @@
      <div class="panel"><div id="modalTag" class="eyebrow">DETTAGLIO</div><h2 id="modalTitle"></h2><p id="modalText"></p><button id="modalClose" class="primary" type="button">Torna</button></div>
     </section>
     <section id="finish" class="screen compact" aria-label="Fine della sequenza" hidden>
-     <div class="panel"><div class="eyebrow">01 / FINE DELLA SEQUENZA GIOCABILE</div><h2>Finalmente.</h2><p>Ignazio è entrato al Caffè Aurora. La sua giornata è appena cominciata.</p><div class="finish-actions"><button id="restart" class="primary" type="button">Rigioca l’introduzione</button><a class="quiet" href="../demo-6/">Apri la Demo 6 ↗</a></div></div>
+     <div class="panel"><div class="eyebrow">PROLOGO / FINE DELLA SEQUENZA GIOCABILE</div><h2>Non era una mattina come le altre.</h2><p>La scena successiva comincia qui.</p><div class="finish-actions"><button id="restart" class="primary" type="button">Rigioca l’introduzione</button><a class="quiet" href="../demo-6/">Apri la Demo 6 ↗</a></div></div>
     </section>
    </div>
    <div id="frame-mark" aria-hidden="true"><span>T</span><span>V</span></div>
@@ -106,7 +106,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r19').catch(blocked);
+import('./intro.mjs?v=r22').catch(blocked);
 </script>
 </body>
 </html>

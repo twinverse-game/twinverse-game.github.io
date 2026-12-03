@@ -121,3 +121,8 @@ body:is([data-intro-state=room],[data-intro-state=inspect],[data-intro-state=str
 /* No native zoom gesture should take over the console input. */
 html,body,#game,#modal,#modal .panel,button,a{touch-action:manipulation}
 #view,#controls,#controls button,#dpad,#dpad *{touch-action:none}
+
+/* The Aurora's first exterior cue affects only the glass, never the console. */
+#game.unrest #grain{background:radial-gradient(ellipse at 63% 74%,#b0522b27,transparent 58%),radial-gradient(ellipse at 50% 43%,transparent 38%,#17141985 100%)}
+body[data-intro-state=cafe] #chapter{color:#ead6a7}
+body[data-intro-state=cafe] #caption{border-left-color:#c49c64}

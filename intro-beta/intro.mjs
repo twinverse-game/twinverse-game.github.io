@@ -1,7 +1,9 @@
+import {createAurora,auroraCamera} from './aurora.mjs?v=r22';
+import {createAuroraCliff} from './aurora-cliff.mjs?v=r22';
 import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r15';
 import {createDriverNpc} from './driver-npc.mjs?v=r13';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
-import {makeIgnazioOverheadAtlas,selectIgnazioOverhead} from './ignazio-topdown.mjs?v=r13';
+import {makeIgnazioOverheadAtlas,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r22';
 import {loadEngine} from './engine.mjs?v=r13';
 import {createApartment} from './apartment.mjs?v=r13';
 import {createNeighborhood} from './neighborhood.mjs?v=r15';
@@ -17,7 +19,8 @@ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),lerp=(a,b,t)=>a+(b-a)*t,ease=x=>{
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const dirMap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
-let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow,interactionRing,streetRescue;
+let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow,interactionRing,streetRescue,aurora,auroraCliff;
+let cafeGesture=null,cafeCliffBeat=0,cafeSpeechUntil=0,cafeBackgroundSpeechUntil=0;
 let apartmentInteractions=[],vehicleBeat=null,lastVehicleEvent=null;
 const driverNpcs=[],driverPool=[],departures=[],doorCloses=[];
 const dpad=$('dpad'),brake=$('actionB'),brakes=new Set(),spots=new Map();
@@ -34,21 +37,21 @@ function setPhase(next){
  phase=next;phaseClock=0;modeTarget=null;briefUntil=0;clearInput();document.body.dataset.introState=next;
  $('start').hidden=next!=='title';$('finish').hidden=next!=='complete';
  hud.hidden=next==='title'||next==='wake'||next==='complete';
- const contextual=['room','inspect','street','drive'].includes(next);
+ const contextual=['room','inspect','street','drive','cafe'].includes(next);
  const label=next==='title'?'Inizia':next==='complete'?'Rigioca':'Interagisci';
  $('a-label').textContent=label;
- $('console-phase').textContent=next==='drive'?'GUIDA':next==='wake'?'IL RISVEGLIO':next==='title'||next==='complete'?'TWINVERSE':'ESPLORAZIONE';
- $('b-label').textContent=next==='drive'?'Frena':next==='inspect'?'Chiudi':'Pausa';
- $('b-key').textContent=next==='drive'?'MAIUSC':'P / ESC';
+ $('console-phase').textContent=next==='drive'?'GUIDA':next==='cafe'?'CAFFÈ AURORA':next==='unrest'?'IL MONDO GRIGIO':next==='wake'?'IL RISVEGLIO':next==='title'||next==='complete'?'TWINVERSE':'ESPLORAZIONE';
+ $('b-label').textContent=next==='drive'?'Frena':next==='cafe'?'Fatti largo':next==='inspect'?'Chiudi':'Pausa';
+ $('b-key').textContent=next==='drive'?'MAIUSC':next==='cafe'?'ALT':'P / ESC';
  brake.setAttribute('aria-label','Tasto B: '+$('b-label').textContent.toLowerCase());
  brake.setAttribute('aria-disabled',String(!contextual));
- act.setAttribute('aria-disabled',String(next==='wake'||(next==='title'&&btn.disabled)));
- dpad.setAttribute('aria-disabled',String(!['room','street','drive'].includes(next)));
+ act.setAttribute('aria-disabled',String(next==='wake'||next==='unrest'||(next==='title'&&btn.disabled)));
+ dpad.setAttribute('aria-disabled',String(!['room','street','drive','cafe'].includes(next)));
  controls.hidden=false;
  mini.hidden=next!=='street'&&next!=='drive';
  hint.hidden=true;caption.hidden=true;captionUntil=0;
- chapter.textContent=next==='room'||next==='inspect'?'01 / CASA DI IGNAZIO':next==='street'?'02 / IL QUARTIERE':next==='drive'?'02 / VERSO IL LAVORO':'INTRO / BETA';
- keys.textContent=next==='drive'?'Su: accelera · Giù: frena / retro · E: esci':next==='wake'?'':'Frecce / WASD · E o Spazio interagisce';
+ chapter.textContent=next==='room'||next==='inspect'?'01 / CASA DI IGNAZIO':next==='street'?'02 / IL QUARTIERE':next==='drive'?'02 / VERSO IL LAVORO':next==='cafe'?'03 / AURORA':next==='unrest'?'04 / IL BOATO':'INTRO / BETA';
+ keys.textContent=next==='drive'?'Su: accelera · Giù: frena / retro · E: esci':next==='cafe'?'A / E: interagisci · B / Alt: fatti largo':next==='wake'||next==='unrest'?'':'Frecce / WASD · E o Spazio interagisce';
 }
 function say(text,seconds=3.0){caption.textContent=text;caption.hidden=false;captionUntil=phaseClock+seconds;}
 function prompt(text){hint.textContent=text;hint.hidden=!text;}
@@ -73,7 +76,7 @@ function wakeSound(){
  if(sound.c?.state==='suspended')sound.c.resume().catch(()=>{});
 }
 function startGame(){
- if(!room)return;serial++;paused=false;crossing=false;cafeVisited=false;wakeSaid=false;closeKind='';$('modal').hidden=true;$('pause').textContent='Pausa';
+ if(!room)return;serial++;paused=false;crossing=false;cafeVisited=false;wakeSaid=false;closeKind='';cafeGesture=null;cafeCliffBeat=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;aurora?.root.setEnabled(false);auroraCliff?.reset();game.classList.remove('unrest');$('modal').hidden=true;$('pause').textContent='Pausa';
  wakeSound();room.root.setEnabled(true);town.root.setEnabled(false);room.setDoor?.(false);
  room.ceiling?.(true);insideAvatar.plane.setEnabled(false);icon.setEnabled(false);shadow.setEnabled(false);
  pos={...room.spawn};heading={x:.4,z:.92};resetFleet();
@@ -81,7 +84,7 @@ function startGame(){
  camSwitch=true;
 }
 function togglePause(){
- if(['title','complete','wake','inspect'].includes(phase)||crossing)return;
+ if(['title','complete','wake','inspect','unrest'].includes(phase)||crossing)return;
  paused=!paused;clearInput();$('pause').textContent=paused?'Riprendi':'Pausa';$('pause').setAttribute('aria-pressed',String(paused));
  if(paused){hint.textContent='In pausa · premi P per riprendere';hint.hidden=false;sound.run(false)}
  else wakeSound();
@@ -120,7 +123,9 @@ async function run(){
  const hemi=new B.HemisphericLight('Mattino',new B.Vector3(.2,.94,-.3),scene);hemi.intensity=.85;hemi.groundColor=new B.Color3(.47,.44,.41);
  const direct=new B.DirectionalLight('Luce di finestra',new B.Vector3(-.6,-1,.3),scene);direct.intensity=.49;direct.diffuse=new B.Color3(.93,.93,.91);
  room=createApartment(B,scene);town=createNeighborhood(B,scene);town.root.setEnabled(false);room.ceiling?.(false);
- const [idle,walk,action]=await textures;insideAvatar=createCharacter(idle,walk,action);insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
+ const [idle,walk,action]=await textures;insideAvatar=createCharacter(idle,walk,action);
+ aurora=createAurora(B,scene);
+ auroraCliff=createAuroraCliff(B,scene,town,{minimal});insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
  icon=createOverhead();icon.setEnabled(false);
  apartmentInteractions=[
   {kind:'leave',label:'Porta',object:room.door,radius:1.50,ground:{x:room.door.x,z:room.door.z-.71}},
@@ -153,18 +158,22 @@ function createCharacter(idle,walk,action){
  const w=350,h=350,{tex,m}=grabMat('Ignazio atlas',null,w,h),plane=B.MeshBuilder.CreatePlane('Ignazio', {width:1.04,height:1.62},scene);
  plane.material=m;plane.isPickable=false;
  let lastKey='';
- return {plane,draw(dt,moving,rise=-1){
+ return {plane,draw(dt,moving,rise=-1,gesture=null){
   const posCam=camera.position,dx=posCam.x-pos.x,dz=posCam.z-pos.z;
   const along=dx*heading.x+dz*heading.z;const right=-dz*heading.x+dx*heading.z;
   const index=(Math.round(Math.atan2(right,-along)/(Math.PI/4))+8)%8;
-  const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,rise>=0].join(':');
+  const swing=gesture?.type==='kungfu',dining=gesture?.type==='sip';
+  const food=gesture?.progress<.54?'sip':'croissant',foodProgress=food==='sip'?(gesture?.progress??0)/.54:((gesture?.progress??0)-.54)/.46;
+  const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):swing?Math.min(3,Math.floor(gesture.progress*4)):dining?Math.min(3,Math.floor(foodProgress*4)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,rise>=0,swing,dining,dining?food:0].join(':');
   if(key!==lastKey){
    const ctx=tex.getContext();ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=false;
    if(rise>=0)ctx.drawImage(action,frame*350,8*350,350,350,0,0,w,h);
+   else if(swing){ctx.save();if(heading.x<-.2){ctx.translate(w,0);ctx.scale(-1,1)}ctx.drawImage(action,frame*350,5*350,350,350,0,0,w,h);ctx.restore();}
+   else if(dining)drawIgnazioCafeBreakfastSide(ctx,action,index,food,foodProgress,w,h);
    else ctx.drawImage(moving?walk:idle,frame*215,moving?index*350:0,215,350,0,0,w,h);
    tex.update(true);lastKey=key;
   }
-  plane.scaling.x=rise>=0?1.53:1;
+  plane.scaling.x=rise>=0||swing||dining?1.53:1;
   plane.position.set(pos.x,.81,pos.z);plane.rotation.y=Math.atan2(dx,dz)+Math.PI;
  }};
 }
@@ -191,7 +200,8 @@ function createInteractionRing(){
  ring.material=material;ring.isPickable=false;ring.parent=room.root;ring.setEnabled(false);return ring;
 }
 function updateInteractionRing(now){
- const target=(phase==='room'&&!paused&&!crossing)?modeTarget?.interaction:null;
+ const target=(['room','cafe'].includes(phase)&&!paused&&!crossing)?modeTarget?.interaction:null;
+ if(interactionRing.parent!==(phase==='cafe'?aurora.root:room.root))interactionRing.parent=phase==='cafe'?aurora.root:room.root;
  interactionRing.setEnabled(!!target);
  if(target){
   interactionRing.position.set(target.ground.x,.05,target.ground.z);
@@ -235,6 +245,10 @@ function roomCameraCenter(p,aspect){
 function cameraAim(dt){
  if(!room)return;
  if(phase==='title'){freeze(dt);return;}
+ if(phase==='cafe'){
+  const {eye,target,fov}=auroraCamera;
+  aim.eye=new B.Vector3(eye.x,eye.y,eye.z);aim.target=new B.Vector3(target.x,target.y,target.z);aim.ortho=false;aim.fov=fov;freeze(dt);return;
+ }
  if(phase==='wake'&&phaseClock<riseTime){
   const t=phaseClock,v=room.anchors?.eye??{x:-3.24,y:.92,z:2.55};
   const u=minimal?ease((t-1.6)/1.8):ease((t-3.15)/2.48);
@@ -259,6 +273,7 @@ function cameraAim(dt){
   const c=phase==='drive'?driver:pos;
   const ahead=phase==='drive'?clamp(driver.speed*.35,-.65,2.6):0;
   let cx=c.x+Math.sin(driver?.yaw??0)*ahead,cz=c.z+Math.cos(driver?.yaw??0)*ahead;
+  if(phase==='unrest'||phase==='complete'&&cafeCliffBeat){cx=town.destination.x;cz=town.destination.z-2.0;}
   // GTA2-style roof parallax from a vertical view. Never tilt/orbit this camera.
   const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight),h=32;
   const halfWidth=(aspect<1?10.4:12.65)+(phase==='drive'?Math.abs(driver.speed)*.28:0);
@@ -276,8 +291,8 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
-  get config(){return {room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds}}}
+  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
+  get config(){return {cafe:aurora?{spawn:aurora.spawn,register:aurora.register,exit:aurora.exit,bounds:aurora.bounds,solids:aurora.solids}:null,room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds}}}
  };
 }
 function loop(){
@@ -293,13 +308,15 @@ function loop(){
    if(phaseClock>wakeDuration){room.ceiling?.(false);lids.classList.remove('on');game.classList.remove('blurry');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);setPhase('room');say('La Lettera 22 è ancora sul tavolino. È ora di uscire.',3.1);}
   }
   if(phase==='room'||phase==='street')walkStep(dt);
+  if(phase==='cafe')cafeStep(dt);
+  if(phase==='unrest')unrestStep(dt);
   const preDrive=phase==='drive'&&!crossing?{x:driver.x,z:driver.z,speed:driver.speed}:null;
   if(phase==='drive')driveStep(dt);
   if(phase==='street'||phase==='drive')streetRescue.update(dt,preDrive&&phase==='drive'?driver:null,preDrive,driverNpcs);
   if(['street','drive'].includes(phase))updateAmbientTraffic(dt,phase==='drive'?driver:pos);
   if(phase==='room'||phase==='inspect')roomFrame();
   if(phase==='street'||phase==='drive'){updateVehicleBeat(dt);updateTrafficDrivers(dt);updateDoorCloses(dt);}
-  if(phase==='street')outsideFrame();
+  if(phase==='street'||phase==='unrest'||phase==='complete'&&cafeCliffBeat)outsideFrame();
   if(phase==='street'||phase==='drive')miniFrame();
   cameraAim(dt);
  }
@@ -641,7 +658,8 @@ function action(){
  if(!$('modal').hidden){dismiss();return}
  if(phase==='title'){if(!btn.disabled)startGame();return}
  if(phase==='complete'){startGame();return}
- if(paused||crossing)return;
+ if(paused||crossing||phase==='unrest')return;
+ if(phase==='cafe'){consumeCafeCue(aurora.act(pos));return}
  const kind=modeTarget?.kind;
  if(kind==='leave')leaveRoom();
  else if(kind==='typewriter'){
@@ -666,8 +684,82 @@ async function enterCafe(){
   await wait(minimal?14:38);
  }
  if(token!==serial)return;
- walking=false;icon.setEnabled(false);setPhase('complete');crossing=false;
- fade.classList.remove('on');$('restart').focus();
+ walking=false;icon.setEnabled(false);town.root.setEnabled(false);aurora.reset();aurora.root.setEnabled(true);
+ pos={...aurora.spawn};heading={x:1,z:0};cafeGesture=null;setPhase('cafe');camSwitch=true;cameraAim(.1);
+ insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);crossing=false;cafeStep(0);
+ fade.classList.remove('on');say('Cliente: «Io voglio il caffè.»   «No, quello è mio!»',3.3);cafeSpeechUntil=3.3;
+}
+function cafeStep(dt){
+ walking=false;if(crossing)return;
+ const a=axes(),v=Math.hypot(a.x,a.y);
+ if(cafeGesture&&phaseClock-cafeGesture.at>=cafeGesture.duration)cafeGesture=null;
+ const gesture=cafeGesture,locked=gesture?.type==='sip'&&(phaseClock-gesture.at)<.85;
+ if(v&&!locked){
+  const speed=(gesture?.type==='kungfu'?2.15:3.38)*Math.min(1,v),mx=a.x/v,mz=a.y/v;
+  const before={...pos},x=pos.x+mx*speed*dt,z=pos.z+mz*speed*dt;
+  if(aurora.canStand(x,pos.z))pos.x=x;
+  if(aurora.canStand(pos.x,z))pos.z=z;
+  walking=distance(pos,before)>.001;
+  if(!gesture||gesture.type!=='kungfu')heading={x:mx,z:mz};
+ }
+ consumeCafeCue(aurora.update(dt,pos));
+ if(phase!=='cafe')return;
+ const target=aurora.context(pos);
+ modeTarget=target;
+ if(target?.kind==='register'||target?.kind==='order'||target?.kind==='collect'||target?.kind==='breakfast'){
+  modeTarget={...target,interaction:{ground:aurora.register}};
+ }else if(target?.kind==='exit')modeTarget={...target,interaction:{ground:aurora.exit}};
+ setContext(target?.label??'Interagisci',target?.hint??'Raggiungi la cassa · B per farti largo');
+ insideAvatar.plane.setEnabled(true);insideAvatar.draw(0,walking,-1,gesture?{...gesture,progress:clamp((phaseClock-gesture.at)/gesture.duration,0,1)}:null);
+ shadow.setEnabled(true);shadow.position.set(pos.x,.02,pos.z);
+}
+function fxCafe(type){
+ if(muted||!sound.c||sound.c.state!=='running')return;
+ const c=sound.c,t=c.currentTime,o=c.createOscillator(),g=c.createGain();
+ o.type=type==='rumble'?'triangle':'sine';
+ const [start,end,vol,duration]=type==='rumble'?[72,32,.11,.73]:type==='cassa'?[960,390,.044,.18]:[238,117,.049,.13];
+ o.frequency.setValueAtTime(start,t);o.frequency.exponentialRampToValueAtTime(end,t+duration);
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+duration+.01);
+}
+function consumeCafeCue(result){
+ if(!result||phase!=='cafe')return;
+ if(result.caption){
+  const ambient=['crowd','bark','ambient','aside'].includes(result.kind);
+  if(!ambient){const duration=result.seconds??2.5;say(result.caption,duration);cafeSpeechUntil=phaseClock+duration;}
+  else if(phaseClock>=cafeSpeechUntil&&phaseClock>=cafeBackgroundSpeechUntil){
+   say(result.caption,result.seconds??2.6);cafeBackgroundSpeechUntil=phaseClock+4;
+  }
+ }
+ if(result.kind==='order'||result.kind==='served'||result.kind==='breakfast'||result.kind==='collect')fxCafe('cassa');
+ if(['breakfast','collect','sip'].includes(result.kind)&&!result.finish){
+  cafeGesture={type:'sip',at:phaseClock,duration:1.55};
+ }
+ if(result.finish)leaveCafe();
+}
+function cafeKungFu(){
+ if(phase!=='cafe'||paused||crossing||!$('modal').hidden||cafeGesture)return;
+ wakeSound();
+ const a=axes(),v=Math.hypot(a.x,a.y);if(v>.2)heading={x:a.x/v,z:a.y/v};
+ const result=aurora.kungFu({...pos,heading:{...heading}});
+ if(result?.kind==='blocked'||result?.kind==='wait'){consumeCafeCue(result);return;}
+ cafeGesture={type:'kungfu',at:phaseClock,duration:.45,variant:(Math.floor(phaseClock*10)%2)};
+ fxCafe('whoosh');consumeCafeCue(result);
+}
+async function leaveCafe(){
+ if(crossing||phase!=='cafe')return;
+ crossing=true;clearInput();fade.classList.add('on');
+ const token=++serial;await wait(minimal?140:300);if(token!==serial)return;
+ aurora.root.setEnabled(false);insideAvatar.plane.setEnabled(false);shadow.setEnabled(false);town.root.setEnabled(true);auroraCliff.start();
+ pos={x:town.destination.x,z:town.destination.z-.6};heading={x:-.7,z:-.7};walking=false;cafeGesture=null;cafeCliffBeat=1;
+ icon.setEnabled(true);setPhase('unrest');camSwitch=true;cameraAim(.1);crossing=false;
+ game.classList.add('unrest');fade.classList.remove('on');fxCafe('rumble');
+ say('Un boato. La strada davanti all’Aurora non è più quella di prima.',3.1);
+}
+function unrestStep(dt){
+ auroraCliff.update(dt);
+ if(cafeCliffBeat===1&&phaseClock>=1.55){cafeCliffBeat=2;say('Ignazio: «Che diavolo succede?»',2.2);}
+ if(phaseClock>=3.7){setPhase('complete');$('restart').focus({preventScroll:true});}
 }
 function updateSpots(){
  const all=[];
@@ -683,6 +775,8 @@ function updateSpots(){
    all.push(['enter','Auto di Ignazio',own.x,.6,own.z,town.ownCar]);
    for(const car of fleet.entries){if(car===town.ownCar)continue;const d=vehiclePosition(car);if(distance(pos,d)<(car.traffic?3.5:7))all.push(['enter',car.name??(car.traffic?'Auto in transito':'Auto'),d.x,.5,d.z,car]);}
    all.push(['cafe-door','Ingresso · Caffè Aurora',town.destination.x,.28,town.destination.z]);
+  }else if(phase==='cafe'&&modeTarget?.interaction){
+   const o=modeTarget.interaction.ground;all.push([modeTarget.kind,modeTarget.kind==='exit'?'Uscita':'Cassa',o.x,.25,o.z]);
   }else if(phase==='drive'){const d=parkTarget();all.push(['arrive','Parcheggio · Caffè Aurora',d.x,.28,d.z]);}
  }
  for(const e of spots.values())e.hidden=true;
@@ -748,10 +842,11 @@ for(const k of ['pointerup','pointercancel'])window.addEventListener(k,releasePo
 $('controls').addEventListener('contextmenu',e=>e.preventDefault());
 brake.addEventListener('pointerdown',e=>{if(phase!=='drive'||paused)return;e.preventDefault();brakes.add(e.pointerId);brake.classList.add('held');try{brake.setPointerCapture(e.pointerId)}catch{}});
 brake.addEventListener('lostpointercapture',releasePointer);
-brake.addEventListener('click',()=>{if(!$('modal').hidden)dismiss();else if(phase!=='drive')togglePause()});
+brake.addEventListener('click',()=>{if(!$('modal').hidden)dismiss();else if(phase==='cafe')cafeKungFu();else if(phase!=='drive')togglePause()});
 act.addEventListener('click',action);btn.addEventListener('click',startGame);$('restart').addEventListener('click',startGame);
 $('modalClose').addEventListener('click',dismiss);$('sound').addEventListener('click',toggleMute);$('pause').addEventListener('click',togglePause);
 window.addEventListener('keydown',e=>{
+ if(!e.repeat&&phase==='cafe'&&(e.code==='AltLeft'||e.code==='AltRight'||e.code==='KeyX')){e.preventDefault();cafeKungFu();return}
  if((e.ctrlKey&&!e.code.startsWith('Control'))||e.metaKey||e.altKey)return;
  const k=e.code;if(phase==='drive'&&['ShiftLeft','ShiftRight'].includes(k)){e.preventDefault();brakes.add(k);brake.classList.add('held');}
  else if(dirMap[k]){e.preventDefault();if(!paused&&dpad.getAttribute('aria-disabled')!=='true')down.add(dirMap[k]);}

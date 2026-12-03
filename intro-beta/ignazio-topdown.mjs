@@ -48,6 +48,10 @@ function pose(c,frame){
  if(l<r){denim(c,42,r,1);denim(c,30,l,-1);}
  else{denim(c,30,l,-1);denim(c,42,r,1);}
  arm(c,-1,leftArm);arm(c,1,rightArm);
+ torso(c);
+ crown(c,frame>=0?Math.abs(stride)*.35:0);
+}
+function torso(c){
  const torso=[[24,28],[29,25],[43,25],[48,28],[52,34],[48,42],[44,46],[27,46],[23,42],[20,35]];
  silhouette(c,torso);plaid(c,torso);
  poly(c,[[31,27],[42,27],[40,36],[36,42],[32,36]],'#2f2927');
@@ -56,9 +60,10 @@ function pose(c,frame){
  line(c,[[26,44],[31,45],[40,45],[46,44]],'#342b28',1.3);
  line(c,[[32,40],[32,43],[34,44]],'#c1a684',.9);
  line(c,[[40,40],[40,43],[38,44]],'#b09979',.9);
+}
  // The overhead camera sees the crown, not a tilted front-facing portrait.
  // Anchor the crown over the shoulders and keep the mid-stride bob subtle.
- const lift=frame>=0?Math.abs(stride)*.35:0;
+function crown(c,lift=0){
  c.save();c.translate(0,-lift);
  poly(c,[[26,27],[24.8,28.5],[24.9,31],[26.8,32],[28,29.4]],'#a76c51');
  poly(c,[[45,27],[46.9,28.5],[47,30.5],[45.3,31.8],[44,29.4]],'#95614d');
@@ -80,4 +85,126 @@ export function overheadDirection(heading){return (Math.round(Math.atan2(heading
 export function selectIgnazioOverhead(heading,travel,moving){
  const dir=overheadDirection(heading),frame=moving?1+Math.floor(travel*WALK/1.82)%WALK:0;
  return {dir,frame,tile:TILE,key:dir*(WALK+1)+frame};
+}
+
+const CAFE_FRAMES=4,CAFE_COLUMNS=12;
+const CAFE={kungfu:0,sip:4,croissant:8};
+const STUNT=[
+ // shoulder-relative wind-up, over-the-top left palm, then right palm, sheepish reset
+ {hands:[[25,23],[46,23]],elbows:[[15,36],[57,36]],feet:[49,51],tilt:0},
+ {hands:[[15,20],[44,25]],elbows:[[15,29],[55,38]],feet:[46,52],tilt:-.10},
+ {hands:[[28,25],[57,20]],elbows:[[17,38],[57,29]],feet:[52,46],tilt:.10},
+ {hands:[[22,32],[50,32]],elbows:[[16,40],[56,40]],feet:[51,51],tilt:0}
+];
+const BREATHER=[
+ {hands:[[26,37],[51,42]],elbows:[[17,43],[54,41]],feet:[48,50]},
+ {hands:[[31,24],[48,42]],elbows:[[18,34],[55,42]],feet:[48,50]},
+ {hands:[[33,17],[48,43]],elbows:[[19,28],[55,43]],feet:[48,50]},
+ {hands:[[28,32],[51,43]],elbows:[[18,38],[55,43]],feet:[48,50]}
+];
+
+function cafeArm(c,side,elbow,hand){
+ const shoulder=[36+side*12.7,32.6];
+ const cuff=[shoulder[0]+(elbow[0]-shoulder[0])*.72,shoulder[1]+(elbow[1]-shoulder[1])*.72];
+ const p=[shoulder,cuff,elbow,hand];
+ line(c,[shoulder,elbow,hand],'#191417',8.4);
+ line(c,[cuff,elbow,hand],'#b77c58',5.9);
+ line(c,[elbow,[hand[0]+.65,hand[1]+.45]],'#e5a377',1.45);
+ line(c,p.slice(0,2),'#191417',9.4);
+ line(c,p.slice(0,2),'#6d6354',7.0);
+ line(c,p.slice(0,2),'#3b342f',3.3);
+ line(c,p.slice(0,2),'#c7af86',.85);
+ line(c,[[cuff[0]-2,cuff[1]-.2],[cuff[0]+2,cuff[1]+.2]],'#a58c70',1.1);
+}
+function palm(c,from,hand,open){
+ const angle=Math.atan2(hand[0]-from[0],from[1]-hand[1]);
+ c.save();c.translate(hand[0],hand[1]);c.rotate(angle);
+ if(open){
+  const shape=[[-3,1.8],[-3.4,-1.7],[-2.2,-4],[-1.2,-6.7],[.1,-6.6],[.9,-7.3],[2,-6.4],[2.5,-5.7],[3.5,-5.4],[3.9,-4],[3.9,-.6],[2.8,1.9]];
+  silhouette(c,shape);poly(c,shape,'#d59b72');
+  line(c,[[-1,-1.2],[1,-.1],[2.7,-1.45]],'#9e654d',.8);
+  line(c,[[-.55,-4.8],[-.7,-6.05]],'#efbd8b',.72);
+  line(c,[[1.3,-4.7],[1.45,-6.06]],'#efbd8b',.72);
+ }else{
+  const grip=[[-3.25,.7],[-3.45,-1.7],[-1.4,-3.85],[1.45,-3.6],[3.1,-1.55],[2.7,1.4]];
+  silhouette(c,grip);poly(c,grip,'#ca906e');
+  line(c,[[-1.4,-2],[.7,-2.4],[1.8,-1.8]],'#efaf84',1.1);
+ }
+ c.restore();
+}
+function espresso(c,x,y){
+ c.save();c.translate(x,y);
+ line(c,[[2.9,-1.8],[5.3,-1.5],[5.7,.45],[4.3,1.6],[2.9,1.25]],'#211a1b',2.4);
+ line(c,[[3,-1.3],[5,-1.1],[5.25,.35],[4.15,1.2],[3,1.05]],'#f2dec0',1.25);
+ const rim=[[-3.7,-2],[-2.55,-3.6],[2,-3.9],[3.72,-2.35],[4,1.3],[2.5,3.55],[-2.25,3.85],[-3.8,1.8]];
+ silhouette(c,rim);poly(c,rim,'#fae8cb');
+ poly(c,[[-2.7,-1.4],[-1.55,-2.55],[1.6,-2.61],[2.72,-1.5],[2.74,1.48],[1.28,2.4],[-1.7,2.49],[-2.7,1.55]],'#4c271c');
+ line(c,[[-1.62,-.91],[-.8,-1.48],[1.27,-1.48]],'#c77945',.9);
+ c.restore();
+}
+function pastry(c,x,y,bitten){
+ c.save();c.translate(x,y);c.rotate(-.27);
+ const top=bitten?[[-5,1.7],[-5.7,-.6],[-4.8,-2.8],[-2.25,-3.5],[.6,-3.2],[1.6,-2.1],[.85,-.7],[2.6,.15],[2.4,1.2],[-.55,.55],[-3,.9],[-4.05,2.35]]:
+ [[-5.8,1.3],[-5.65,-1.45],[-3.3,-3.85],[.2,-4.55],[3.76,-3.37],[5.55,-1.15],[5.4,1.73],[4.13,2.83],[2.2,1.32],[-.5,.67],[-3.04,1.08],[-4.35,2.55]];
+ silhouette(c,top);poly(c,top,'#c37932');
+ poly(c,[[-4.95,-.74],[-3.39,-2.76],[-.3,-3.47],[bitten?1.02:2.9,-2.74],[1.17,-1.32],[-1.1,-1.11],[-3.17,-.37]],'#f3b356');
+ line(c,[[-2.7,-2.54],[-1.75,-1.58],[-1.8,.11]],'#a45c29',.9);
+ line(c,[[.15,-3.55],[.95,-2.55],[.65,-1.1]],'#9e4e22',.85);
+ if(!bitten)line(c,[[3.12,-2.6],[3.55,-1.66],[3.34,-.6]],'#914720',.85);
+ else poly(c,[[.98,-2],[.54,-.74],[1.84,.09],[1.35,.69],[.35,.43],[-.25,-1]],'#ffd390');
+ c.restore();
+}
+function cafePose(c,pose,frame){
+ const stunt=pose==='kungfu',g=(stunt?STUNT:BREATHER)[frame];
+ const {hands,elbows,feet}=g;
+ denim(c,30,feet[0],-1);denim(c,42,feet[1],1);
+ cafeArm(c,-1,elbows[0],hands[0]);cafeArm(c,1,elbows[1],hands[1]);
+ c.save();c.translate(36,36);c.rotate(g.tilt??0);c.translate(-36,-36);torso(c);crown(c,frame===2&&!stunt?.65:0);c.restore();
+ palm(c,elbows[0],hands[0],stunt);
+ palm(c,elbows[1],hands[1],stunt);
+ if(!stunt){
+  const [x,y]=hands[0];
+  if(pose==='sip')espresso(c,x+1.6,y-2.7);
+  else pastry(c,x+.1,y-2.8,frame>=2);
+ }
+}
+export function makeIgnazioCafeAtlas(){
+ const cells=Object.keys(CAFE).flatMap(name=>Array.from({length:CAFE_FRAMES},(_,i)=>{
+  const a=canvas();cafePose(a.getContext('2d'),name,i);return a;
+ }));
+ const atlas=Object.assign(document.createElement('canvas'),{width:TILE*CAFE_COLUMNS,height:TILE*8});
+ const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;
+ for(let dir=0;dir<8;dir++)for(let frame=0;frame<cells.length;frame++){
+  g.save();g.translate(HALF+frame*TILE,HALF+dir*TILE);g.rotate(dir*Math.PI/4);g.drawImage(cells[frame],-HALF,-HALF);g.restore();
+ }
+ return atlas;
+}
+export function selectIgnazioCafe(heading,pose,progress){
+ const dir=overheadDirection(heading),time=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+ const frame=(Object.hasOwn(CAFE,pose)?CAFE[pose]:0)+Math.min(CAFE_FRAMES-1,Math.floor(time*CAFE_FRAMES));
+ return {dir,frame,tile:TILE,key:dir*CAFE_COLUMNS+frame};
+}
+
+/** Side/three-quarter breakfast, composited over the approved raised-hand sprite.
+ * Use the same display aspect as the existing 350×350 action cells.
+ */
+export function drawIgnazioCafeBreakfastSide(ctx,actionAtlas,index,pose,progress,w=350,h=350){
+ if(pose!=='sip'&&pose!=='croissant')return false;
+ const t=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+ const frame=Math.min(3,Math.floor(t*4)),up=frame===1||frame===2,mirror=(index|0)>=5;
+ ctx.save();ctx.imageSmoothingEnabled=false;
+ ctx.scale(w/350,h/350);
+ if(mirror){ctx.translate(350,0);ctx.scale(-1,1);}
+ ctx.drawImage(actionAtlas,(up?0:3)*350,5*350,350,350,0,0,350,350);
+ // The movement uses the original bent arm (cell 0) and its lower recovery position
+ // (cell 3). The snack is painted in front of the same hand, not a floating icon.
+ const x=[210,210,207,211][frame],y=[140,121,117,141][frame];
+ ctx.save();ctx.translate(x,y);
+ ctx.rotate(pose==='sip'&&up?-Math.PI/7:-.035);
+ ctx.scale(2.35,2.35);
+ if(pose==='sip')espresso(ctx,0,0);
+ else pastry(ctx,0,0,frame>=2);
+ ctx.restore();
+ ctx.restore();
+ return true;
 }
