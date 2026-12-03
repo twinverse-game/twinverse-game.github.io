@@ -1,0 +1,21 @@
+{
+  "name": "TwinVerse · Introduzione beta",
+  "revision": "intro-beta-r1",
+  "scope": "Risveglio a casa, osservazione Lettera 22, uscita e guida nel quartiere fino al Caffè Aurora; non include ufficio o ritorno serale.",
+  "engine": "Babylon.js 9.38.0 (già incluso nella Demo 6)",
+  "runtimeAssets": [
+    "../demo-6/assets/index-CU2YU7Vm.js",
+    "../demo-6/assets/ignazio-arcade-r1-idle.webp",
+    "../demo-6/assets/ignazio-arcade-r1-walk.webp",
+    "../demo-6/assets/ignazio-arcade-r1-action.webp"
+  ],
+  "files": {
+    "index.html": "8b85245e5cf1aac35c8d34ec456f3a55fd97bed92723f879e5961d96ef6c0b4e",
+    "intro.css": "630fd72ff42b886e19a93bc5c11d22d70eb5154d75c4922431723e5cb32e4463",
+    "engine.mjs": "6231ebe1e46b5f883bedf02262502a7be2e5fe4a3801b19f7491ab2f4ebb57e1",
+    "intro.mjs": "11f69772d79f12c594025758c01f902e8115ff7ab6f7bdb5a6fda77cd10ec18f",
+    "apartment.mjs": "f8047382690005361925a5ccd93cb69ab4f869f9f2ae7e6160f2a3c0ebc81bc7",
+    "neighborhood.mjs": "23fe197e84bbd1509393e5b1760bc8f3d1120951a02c5bb94e1348314652389a",
+    "driving.mjs": "5aba5350cc6340c533a67a34d713d2f7651ed366f68389455ff25dbd7a9358eb"
+  }
+}
