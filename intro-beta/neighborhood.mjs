@@ -1,9 +1,10 @@
-import {attachCarArt,smokeForCar} from './neighborhood-art.mjs?v=r13';
+import {attachCarArt,smokeForCar} from './neighborhood-art.mjs?v=r14';
 /** Compact 1990s/2000s Italian district, +Z north; all dimensions in world metres. */
 export function createNeighborhood(B,scene){
  const root=new B.TransformNode('Quartiere',scene),solids=[],props=[],decor=[],parked=[];
  const bounds={minX:-32,maxX:32,minZ:-29,maxZ:29};
  const spawn={x:-13,z:-5.4},destination={x:13,z:5.5,label:'Caffè Aurora',park:{x:12,z:2.84}};
+ const hospital={x:11,z:25.85,label:'Pronto Soccorso',approach:{x:11,z:24.06,yaw:-Math.PI/2}};
  const staticBatches=new Map(), TAU=Math.PI*2;
  let seq=0,seed=7871;
  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
@@ -254,6 +255,41 @@ export function createNeighborhood(B,scene){
  flat(13,5.55,1.32,.78,sillStone,.132);
  flat(13,5.51,1.08,.56,doormat,.140);
  for(let i=0;i<5;i++)flat(12.56+i*.22,5.51,.032,.48,aperture,.147);
+ // North-end entrance. Vehicle bay remains on the existing connected street network.
+ const hospitalWhite=material('Cemento del pronto soccorso','#7a7b72','#494b45');
+ const hospitalStripe=material('Accenti pronto soccorso','#a45842','#683a32');
+ const hospitalGlass=material('Vetro ingresso soccorso','#3e555a','#303a37');
+ const hospitalLamp=material('Insegna d’emergenza illuminata','#b6aa80','#827556');
+ building('Pronto Soccorso',11,28.45,12.5,4.7,6.1,1);
+ bx(11,.031,27.56,13.55,.069,5.47,edge);
+ bx(11,.086,27.58,13.35,.052,5.38,sidewalk);
+ building('Ospedale — Pronto Soccorso',11,28.46,12.9,4.7,4.62,1);
+ for(const side of [-1,1]){
+  bx(11+side*2.35,.98,26.036,1.22,1.82,.16,hospitalWhite);
+  bx(11+side*2.35,.98,25.94,.97,1.58,.034,hospitalGlass);
+  bx(11+side*3.86,.97,26.074,2.52,1.62,.12,hospitalWhite);
+  bx(11+side*3.86,.98,25.998,2.24,1.38,.034,hospitalGlass);
+  bx(11+side*3.86,.98,25.973,.038,1.38,.02,hospitalWhite);
+  bx(11+side*2.98,1.95,25.3,.14,.12,.19,hospitalLamp);
+ }
+ bx(11,.94,26.054,2.63,1.8,.115,hospitalWhite);
+ bx(11,.92,25.975,2.31,1.55,.04,hospitalGlass);
+ bx(11,.92,25.947,.064,1.55,.025,hospitalWhite);
+ bx(11,2.10,25.73,6.17,.145,1.04,hospitalWhite);
+ bx(11,2.11,25.20,6.26,.14,.09,hospitalStripe);
+ bx(11,2.4,26.039,6.23,.54,.11,hospitalWhite);
+ const clinicSign=texture('Pronto soccorso — insegna',512,72,(c,w,h)=>{
+  c.fillStyle='#414341';c.fillRect(0,0,w,h);c.fillStyle='#cfb895';c.fillRect(0,0,w,2);c.fillRect(0,h-2,w,2);
+  c.fillStyle='#ad6651';c.fillRect(18,30,36,12);c.fillRect(30,18,12,36);
+  c.fillStyle='#e2d6b3';c.font='bold 43px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('PRONTO SOCCORSO',278,38);
+ });
+ const clinicMat=material('Scritta pronto soccorso','#ffffff',null,clinicSign);clinicMat.backFaceCulling=false;
+ pane('PRONTO SOCCORSO',6.03,.49,11,2.41,25.968,0,clinicMat);
+ for(const o of [-1,1]){
+  flat(11+o*3.43,24.06,.08,2.12,amber,.032);
+  flat(11,24.06+o*1.06,6.94,.08,amber,.032);
+ }
+ flat(11,24.06,.24,.68,hospitalStripe,.034);flat(11,24.06,.69,.22,hospitalStripe,.034);
  const lampBase=material('Pali verniciati','#5e6263','#292d30'),lampShade=material('Vetro di lampione','#bdb398','#81755c');
  function lamppost(x,z){
   props.push({minX:x-.16,maxX:x+.16,minZ:z-.16,maxZ:z+.16,kind:'lamp',label:'Lampione'});
@@ -307,6 +343,7 @@ export function createNeighborhood(B,scene){
   ['Utilitaria del bar','#7b7960',17,2.84,-Math.PI/2,'hatch','Una piccola utilitaria dalle plastiche sbiadite. Dal retrovisore pende una tessera del bar.'],
   ['Ambulanza','#d3c8ad',2.84,13,0,'van','Un’ambulanza, a sirena spenta. Quel rosso ti riporta a una mattina della tua infanzia.']
  ])parked.push({...carModel(name,color,x,z,yaw,kind),name,inspect});
+ const ambulance=parked.find(car=>car.name==='Ambulanza');
  // Merge scenery by material, not the movable/interactable cars.
  for(const [m,list] of staticBatches){
   let merged=list.length>1?B.Mesh.MergeMeshes(list,true,true,undefined,false,false):list[0];
@@ -343,6 +380,7 @@ export function createNeighborhood(B,scene){
  function update(dt,player){
   dt=Math.max(0,Number(dt)||0);
   for(const puff of damageFX)puff(dt);
+  ambulance.emergencyFrame?.(dt);
   const ahead=traffic.map(routeDistance);
   for(const [index,car] of traffic.entries()){
    if(car.claimed||car.locked||car.getDamage()>=.99){car.flow=0;continue}
@@ -363,5 +401,5 @@ export function createNeighborhood(B,scene){
    car.mesh.rotation.y+=turn*Math.min(1,dt*9);
   }
  }
- return {root,spawn,ownCar,parked,solids,props,bounds,destination,decor,traffic,trafficNow:()=>traffic,update};
+ return {root,spawn,ownCar,parked,solids,props,bounds,destination,hospital,ambulance,decor,traffic,trafficNow:()=>traffic,update};
 }

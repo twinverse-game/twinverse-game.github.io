@@ -27,7 +27,7 @@ function raster(g,color,polygon){
  }
 }
 function stripe(g,color,x,y,cells){for(const [a,b] of cells)rect(g,color,x+a,y+b,1,1)}
-export function drawCar(g,style='ignazio',stage=0,openSide=0,kind=style){
+export function drawCar(g,style='ignazio',stage=0,openSide=0,kind=style,rearOpen=false){
  const p=CARS[style]??CARS.ignazio,van=kind==='van',long=kind==='sedan';
  const r=seedGen(24931+style.length);
  const back=van?61:long?58:56,front=van?3:6,bw=van?4:6;
@@ -102,6 +102,12 @@ export function drawCar(g,style='ignazio',stage=0,openSide=0,kind=style){
   stripe(g,'#79685a',14,front+8,[[0,0],[2,0],[3,1],[4,1],[6,2],[7,0]]);
   rect(g,'#271d1a',bw+2,front+2,4,2);
  }
+ if(van&&rearOpen){
+  // Stylized empty cabin, kept clean and non-graphic.
+  rect(g,'#1d2527',8,back-9,20,10);rect(g,'#38423f',9,back-9,18,8);
+  rect(g,'#657268',10,back-8,3,7);rect(g,'#807c67',22,back-8,3,6);
+  rect(g,'#c7b99b',8,back-1,20,1);
+ }
  if(openSide){
   // The missing sill and seat make either side readable, even at 1x.
   g.save();if(openSide>0){g.translate(36,0);g.scale(-1,1)}
@@ -112,6 +118,50 @@ export function drawCar(g,style='ignazio',stage=0,openSide=0,kind=style){
   rect(g,'#58534e',bw+5,y+3,1,len-6);
   rect(g,p.hi,bw+3,y+len-1,5,1);g.restore();
  }
+}
+function emergencyRig(B,scene,root,roofY,w,d){
+ const rearTex=new B.DynamicTexture('Porta posteriore ambulanza',{width:20,height:12},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
+ const q=rearTex.getContext();
+ raster(q,'#3b3733',[[2,0],[18,0],[20,3],[20,10],[18,12],[0,12],[0,3]]);
+ rect(q,'#c4b598',2,2,16,8);rect(q,'#ddc9aa',2,2,16,1);
+ rect(q,'#495657',6,4,8,4);rect(q,'#707a74',7,4,6,1);
+ rect(q,'#a64439',2,8,16,2);rect(q,'#d7c3a2',2,10,16,1);rect(q,'#383835',15,6,2,1);
+ rearTex.update(true);
+ const m=pixelMat(B,scene,'Lamiera sportelli posteriori',rearTex);
+ const panels=[-1,1].map(side=>{
+  const pivot=new B.TransformNode('Cerniera posteriore '+side,scene);
+  pivot.parent=root;pivot.position.set(side*w*.445,roofY+.025,-d*.51);
+  const panel=B.MeshBuilder.CreateGround('Battente posteriore '+side,{width:w*.436,height:d*.103},scene);
+  panel.parent=pivot;panel.position.x=-side*w*.202;panel.material=m;panel.isPickable=false;
+  panel.setEnabled(false);return {side,pivot,panel};
+ });
+ const lightTex=new B.DynamicTexture('Impulso lampeggiante',{width:24,height:24},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
+ const b=lightTex.getContext();
+ raster(b,'rgba(49,117,230,.38)',[[10,1],[14,1],[17,6],[22,9],[23,14],[18,17],[16,21],[8,22],[6,17],[2,14],[2,8],[6,6]]);
+ raster(b,'rgba(77,154,255,.82)',[[8,5],[16,5],[20,9],[20,15],[16,19],[8,19],[4,15],[4,9]]);
+ rect(b,'#9bdeff',8,8,8,8);rect(b,'#d6f1ff',10,10,4,4);lightTex.update(true);
+ const flashMat=pixelMat(B,scene,'Blu lampeggiante',lightTex);flashMat.transparencyMode=2;
+ const lights=[-1,1].map(side=>{
+  const light=B.MeshBuilder.CreateGround('Lampeggiante blu '+side,{width:.55,height:.55},scene);
+  light.parent=root;light.position.set(side*w*.294,roofY+.06,d*.245);
+  light.material=flashMat;light.isPickable=false;light.setEnabled(false);return light;
+ });
+ let open=0,active=false,t=0;
+ function setRearDoors(value){
+  open=Math.max(0,Math.min(1,Number(value)||0));
+  for(const {side,pivot,panel} of panels){pivot.rotation.y=-side*open*1.52;panel.setEnabled(open>.035)}
+ }
+ function emergencyFrame(dt){
+  t=(t+Math.max(0,dt||0))%1.12;
+  for(let i=0;i<lights.length;i++){
+   const tt=t-i*.56;
+   lights[i].setEnabled(active&&((tt>=0&&tt<.135)||(tt>=.20&&tt<.335)));
+  }
+ }
+ function setEmergency(value){
+  const next=!!value;if(next&&!active)t=0;active=next;emergencyFrame(0);
+ }
+ return {panels,lights,setRearDoors,getRearDoors:()=>open,setEmergency,getEmergency:()=>active,emergencyFrame};
 }
 function pixelMat(B,scene,name,tex){
  const m=new B.StandardMaterial(name,scene);
@@ -137,11 +187,12 @@ export function attachCarArt(B,scene,root,kind,own,w,d,paintStyle){
  const door=B.MeshBuilder.CreateGround('Sportello guidatore '+root.name,{width:w*.154,height:d*.296},scene);
  door.parent=hinge;door.position.z=-d*.135;door.material=pixelMat(B,scene,'Vernice sportello '+root.name,doorTex);door.isPickable=false;
  door.setEnabled(false);
+ const ambulance=kind==='van'?emergencyRig(B,scene,root,art.position.y,w,d):null;
  let stage=-1,damage=0,opening=0,side=-1,lastPaint='';
  const paint=()=>{
-  const openSide=opening>.14?side:0,key=stage+'|'+openSide;
+  const openSide=opening>.14?side:0,rear=ambulance&&ambulance.getRearDoors()>.14,key=[stage,openSide,rear].join('|');
   if(lastPaint===key)return;
-  lastPaint=key;drawCar(tex.getContext(),style,stage,openSide,kind);tex.update(true);
+  lastPaint=key;drawCar(tex.getContext(),style,stage,openSide,kind,rear);tex.update(true);
  };
  const setDamage=value=>{
   damage=Math.max(0,Math.min(1,Number(value)||0));
@@ -154,7 +205,13 @@ export function attachCarArt(B,scene,root,kind,own,w,d,paintStyle){
  };
  setDamage(0);
  const doorAccess=(which=-1)=>({x:(which>0?1:-1)*w*.88,z:d*.04});
- return {art,door,driverAccess:doorAccess(),doorAccess,setDamage,getDamage:()=>damage,setDoor,getDoor:()=>opening,getDoorSide:()=>side};
+ const rear=ambulance?{
+  rearAccess:{x:0,z:-d*.79},
+  rearPanels:ambulance.panels.map(o=>o.panel),emergencyLights:ambulance.lights,
+  setRearDoors:value=>{ambulance.setRearDoors(value);paint()},getRearDoors:ambulance.getRearDoors,
+  setEmergency:ambulance.setEmergency,getEmergency:ambulance.getEmergency,emergencyFrame:ambulance.emergencyFrame
+ }:{};
+ return {art,door,driverAccess:doorAccess(),doorAccess,setDamage,getDamage:()=>damage,setDoor,getDoor:()=>opening,getDoorSide:()=>side,...rear};
 }
 export function smokeForCar(B,scene,root,own){
  const tex=new B.DynamicTexture('Fumo da radiatore',{width:20,height:20},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
