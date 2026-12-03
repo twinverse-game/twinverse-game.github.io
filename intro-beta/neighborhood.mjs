@@ -60,12 +60,12 @@ export function createNeighborhood(B,scene){
  ground.diffuseTexture.uScale=9;ground.diffuseTexture.vScale=9;
  const edge=material('Cordoli in pietra','#777575','#3b3a38');
  const sidewalk=material('Pavé grigio','#ffffff',null,texture('Pavimentazione',128,128,(c,w,h)=>{
-  c.fillStyle='#4b4a47';c.fillRect(0,0,w,h);
+  c.fillStyle='#353330';c.fillRect(0,0,w,h);
   for(let y=0;y<8;y++)for(let x=-1;x<5;x++){
-   const k=80+(rng()*24|0);
+   const k=91+(rng()*19|0);
    c.fillStyle='rgb('+k+','+(k-4)+','+(k-10)+')';
    const xx=x*32+(y%2?16:0),yy=y*16;
-   c.fillRect(xx+1,yy+1,30,14);c.fillStyle='rgba(195,184,158,.20)';c.fillRect(xx+1,yy+1,30,1);
+   c.fillRect(xx+1,yy+1,30,13);c.fillStyle='rgba(195,184,158,.20)';c.fillRect(xx+1,yy+1,30,1);
   }
   fillNoise(c,w,h,340,.2);
  }));
@@ -133,10 +133,10 @@ export function createNeighborhood(B,scene){
  for(const z of [-13,-8,8,13])for(const x of [-2.84,2.84])bay(x,z,0);
  for(let i=0;i<4;i++)flat(-13+.42*i,-4.04,.24,.065,amber,.032);
  const facadePalette=[
-  {wall:'#877e72',band:'#655f58',trim:'#918778',shut:'#545c54',glass:'#354748'},
-  {wall:'#7e7d79',band:'#5e5e5b',trim:'#9a9a91',shut:'#5e6663',glass:'#39454b'},
-  {wall:'#988879',band:'#716257',trim:'#aa9983',shut:'#6d6660',glass:'#4a4442'},
-  {wall:'#78717a',band:'#625d65',trim:'#9a8d93',shut:'#535a66',glass:'#3d454c'}
+  {wall:'#a99b89',band:'#625951',trim:'#bcb099',shut:'#505d54',glass:'#354748'},
+  {wall:'#92938a',band:'#575c54',trim:'#a8a99d',shut:'#59655b',glass:'#39454b'},
+  {wall:'#a88d78',band:'#6b584e',trim:'#b6a086',shut:'#76665b',glass:'#4a4442'},
+  {wall:'#8e8288',band:'#57555d',trim:'#a79a9e',shut:'#525f69',glass:'#3d454c'}
  ];
  const masonry=facadePalette.map(p=>material('Intonaco '+p.wall,'#ffffff',null,texture('Facciata con persiane '+p.wall,512,256,(c,w,h)=>{
   c.fillStyle=p.wall;c.fillRect(0,0,w,h);
@@ -248,6 +248,12 @@ export function createNeighborhood(B,scene){
  const cafeSign=material('Ottone Caffè Aurora','#ffffff',null,signT);cafeSign.backFaceCulling=false;
  bx(13,2.36,6.065,5.75,.67,.12,aperture);
  pane('CAFFÈ AURORA',5.49,.62,13,2.36,5.992,0,cafeSign);
+ const sillStone=material('Soglia di pietra del caffè','#877564','#443c36'),
+       doormat=material('Zerbino amaranto polveroso','#735752','#392e2a');
+ flat(13,5.55,1.43,.88,dark,.124);
+ flat(13,5.55,1.32,.78,sillStone,.132);
+ flat(13,5.51,1.08,.56,doormat,.140);
+ for(let i=0;i<5;i++)flat(12.56+i*.22,5.51,.032,.48,aperture,.147);
  const lampBase=material('Pali verniciati','#5e6263','#292d30'),lampShade=material('Vetro di lampione','#bdb398','#81755c');
  function lamppost(x,z){
   props.push({minX:x-.16,maxX:x+.16,minZ:z-.16,maxZ:z+.16,kind:'lamp',label:'Lampione'});

@@ -9,41 +9,45 @@ function grit(g,w,h,seed,n,alpha=.25){
  for(let i=0;i<n;i++){const x=Math.floor(r()*w),y=Math.floor(r()*h),v=r()>.5?0:255;fill(g,x,y,1+Math.floor(r()*5),1+Math.floor(r()*2),'rgba('+v+','+v+','+v+','+alpha+')')}
 }
 function floorPaint(g,w,h){
- const r=rng(9817);
+ // Old cement-look tiles: dark mortar, small bevels, and occasional hairline wear.
+ const r=rng(9817),tiles=['#73716b','#6c706f','#807a72','#666866','#777570','#6f726e'];
+ fill(g,0,0,w,h,'#353435');
  for(let y=0;y<h;y+=32)for(let x=0;x<w;x+=32){
-  const n=55+Math.floor(r()*12)+((x+y)%64===0?0:4);
-  fill(g,x,y,32,32,luma(n-8));fill(g,x+1,y+1,30,30,luma(n));
-  fill(g,x+1,y+1,29,1,luma(n+8));fill(g,x+2,y+30,29,1,luma(n-3));
-  if(r()>.55)stripe(g,[[x+5,y+21],[x+11,y+17],[x+17,y+18],[x+24,y+12]],luma(n+4));
+  fill(g,x+1,y+1,30,30,'#4d4a47');
+  fill(g,x+2,y+2,29,29,tiles[(Math.floor(r()*6)+((x+y)%64===0?0:1))%6]);
+  fill(g,x+2,y+2,29,1,'#aaa19969');fill(g,x+2,y+3,1,27,'#aaa19943');
+  fill(g,x+2,y+30,29,1,'#3e3d3b99');fill(g,x+30,y+3,1,27,'#3e3d3b99');
+  if(r()>.65)stripe(g,[[x+5,y+21],[x+11,y+17],[x+17,y+18],[x+24,y+12]],'#4e4b466d');
  }
- grit(g,w,h,871,3680,.10);
+ grit(g,w,h,871,1850,.08);
 }
 function wallPaint(g,w,h){
- fill(g,0,0,w,h,'#8e8e8e');
+ fill(g,0,0,w,h,'#ddd8cb');
  const r=rng(17);
- for(let i=0;i<65;i++){const x=r()*w,y=r()*h,rx=4+r()*44,ry=12+r()*68;
-  g.fillStyle='rgba(45,45,45,'+(.03+r()*.06)+')';g.beginPath();g.ellipse(x,y,rx,ry,r()*.5,0,Math.PI*2);g.fill();
+ for(let i=0;i<35;i++){
+  const x=r()*w,y=r()*h,rx=4+r()*30,ry=12+r()*51;
+  g.fillStyle='rgba(99,90,81,'+(.018+r()*.04)+')';g.beginPath();g.ellipse(x,y,rx,ry,r()*.5,0,Math.PI*2);g.fill();
  }
  const d=g.createLinearGradient(0,0,0,h);
- d.addColorStop(0,'rgba(249,249,249,.09)');d.addColorStop(.63,'rgba(27,27,27,0)');d.addColorStop(1,'rgba(27,27,27,.29)');g.fillStyle=d;g.fillRect(0,0,w,h);
- grit(g,w,h,193,2480,.08);
+ d.addColorStop(0,'rgba(255,251,237,.18)');d.addColorStop(.63,'rgba(106,99,88,0)');d.addColorStop(1,'rgba(90,83,75,.22)');g.fillStyle=d;g.fillRect(0,0,w,h);
+ grit(g,w,h,193,1180,.052);
 }
 function blanketPaint(g,w,h){
- fill(g,0,0,w,h,'#777777');
- shape(g,[[0,0],[w,0],[w,h],[0,h]],'#898989');
- shape(g,[[0,0],[w,0],[w,32],[114,29],[90,37],[69,32],[48,41],[27,38],[0,49]],'#a1a1a1');
+ fill(g,0,0,w,h,'#727b7a');
+ shape(g,[[0,0],[w,0],[w,h],[0,h]],'#828988');
+ shape(g,[[0,0],[w,0],[w,32],[114,29],[90,37],[69,32],[48,41],[27,38],[0,49]],'#9a9e94');
  const dark=[[0,79],[25,71],[44,65],[67,74],[92,61],[123,68],[w,56]];
- stripe(g,dark,'#4e4e4e',8);stripe(g,dark.map(([x,y])=>[x,y-4]),'#a7a7a7',3);
- stripe(g,[[13,9],[26,38],[22,62],[27,74],[17,105],[33,h]],'#6c6c6c',4);
- stripe(g,[[101,0],[95,28],[105,51],[97,81],[111,h]],'#6d6d6d',6);
- stripe(g,[[107,0],[101,28],[110,51],[105,82],[118,h]],'#ababab',2);
- stripe(g,[[40,10],[45,19],[68,24],[78,36],[72,63],[81,104]],'#bababA',2);
- stripe(g,[[40,94],[57,112],[54,h]],'#595959',3);
+ stripe(g,dark,'#535b5c',8);stripe(g,dark.map(([x,y])=>[x,y-4]),'#a5a99f',3);
+ stripe(g,[[13,9],[26,38],[22,62],[27,74],[17,105],[33,h]],'#646f70',4);
+ stripe(g,[[101,0],[95,28],[105,51],[97,81],[111,h]],'#677477',6);
+ stripe(g,[[107,0],[101,28],[110,51],[105,82],[118,h]],'#adb1aa',2);
+ stripe(g,[[40,10],[45,19],[68,24],[78,36],[72,63],[81,104]],'#b8bcb1',2);
+ stripe(g,[[40,94],[57,112],[54,h]],'#526164',3);
  grit(g,w,h,209,1110,.10);
 }
 function deskPaint(g,w,h){
- fill(g,0,0,w,h,'#6f6f6f');const r=rng(202);
- for(let i=0;i<40;i++){const x=Math.floor(r()*w),y=Math.floor(r()*h);stripe(g,[[x,y],[x+18,y+Math.sin(y)*2],[x+45+r()*30,y-1]],r()>.5?'#777777':'#686868');}
+ fill(g,0,0,w,h,'#786d64');const r=rng(202);
+ for(let i=0;i<40;i++){const x=Math.floor(r()*w),y=Math.floor(r()*h);stripe(g,[[x,y],[x+18,y+Math.sin(y)*2],[x+45+r()*30,y-1]],r()>.5?'#86796e':'#6b6059');}
  for(const [x,y,a] of [[22,30,.14],[w-18,45,.11]]){g.strokeStyle='rgba(30,30,30,'+a+')';g.lineWidth=2;g.beginPath();g.arc(x,y,8,0,Math.PI*1.6);g.stroke();}
  grit(g,w,h,39,560,.11);
 }
@@ -78,14 +82,20 @@ export function createApartment(B,scene){
  const {solid,texture}=materials(B,scene), {MeshBuilder:MB}=B;
  const solids=[];
  const trap=(x,z,w,d)=>solids.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
- const assign=(m,mat,x,y,z,parent=root)=>{m.position.set(x,y,z);m.material=mat;m.parent=parent;m.isPickable=false;return m;};
+ // Restrained charcoal edge on the main silhouettes only; preserve the flat arcade silhouette.
+ const lined=new Set(['App_BedBase','App_Mattress','App_PillowBase','App_Headboard','App_Nightstand','App_DeskBody','App_ChairSeat','App_ChairBack','App_WindowFrame','App_TVStand','App_CRTBody','App_PhoneStand','App_EntryShoeBench','App_KitchenSideboard','App_Fridge','App_FridgeDoor','App_ExitDoorBody','App_OlivettiShell','App_OlivettiTop','App_LampShade']);
+ const edgeInk=B.Color3.FromHexString('#2c292b');
+ const assign=(m,mat,x,y,z,parent=root)=>{m.position.set(x,y,z);m.material=mat;m.parent=parent;m.isPickable=false;
+  if(lined.has(m.name)){m.renderOutline=true;m.outlineWidth=m.name.includes('Olivetti')?.005:.012;m.outlineColor=edgeInk;}
+  return m;
+ };
  const box=(n,x,y,z,w,h,d,m,parent=root)=>assign(MB.CreateBox('App_'+n,{width:w,height:h,depth:d},scene),m,x,y,z,parent);
  const plane=(n,x,y,z,w,h,m,parent=root)=>assign(MB.CreatePlane('App_'+n,{width:w,height:h},scene),m,x,y,z,parent);
  const ground=(n,x,y,z,w,h,m,parent=root)=>assign(MB.CreateGround('App_'+n,{width:w,height:h},scene),m,x,y,z,parent);
  const cyl=(n,x,y,z,dTop,dBottom,h,m,parent=root,detail=12)=>assign(MB.CreateCylinder('App_'+n,{diameterTop:dTop,diameterBottom:dBottom,height:h,tessellation:detail},scene),m,x,y,z,parent);
  const node=(n,x,y,z,parent=root)=>{const a=new B.TransformNode('App_'+n,scene);a.position.set(x,y,z);a.parent=parent;return a;};
- const coal=solid('Coal','#343434'), iron=solid('Iron','#494949'), slate=solid('Slate','#656565'), thread=solid('Textile','#858585'), linen=solid('Linen','#bababa'), pale=solid('Pale','#b7b7b7');
- const wood=solid('DarkWood','#585858'), woodLip=solid('EdgeWood','#777777'), base=solid('Baseboard','#696969');
+ const coal=solid('Coal','#333336'), iron=solid('Iron','#4f5053'), slate=solid('Slate','#6c7270'), thread=solid('Textile','#8b9691'), linen=solid('Linen','#c7c1af'), pale=solid('Pale','#bcb7a5');
+ const wood=solid('DarkWood','#675a51'), woodLip=solid('EdgeWood','#88796b'), base=solid('Baseboard','#585452');
  const walls=texture('Plaster',256,160,wallPaint,{bright:.14});
  const floor=texture('Terrazzo',256,192,floorPaint,{bright:.16});
  const tabletop=texture('DeskTop',160,78,deskPaint,{bright:.13});
@@ -103,7 +113,7 @@ export function createApartment(B,scene){
  box('BackSkirting',-1.04,.082,3.57,7.38,.16,.08,base);
  box('LeftSkirting',-4.70,.082,.22,.07,.16,6.9,base);
  box('RightSkirting',4.70,.082,.22,.07,.16,6.9,base);
- const ceilingMat=solid('Ceiling','#dedede',.13);
+ const ceilingMat=solid('Ceiling','#e3dfd3',.13);
  const white=ground('WhiteCeiling',0,3.047,.17,9.67,7.08,ceilingMat);
  white.rotation.x=Math.PI;white.material.backFaceCulling=false;white.setEnabled(false);
  const crown=box('CeilingEdge',-1.04,2.98,3.54,7.38,.07,.095,pale);
@@ -172,7 +182,7 @@ export function createApartment(B,scene){
  trap(cx,cz,.48,.50);
  // Typewriter Olivetti Lettera 22: shell, black keys, folded page. No emissive properties.
  const writer=node('OlivettiLettera22',.45,.782,.74);writer.rotation.y=-.12;
- const shell=solid('OlivettiShell','#a4a4a4',.025), keys=solid('Keys','#292929',.02);
+ const shell=solid('OlivettiShell','#a9aca1',.025), keys=solid('Keys','#292929',.02);
  box('OlivettiShell',0,.052,0,.49,.103,.38,shell,writer);
  box('OlivettiTop',0,.112,.077,.48,.072,.195,shell,writer);
  box('OlivettiKeyWell',0,.109,-.081,.408,.013,.142,iron,writer);
@@ -205,7 +215,7 @@ export function createApartment(B,scene){
  page.rotation.x=-.19;
  // Small everyday objects on the desk. A weak, single warm cone on the work surface.
  const lamp=node('LampLeftOn',.99,.788,1.13);
- const lampShade=solid('LampShade','#7b7b7b',.15), warmShade=solid('LampInner','#bba887',.67);
+ const lampShade=solid('LampShade','#83786d',.15), warmShade=solid('LampInner','#bba887',.67);
  cyl('LampFoot',0,.027,0,.22,.25,.05,iron,lamp);
  cyl('LampStem',.011,.252,.012,.033,.037,.47,iron,lamp);
  cyl('LampShade',.01,.475,.034,.105,.285,.20,lampShade,lamp);

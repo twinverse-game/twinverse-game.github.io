@@ -1,8 +1,7 @@
 import {loadEngine} from './engine.mjs';
-import {createApartment} from './apartment.mjs';
-import {createNeighborhood} from './neighborhood.mjs?v=r2';
+import {createApartment} from './apartment.mjs?v=r3';
+import {createNeighborhood} from './neighborhood.mjs?v=r3';
 import {createDriveFleet} from './driving.mjs?v=r2';
-import {createArrival} from './arrival.mjs?v=r2';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),game=$('game'),fade=$('fade'),lids=$('lids');
@@ -14,7 +13,7 @@ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),lerp=(a,b,t)=>a+(b-a)*t,ease=x=>{
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const dirMap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
-let B,engine,scene,camera,room,town,arrival,driver,fleet,activeCar,insideAvatar,icon,shadow;
+let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow;
 const stick=$('joystick'),brake=$('actionB'),brakes=new Set(),spots=new Map();
 let phase='title',phaseClock=0,last=0,paused=false,muted=false,serial=0,modeTarget=null,briefUntil=0,captionUntil=0,cafeVisited=false,crossing=false,wakeSaid=false;
 let pos={x:0,z:0},heading={x:0,z:1},modeInfo='',closeKind='';
@@ -28,15 +27,15 @@ function setPhase(next){
  phase=next;phaseClock=0;modeTarget=null;briefUntil=0;clearInput();document.body.dataset.introState=next;
  $('start').hidden=next!=='title';$('finish').hidden=next!=='complete';
  hud.hidden=next==='title'||next==='wake'||next==='complete';
- const contextual=['room','inspect','street','drive','arrival'].includes(next);
+ const contextual=['room','inspect','street','drive'].includes(next);
  requestAnimationFrame(()=>engine?.resize());
- $('console-phase').textContent=next==='drive'?'GUIDA':next==='arrival'?'CAFFÈ AURORA':'ESPLORAZIONE';
+ $('console-phase').textContent=next==='drive'?'GUIDA':'ESPLORAZIONE';
  $('b-label').textContent=next==='drive'?'Frena':next==='inspect'?'Chiudi':'Pausa';
  $('b-key').textContent=next==='drive'?'MAIUSC':'P / ESC';
  brake.setAttribute('aria-label','Tasto B: '+$('b-label').textContent.toLowerCase());
  controls.hidden=!contextual;mini.hidden=next!=='street'&&next!=='drive';
  hint.hidden=true;caption.hidden=true;captionUntil=0;
- chapter.textContent=next==='room'||next==='inspect'?'01 / CASA DI IGNAZIO':next==='street'?'02 / IL QUARTIERE':next==='drive'?'02 / VERSO IL LAVORO':next==='arrival'?'03 / CAFFÈ AURORA':'INTRO / BETA';
+ chapter.textContent=next==='room'||next==='inspect'?'01 / CASA DI IGNAZIO':next==='street'?'02 / IL QUARTIERE':next==='drive'?'02 / VERSO IL LAVORO':'INTRO / BETA';
  keys.textContent=next==='drive'?'Su: accelera · Giù: frena / retro · E: esci':'Frecce / WASD · E o Spazio interagisce';
 }
 function say(text,seconds=3.0){caption.textContent=text;caption.hidden=false;captionUntil=phaseClock+seconds;}
@@ -57,7 +56,7 @@ function wakeSound(){
 }
 function startGame(){
  if(!room)return;serial++;paused=false;crossing=false;cafeVisited=false;wakeSaid=false;closeKind='';$('modal').hidden=true;$('pause').textContent='Pausa';
- wakeSound();room.root.setEnabled(true);town.root.setEnabled(false);arrival.root.setEnabled(false);room.setDoor?.(false);
+ wakeSound();room.root.setEnabled(true);town.root.setEnabled(false);room.setDoor?.(false);
  room.ceiling?.(true);insideAvatar.plane.setEnabled(false);icon.setEnabled(false);shadow.setEnabled(false);
  pos={...room.spawn};heading={x:.4,z:.92};resetFleet();
  fade.classList.remove('on');setPhase('wake');lids.classList.add('on');lids.style.setProperty('--aperture','0%');
@@ -94,7 +93,7 @@ async function run(){
  camera=new B.FreeCamera('Camera di regia',new B.Vector3(0,8,-9),scene);camera.minZ=.04;camera.maxZ=136;camera.fov=.72;camera.inputs.clear();
  const hemi=new B.HemisphericLight('Mattino',new B.Vector3(.2,.94,-.3),scene);hemi.intensity=.85;hemi.groundColor=new B.Color3(.47,.44,.41);
  const direct=new B.DirectionalLight('Luce di finestra',new B.Vector3(-.6,-1,.3),scene);direct.intensity=.49;direct.diffuse=new B.Color3(.93,.93,.91);
- room=createApartment(B,scene);town=createNeighborhood(B,scene);arrival=createArrival(B,scene);arrival.root.setEnabled(false);town.root.setEnabled(false);room.ceiling?.(false);
+ room=createApartment(B,scene);town=createNeighborhood(B,scene);town.root.setEnabled(false);room.ceiling?.(false);
  const [idle,walk,action]=await textures;insideAvatar=createCharacter(idle,walk,action);insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
  icon=createOverhead();icon.setEnabled(false);
  resetFleet();pos={...room.spawn};
@@ -158,7 +157,7 @@ function freeze(dt){
  camera.mode=useOrtho?1:0;camera.fov=lerp(camera.fov,aim.fov,q);
  if(useOrtho){
    const asp=Math.max(.65,canvas.clientWidth/Math.max(1,canvas.clientHeight));
-   const width=aim.width/(phase==='arrival'||phase==='complete'?1:Math.min(1,asp/1.25));
+   const width=aim.width/Math.min(1,asp/1.25);
    camera._tvWidth=sw?width:lerp(camera._tvWidth??width,width,q);
    camera.orthoLeft=-camera._tvWidth;camera.orthoRight=camera._tvWidth;
    camera.orthoTop=camera._tvWidth/asp;camera.orthoBottom=-camera._tvWidth/asp;
@@ -189,13 +188,6 @@ function cameraAim(dt){
    aim.target=new B.Vector3(pos.x*(tall?.92:.26),.78,.70+pos.z*.20);aim.fov=.78;
   }
   aim.ortho=false;
- }else if(phase==='arrival'||phase==='complete'){
-  const c=arrival.camera, portrait=canvas.clientWidth<canvas.clientHeight,follow=portrait?pos.x*.83:clamp(pos.x*.26,-2.05,2.05);
-  aim.eye=new B.Vector3(c.eye.x+follow,c.eye.y,c.eye.z);
-  aim.target=new B.Vector3(c.target.x+follow,c.target.y,c.target.z);
-  aim.ortho=true;
-  const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
-  aim.width=aspect<.9?5.0:Math.max(c.width*.5,aspect*2.35);
  }else{
   const c=phase==='drive'?driver:pos;
   const ahead=phase==='drive'?clamp(driver.speed*.35,-.65,2.6):0;
@@ -236,7 +228,6 @@ function loop(){
   if(phase==='room'||phase==='street')walkStep(dt);
   if(phase==='drive')driveStep(dt);
   if(['street','drive'].includes(phase))town.update?.(dt,phase==='drive'?driver:pos);
-  if(phase==='arrival')arrivalStep(dt);
   if(phase==='room'||phase==='inspect')roomFrame();
   if(phase==='street')outsideFrame();
   if(phase==='street'||phase==='drive')miniFrame();
@@ -285,14 +276,14 @@ function walkStep(dt){
   if(distance(pos,room.door)<1.50){modeTarget={kind:'leave'};setContext('Esci','A / E · Apri la porta')}
   else if(distance(pos,room.letter)<1.38){modeTarget={kind:'typewriter'};setContext('Osserva','A / E · Osserva la Lettera 22')}
   else{modeTarget=null;setContext('Interagisci','Raggiungi la porta. Puoi fermarti al tavolino.')}
- }else if(cafeVisited&&distance(pos,town.destination)<2.65){modeTarget={kind:'on-foot-arrive'};setContext('Caffè','A / E · Raggiungi il Caffè Aurora')}
+ }else if(distance(pos,town.destination)<1.50){modeTarget={kind:'cafe-door'};setContext('Entra','A / E · Entra al Caffè Aurora')}
  else if(fleet.nearest(pos,{reach:2.38})){
   const next=fleet.nearest(pos,{reach:2.38});modeTarget={kind:'enter',entry:next.entry};setContext('Sali',next.entry.owned?'A / E · Sali sulla tua auto':'A / E · Sali su quest’auto');
  }
  else{
   const nearby=fleet.entries.filter(e=>!e.traffic&&distance(pos,fleet.get(e))<2.1).sort((a,b)=>distance(pos,fleet.get(a))-distance(pos,fleet.get(b)))[0];
   modeTarget=nearby?{kind:'parked',nearby}:null;
-  setContext(nearby?'Osserva':'Interagisci',nearby?'A / E · Osserva l’auto':'Dov’è la mia auto? Cerca il segnale ambra.');
+  setContext(nearby?'Osserva':'Interagisci',nearby?'A / E · Osserva l’auto':cafeVisited?'Raggiungi l’ingresso del Caffè Aurora.':'Dov’è la mia auto? Cerca il segnale ambra.');
  }
 }
 function roomFrame(){
@@ -397,10 +388,11 @@ function enterCar(entry){
 function exitCar(nearEnd=false){
  const u=Math.sin(driver.yaw),v=Math.cos(driver.yaw),test=1.34;
  const spots=[{x:driver.x+v*test,z:driver.z-u*test},{x:driver.x-v*test,z:driver.z+u*test},{x:driver.x-u*1.85,z:driver.z-v*1.85}];
+ if(nearEnd)spots.sort((a,b)=>distance(a,town.destination)-distance(b,town.destination));
  const point=spots.find(z=>canStand(z.x,z.z,town));if(!point){flashHint('Serve spazio accanto alla portiera.');return}
  driver.stop?.();pos=point;heading={x:0,z:1};icon.setEnabled(true);outsideFrame();
- if(nearEnd)enterArrival();
- else setPhase('street');
+ setPhase('street');
+ if(nearEnd){cafeVisited=true;say('Ignazio: «Chissà quanta gente ci sarà. Mi voglio fare un caffè.»',3.3);}
 }
 function action(){
  if(!room)return;
@@ -414,28 +406,27 @@ function action(){
  else if(kind==='typewriter'){
   setPhase('inspect');showModal('Olivetti Lettera 22','Il foglio è ancora nel rullo, scritto solo a metà. La lampada è rimasta accesa tutta la notte.','typewriter');
  }else if(kind==='enter')enterCar(modeTarget.entry);
- else if(kind==='on-foot-arrive')enterArrival();
- else if(kind==='cafe-door'){setPhase('complete');$('restart').focus();}
+ else if(kind==='cafe-door')enterCafe();
  else if(kind==='parked'){
   const o=modeTarget.nearby;
   showModal(o.label??'Auto parcheggiata',o.inspect??'Non è la mia.',kind);
  }else if(kind==='arrive')exitCar(true);
  else if(kind==='exit-car')exitCar();
 }
-function enterArrival(){
- town.root.setEnabled(false);icon.setEnabled(false);arrival.root.setEnabled(true);
- arrival.setDamage?.(driver.damageStage);arrival.setCarDoor?.(.65);pos={...arrival.spawn};heading={x:1,z:0};walking=false;setPhase('arrival');camSwitch=true;cameraAim(.1);
- say('Ignazio: «Chissà quanta gente ci sarà. Mi voglio fare un caffè.»',3.3);
-}
-function arrivalStep(dt){
- if(phaseClock<.6||phaseClock-dt<.6)arrival.setCarDoor?.(.65*(1-ease(phaseClock/.6)));
- const a=axes(),x=clamp(pos.x+a.x*dt*3.3,arrival.bounds.minX,arrival.bounds.maxX);
- walking=Math.abs(x-pos.x)>.0001;pos.x=x;
- if(walking)heading={x:Math.sign(a.x),z:0};
- insideAvatar.plane.setEnabled(true);insideAvatar.draw(0,walking);shadow.setEnabled(true);shadow.position.set(pos.x,.016,pos.z);
- const canEnter=Math.abs(pos.x-arrival.door.x)<.95;
- modeTarget=canEnter?{kind:'cafe-door'}:null;
- setContext(canEnter?'Entra':'Interagisci',canEnter?'A / E · Entra al Caffè Aurora':'Raggiungi l’ingresso del Caffè Aurora.');
+async function enterCafe(){
+ if(crossing)return;
+ crossing=true;clearInput();
+ const token=++serial,door=town.destination,from={...pos},endZ=door.z+.52;
+ heading={x:0,z:1};walking=true;
+ for(let k=1;k<=8;k++){
+  if(token!==serial)return;
+  const t=k/8;pos={x:lerp(from.x,door.x,t),z:lerp(from.z,endZ,t)};
+  if(k===5)fade.classList.add('on');
+  await wait(minimal?14:38);
+ }
+ if(token!==serial)return;
+ walking=false;icon.setEnabled(false);setPhase('complete');crossing=false;
+ fade.classList.remove('on');$('restart').focus();
 }
 function updateSpots(){
  const all=[];
@@ -447,15 +438,13 @@ function updateSpots(){
    const own=fleet.get(town.ownCar);
    all.push(['enter','Auto di Ignazio',own.x,.6,own.z,town.ownCar]);
    for(const parked of town.parked??[]){const d=fleet.get(parked);if(distance(pos,d)<7)all.push(['enter',parked.name??'Auto',d.x,.5,d.z,parked]);}
-   if(cafeVisited)all.push(['on-foot-arrive','Caffè Aurora',town.destination.x,.55,town.destination.z]);
+   all.push(['cafe-door','Ingresso · Caffè Aurora',town.destination.x,.28,town.destination.z]);
   }else if(phase==='drive'){const d=parkTarget();all.push(['arrive','Parcheggio · Caffè Aurora',d.x,.28,d.z]);}
-  else if(phase==='arrival')all.push(['cafe-door','Ingresso',arrival.door.x,1.93,arrival.door.z]);
  }
  for(const e of spots.values())e.hidden=true;
  for(const [kind,label,x,y,z,entry] of all){
   if(phase==='street'&&entry&&entry!==town.ownCar&&distance(pos,fleet.get(entry))>3.9)continue;
   const v=B.Vector3.TransformCoordinates(new B.Vector3(x,y,z),scene.getTransformMatrix());
-  if(location.search.includes('marksdebug')&&phase!=='room')console.log('SPOT',phase,label,v.x,v.y,v.z);
   if(!Number.isFinite(v.x)||v.z< -1.001||v.z>1.001||Math.abs(v.x)>.94||Math.abs(v.y)>.93)continue;
   let e=spots.get(label);
   if(!e){e=document.createElement('span');e.className='hotspot';e.innerHTML='<b>A</b><span></span>';e.lastChild.textContent=label;$('spots').append(e);spots.set(label,e);}

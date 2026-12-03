@@ -1,7 +1,7 @@
 {
   "name": "TwinVerse · Introduzione beta",
-  "revision": "intro-beta-r2",
-  "scope": "Introduzione giocabile dal risveglio di Ignazio alla soglia del Caffè Aurora, con plancia arcade per smartphone in verticale, interazioni segnalate, quartiere dall’alto, danni ai veicoli persistenti nella partita e arrivo laterale.",
+  "revision": "intro-beta-r3",
+  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita.",
   "engine": "Babylon.js 9.38.0 (già incluso nella Demo 6)",
   "runtimeAssets": [
     "../demo-6/assets/index-CU2YU7Vm.js",
@@ -10,14 +10,13 @@
     "../demo-6/assets/ignazio-arcade-r1-action.webp"
   ],
   "files": {
-    "index.html": "c42ac1d0f31979ef5b0bb5d866790907e2d840d01db3c4c55522326c25c1ac8b",
+    "index.html": "a481e1627156404fe18b9355b77ffb6e50414377dfc2d4b338ca46bdb3d7526d",
     "intro.css": "ceb41a85656d08e87d15fb543feb565da0c9e48353bee24559637520e6fa2d37",
     "engine.mjs": "6231ebe1e46b5f883bedf02262502a7be2e5fe4a3801b19f7491ab2f4ebb57e1",
-    "intro.mjs": "635731942d882655245fecc69d1cd052e5c2898b7e96ea26e8d6223a3baf9731",
-    "apartment.mjs": "f8047382690005361925a5ccd93cb69ab4f869f9f2ae7e6160f2a3c0ebc81bc7",
-    "neighborhood.mjs": "669dac7e1aa448740c3411e4741fb5becf782829dbc05e6f8ed9368f0a508815",
+    "intro.mjs": "b7fa08b8da635e86cc0b6557c00ea4e82fb2b75f75df490afef580fdca6a58cb",
+    "apartment.mjs": "a1371bccbcf5b3cc1783552cd362b2692ac603ed4b9be593f6bb0aba4d19d7ef",
+    "neighborhood.mjs": "86ebc940cdac54b0a6e9b06c1198138fe202ace7546d6e8b4186b686b9f6c503",
     "neighborhood-art.mjs": "a607a6a801635858fe35f963e5a49c0f5ba3c916221d488af6d9b304caeac62f",
-    "arrival.mjs": "445259e9eed25fa228a0421d6f07bfd29b04c9deac1a1d4bef64c07e76d487b5",
     "driving.mjs": "e6593f81089edade3236537dc3005989b60aefe21f2189920242a818ec343232"
   },
   "visualReference": "https://www.rockstargames.com/games/gta2"
