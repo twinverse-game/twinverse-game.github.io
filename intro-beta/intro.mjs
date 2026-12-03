@@ -449,7 +449,7 @@ function updateSpots(){
   let e=spots.get(label);
   if(!e){e=document.createElement('span');e.className='hotspot';e.innerHTML='<b>A</b><span></span>';e.lastChild.textContent=label;$('spots').append(e);spots.set(label,e);}
   const live=modeTarget?.kind===kind&&(!entry||modeTarget.entry===entry);
-  e.style.left=((v.x+1)*50)+'%';e.style.top=((1-v.y)*50)+'%';
+  e.style.left='clamp(73px,'+((v.x+1)*50)+'%,calc(100% - 73px))';e.style.top=((1-v.y)*50)+'%';
   e.firstChild.hidden=!live;e.classList.toggle('live',live);e.hidden=false;
  }
 }

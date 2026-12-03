@@ -6,25 +6,49 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r2">
+<link rel="stylesheet" href="./intro.css?v=r4">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
- <canvas id="view" aria-label="Scena di TwinVerse"></canvas>
- <div id="grain" aria-hidden="true"></div>
- <div id="fade" aria-hidden="true"></div>
- <div id="lids" aria-hidden="true"><div></div><div></div></div>
- <header id="hud" hidden>
-  <div class="brand">TWINVERSE<span>INTRO / BETA</span></div>
-  <div id="chapter">01 / IL RISVEGLIO</div>
-  <div class="toolbox"><button id="sound" type="button" aria-pressed="false" title="Audio">Audio: sì</button><button id="pause" type="button" title="Pausa">Pausa</button></div>
- </header>
- <aside id="mini" hidden aria-label="Mappa del quartiere">
-  <canvas id="map" width="160" height="128"></canvas><p id="distance"></p>
- </aside>
- <div id="caption" role="status" hidden></div>
- <div id="hint" role="status" hidden></div>
- <div id="spots" aria-hidden="true"></div>
+ <div id="console-shell">
+  <div id="diegetic-frame">
+   <div id="game-window">
+    <canvas id="view" aria-label="Scena di TwinVerse"></canvas>
+    <div id="grain" aria-hidden="true"></div>
+    <div id="fade" aria-hidden="true"></div>
+    <div id="lids" aria-hidden="true"><div></div><div></div></div>
+    <header id="hud" hidden>
+     <div class="brand">TWINVERSE<span>INTRO / BETA</span></div>
+     <div id="chapter">01 / IL RISVEGLIO</div>
+     <div class="toolbox"><button id="sound" type="button" aria-pressed="false" title="Audio">Audio: sì</button><button id="pause" type="button" title="Pausa">Pausa</button></div>
+    </header>
+    <aside id="mini" hidden aria-label="Mappa del quartiere">
+     <canvas id="map" width="160" height="128"></canvas><p id="distance"></p>
+    </aside>
+    <div id="caption" role="status" hidden></div>
+    <div id="hint" role="status" hidden></div>
+    <div id="spots" aria-hidden="true"></div>
+    <section id="start" class="screen" aria-label="Menu introduttivo">
+     <div class="title-card">
+      <div class="eyebrow"><span></span> BETA GIOCABILE / PROLOGO 01</div>
+      <h1>TWIN<span>VERSE</span></h1>
+      <p class="subtitle">Il mondo grigio di Ignazio</p>
+      <p class="pitch">Una mattina come le altre. Almeno per Ignazio.</p>
+      <button id="startButton" class="primary" type="button" disabled>Caricamento…</button>
+      <p class="footnote">Console touch su smartphone · Tastiera su desktop.</p>
+      <a class="quiet" href="../demo-6/">Vai alla Demo 6 ↗</a>
+     </div>
+    </section>
+    <section id="modal" class="screen compact" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+     <div class="panel"><div id="modalTag" class="eyebrow">DETTAGLIO</div><h2 id="modalTitle"></h2><p id="modalText"></p><button id="modalClose" class="primary" type="button">Torna</button></div>
+    </section>
+    <section id="finish" class="screen compact" aria-label="Fine della sequenza" hidden>
+     <div class="panel"><div class="eyebrow">01 / FINE DELLA SEQUENZA GIOCABILE</div><h2>Finalmente.</h2><p>Ignazio è entrato al Caffè Aurora. La sua giornata è appena cominciata.</p><div class="finish-actions"><button id="restart" class="primary" type="button">Rigioca l’introduzione</button><a class="quiet" href="../demo-6/">Apri la Demo 6 ↗</a></div></div>
+    </section>
+   </div>
+   <div id="frame-mark" aria-hidden="true"><span>T</span><span>V</span></div>
+  </div>
+ </div>
  <section id="controls" aria-label="Plancia Comandi Console Portatile" hidden>
   <div class="directions">
    <div id="joystick" class="joystick" data-testid="virtual-joystick" aria-label="Joystick"><i></i><b></b></div>
@@ -40,24 +64,7 @@
    <div><button id="action" type="button" data-testid="btn-action-1" aria-label="Interagisci"><b>A</b><small>E / SPAZIO</small></button><span id="a-label">Interagisci</span></div>
   </div>
  </section>
- <section id="start" class="screen" aria-label="Menu introduttivo">
-  <div class="title-card">
-   <div class="eyebrow"><span></span> BETA GIOCABILE / PROLOGO 01</div>
-   <h1>TWIN<span>VERSE</span></h1>
-   <p class="subtitle">Il mondo grigio di Ignazio</p>
-   <p class="pitch">Una mattina come le altre. Almeno per Ignazio.</p>
-   <button id="startButton" class="primary" type="button" disabled>Caricamento…</button>
-   <p class="footnote">Console touch su smartphone · Tastiera su desktop.</p>
-   <a class="quiet" href="../demo-6/">Vai alla Demo 6 ↗</a>
-  </div>
- </section>
- <section id="modal" class="screen compact" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
-  <div class="panel"><div id="modalTag" class="eyebrow">DETTAGLIO</div><h2 id="modalTitle"></h2><p id="modalText"></p><button id="modalClose" class="primary" type="button">Torna</button></div>
- </section>
- <section id="finish" class="screen compact" aria-label="Fine della sequenza" hidden>
-  <div class="panel"><div class="eyebrow">01 / FINE DELLA SEQUENZA GIOCABILE</div><h2>Finalmente.</h2><p>Ignazio è entrato al Caffè Aurora. La sua giornata è appena cominciata.</p><div class="finish-actions"><button id="restart" class="primary" type="button">Rigioca l’introduzione</button><a class="quiet" href="../demo-6/">Apri la Demo 6 ↗</a></div></div>
- </section>
 </main>
-<script type="module" src="./intro.mjs?v=r3"></script>
+<script type="module" src="./intro.mjs?v=r4"></script>
 </body>
 </html>
