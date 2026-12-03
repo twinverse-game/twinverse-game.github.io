@@ -56,20 +56,15 @@ function pose(c,frame){
  line(c,[[26,44],[31,45],[40,45],[46,44]],'#342b28',1.3);
  line(c,[[32,40],[32,43],[34,44]],'#c1a684',.9);
  line(c,[[40,40],[40,43],[38,44]],'#b09979',.9);
- const lift=frame>=0?Math.abs(stride)*.65:0;
- c.save();c.translate(0,44-lift);c.scale(1,-1);
- // Ears, glasses and the asymmetric dark curls aren't interchangeable with
- // a generic player icon. The glasses read as two small highlights overhead.
- const face=[[27,25],[27,21],[29,17],[42,17],[45,20],[46,26],[43,31],[38,32],[31,31]];
- silhouette(c,face);poly(c,face,'#be815c');
- fill(c,26,23,3,5,'#c78b65');fill(c,44,23,3,4,'#a8664a');
- poly(c,[[27,22],[29,18],[29,15],[33,13],[37,13],[41,14],[43,16],[45,16],[47,20],[45,23],[42,23],[39,21],[36,22],[33,21],[30,22]],'#151216');
- const curls=[[27,21,3],[29,16,3],[33,14,4],[37,14,4],[41,15,4],[44,17,3],[46,21,2]];
- for(const [x,y,w] of curls)fill(c,x,y,w,2,'#241d24');
- line(c,[[28,24],[31,23],[34.8,23.5],[35.8,24.3],[37.1,24.2],[39,23.4],[43.5,23.6],[45,24.5]],'#1b1719',1.65);
- line(c,[[30,24],[33.5,24.2]],'#dcc5a4',1.1);line(c,[[39.2,24.1],[42.8,24.1]],'#dac5a5',1.0);
- line(c,[[36,25.1],[36.2,27.2],[37,27.8]],'#e1a074',1.05);
- fill(c,34,29,4,1,'#7c503e');
+ // The overhead camera sees the crown, not a tilted front-facing portrait.
+ // Anchor the crown over the shoulders and keep the mid-stride bob subtle.
+ const lift=frame>=0?Math.abs(stride)*.35:0;
+ c.save();c.translate(0,-lift);
+ poly(c,[[26,27],[24.8,28.5],[24.9,31],[26.8,32],[28,29.4]],'#a76c51');
+ poly(c,[[45,27],[46.9,28.5],[47,30.5],[45.3,31.8],[44,29.4]],'#95614d');
+ const crown=[[27,25],[27.5,23],[30,22.7],[31.8,21],[34,21.5],[36.3,20.4],[38.6,21.7],[41,21.6],[42.4,23.2],[44.5,24],[45.3,26.4],[46,28.4],[45,30.3],[44.6,33],[42.6,34.9],[40,36],[37.6,36.1],[35,36.8],[32.5,35.6],[30.4,35],[28.7,33.6],[28,31.8],[26.2,29.9],[27,27.7]];
+ silhouette(c,crown);poly(c,crown,'#161318');
+ for(const [x,y,w] of [[29,26,2],[31,24,3],[34.6,23,2.4],[38,24,2],[41,25,2],[42,28,2],[32,29,2],[36,27,2],[37,32,1.7],[31,32,1.3]])fill(c,x,y,w,1.15,'#27222a');
  c.restore();
 }
 export function makeIgnazioOverheadAtlas(){
