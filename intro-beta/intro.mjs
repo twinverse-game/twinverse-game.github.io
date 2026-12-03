@@ -1,3 +1,4 @@
+import {makeIgnazioOverheadAtlas,selectIgnazioOverhead} from './ignazio-topdown.mjs?v=r8';
 import {loadEngine} from './engine.mjs';
 import {createApartment} from './apartment.mjs?v=r6';
 import {createNeighborhood} from './neighborhood.mjs?v=r3';
@@ -149,13 +150,18 @@ function createCharacter(idle,walk,action){
  }};
 }
 function createOverhead(){
- const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32;const g=canvas.getContext('2d');
- g.fillStyle='#252421';g.fillRect(10,12,12,14);g.fillStyle='#403a32';g.fillRect(8,15,4,9);g.fillRect(21,15,4,9);
- g.fillStyle='#887764';g.fillRect(11,14,10,9);g.fillStyle='#514940';for(let i=12;i<21;i+=3)g.fillRect(i,14,1,10);
- g.fillStyle='#1f1f1e';g.fillRect(11,6,10,9);g.fillStyle='#45362c';g.fillRect(18,9,3,5);
- g.fillStyle='#9f8b70';g.fillRect(12,10,8,2);g.fillStyle='#151616';g.fillRect(10,24,5,4);g.fillRect(17,24,5,4);
- const {m}=grabMat('Ignazio top view',canvas,32,32);
- const q=B.MeshBuilder.CreatePlane('Ignazio dall’alto',{size:1.09},scene);q.rotation.x=Math.PI/2;q.material=m;q.isPickable=false;return q;
+ const atlas=makeIgnazioOverheadAtlas(),{tex,m}=grabMat('Ignazio dall’alto · atlante originale',null,72,72);
+ const q=B.MeshBuilder.CreatePlane('Ignazio dall’alto',{size:2.46},scene);
+ q.rotation.x=Math.PI/2;q.material=m;q.isPickable=false;
+ let last=null,travel=0,key=-1;
+ q.updateStride=(position,direction,moving)=>{
+  if(last){const delta=distance(position,last);if(moving&&delta<.85)travel+=delta;}
+  last={...position};
+  const cell=selectIgnazioOverhead(direction,travel,moving);
+  if(cell.key!==key){const c=tex.getContext(),s=cell.tile;c.imageSmoothingEnabled=false;c.clearRect(0,0,s,s);c.drawImage(atlas,cell.frame*s,cell.dir*s,s,s,0,0,s,s);tex.update(true);key=cell.key;}
+  q.metadata={heading:cell.dir,frame:cell.frame};
+ };
+ return q;
 }
 function createShadow(){
  const m=new B.StandardMaterial('Ombra Ignazio',scene);m.diffuseColor=B.Color3.Black();m.emissiveColor=new B.Color3(.08,.07,.07);m.disableLighting=true;m.alpha=.21;
@@ -229,7 +235,7 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode},damageStage:driver?.damageStage}},
+  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode},damageStage:driver?.damageStage,overhead:icon?.metadata??null}},
   get config(){return {room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),solids:town.solids,bounds:town.bounds}}}
  };
 }
@@ -312,7 +318,7 @@ function roomFrame(){
 }
 function outsideFrame(){
  icon.setEnabled(true);icon.position.set(pos.x,.24+(walking?Math.sin(phaseClock*18)*.011:0),pos.z);
- icon.rotation.y=Math.atan2(heading.x,heading.z);
+ icon.updateStride(pos,heading,walking);
 }
 function carPose(){
  for(const entry of fleet.entries){
