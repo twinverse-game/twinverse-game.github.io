@@ -1,7 +1,9 @@
+import {createDriverNpc} from './driver-npc.mjs?v=r12';
+import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r12';
 import {makeIgnazioOverheadAtlas,selectIgnazioOverhead} from './ignazio-topdown.mjs?v=r9';
 import {loadEngine} from './engine.mjs';
 import {createApartment} from './apartment.mjs?v=r6';
-import {createNeighborhood} from './neighborhood.mjs?v=r3';
+import {createNeighborhood} from './neighborhood.mjs?v=r12';
 import {createDriveFleet} from './driving.mjs?v=r2';
 
 const $=id=>document.getElementById(id);
@@ -15,7 +17,8 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const dirMap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow,interactionRing;
-let apartmentInteractions=[];
+let apartmentInteractions=[],vehicleBeat=null,lastVehicleEvent=null;
+const driverNpcs=[],driverPool=[],departures=[],doorCloses=[];
 const dpad=$('dpad'),brake=$('actionB'),brakes=new Set(),spots=new Map();
 let phase='title',phaseClock=0,last=0,paused=false,muted=false,serial=0,modeTarget=null,briefUntil=0,captionUntil=0,cafeVisited=false,crossing=false,wakeSaid=false;
 let pos={x:0,z:0},heading={x:0,z:1},modeInfo='',closeKind='';
@@ -257,8 +260,8 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode},damageStage:driver?.damageStage,overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
-  get config(){return {room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),solids:town.solids,bounds:town.bounds}}}
+  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode},damageStage:driver?.damageStage,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
+  get config(){return {room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds}}}
  };
 }
 function loop(){
@@ -277,6 +280,7 @@ function loop(){
   if(phase==='drive')driveStep(dt);
   if(['street','drive'].includes(phase))town.update?.(dt,phase==='drive'?driver:pos);
   if(phase==='room'||phase==='inspect')roomFrame();
+  if(phase==='street'||phase==='drive'){updateVehicleBeat(dt);updateTrafficDrivers(dt);updateDoorCloses(dt);}
   if(phase==='street')outsideFrame();
   if(phase==='street'||phase==='drive')miniFrame();
   cameraAim(dt);
@@ -293,15 +297,24 @@ function carBox(d){
  const x=.74*cs+1.40*sn,z=.74*sn+1.40*cs;
  return {minX:d.x-x,maxX:d.x+x,minZ:d.z-z,maxZ:d.z+z};
 }
+function vehicleControlled(entry){return !entry.traffic||entry.claimed;}
+function vehiclePosition(entry){return vehicleControlled(entry)?fleet.get(entry):entry;}
+function vehicleOccupied(entry){return !!entry.occupied||(entry.traffic&&!entry.claimed);}
 function resetFleet(){
+ vehicleBeat=null;lastVehicleEvent=null;departures.length=0;doorCloses.length=0;
+ for(const n of driverNpcs){n.sprite.setEnabled(false);driverPool.push(n.sprite);}
+ driverNpcs.length=0;
  town.ownCar.owned=true;
+ for(const e of [town.ownCar,...(town.parked??[]),...(town.traffic??[])]){
+  e.claimed=false;e.locked=false;e.occupied=false;e.setDoor?.(0);
+ }
  for(const entry of town.parked??[])entry.usable=entry.name!=='Ambulanza';
  for(const entry of town.traffic??[])entry.traffic=true;
  fleet=createDriveFleet([town.ownCar,...(town.parked??[]),...(town.traffic??[])],{maxForward:7.8});
  activeCar=town.ownCar;driver=fleet.get(activeCar);carPose();
 }
 function parkedBoxes(){
- return fleet.entries.filter(e=>!e.traffic).map(e=>carBox(fleet.get(e)));
+ return fleet.entries.map(e=>carBox(vehiclePosition(e)));
 }
 function canStand(x,z,area){
  const b=area.bounds;if(x<b.minX+.16||x>b.maxX-.16||z<b.minZ+.16||z>b.maxZ-.16)return false;
@@ -331,14 +344,21 @@ function walkStep(dt){
   else if(interaction?.kind==='typewriter')setContext('Osserva','A / E · Osserva la Lettera 22');
   else setContext('Interagisci','Raggiungi la porta. Puoi fermarti al tavolino.');
  }else if(distance(pos,town.destination)<1.50){modeTarget={kind:'cafe-door'};setContext('Entra','A / E · Entra al Caffè Aurora')}
- else if(fleet.nearest(pos,{reach:2.38})){
-  const next=fleet.nearest(pos,{reach:2.38});modeTarget={kind:'enter',entry:next.entry};setContext('Sali',next.entry.owned?'A / E · Sali sulla tua auto':'A / E · Sali su quest’auto');
- }
  else{
-  const nearby=fleet.entries.filter(e=>!e.traffic&&distance(pos,fleet.get(e))<2.1).sort((a,b)=>distance(pos,fleet.get(a))-distance(pos,fleet.get(b)))[0];
-  modeTarget=nearby?{kind:'parked',nearby}:null;
-  setContext(nearby?'Osserva':'Interagisci',nearby?'A / E · Osserva l’auto':cafeVisited?'Raggiungi l’ingresso del Caffè Aurora.':'Dov’è la mia auto? Cerca il segnale ambra.');
+  const nearby=fleet.entries.filter(e=>!e.locked&&!fleet.get(e).immobilized&&(e.traffic||e.owned||e.usable))
+   .map(entry=>({entry,d:distance(pos,vehiclePosition(entry))})).filter(q=>q.d<2.38)
+   .sort((a,b)=>a.d-b.d)[0]?.entry;
+  if(nearby){
+   const occupied=vehicleOccupied(nearby);
+   modeTarget={kind:'enter',entry:nearby};setContext(occupied?'Prendi auto':'Sali',
+    occupied?'A / E · Prendi l’auto':nearby.owned?'A / E · Sali sulla tua auto':'A / E · Sali su quest’auto');
+  }else{
+   const detail=fleet.entries.filter(e=>!e.traffic&&distance(pos,vehiclePosition(e))<2.1).sort((a,b)=>distance(pos,vehiclePosition(a))-distance(pos,vehiclePosition(b)))[0];
+   modeTarget=detail?{kind:'parked',nearby:detail}:null;
+   setContext(detail?'Osserva':'Interagisci',detail?'A / E · Osserva l’auto':cafeVisited?'Raggiungi l’ingresso del Caffè Aurora.':'Dov’è la mia auto? Cerca il segnale ambra.');
+  }
  }
+
 }
 function roomFrame(){
  insideAvatar.plane.setEnabled(true);insideAvatar.draw(0,walking&&phase==='room');
@@ -351,7 +371,7 @@ function outsideFrame(){
 function carPose(){
  for(const entry of fleet.entries){
   const d=fleet.get(entry);
-  if(!entry.traffic){entry.mesh.position.x=d.x;entry.mesh.position.z=d.z;entry.mesh.rotation.y=d.yaw;}
+  if(vehicleControlled(entry)){entry.mesh.position.x=d.x;entry.mesh.position.z=d.z;entry.mesh.rotation.y=d.yaw;}
   entry.setDamage?.([0,.36,.72,1][d.damageStage]??0);
   entry.immobilized=d.immobilized;
  }
@@ -362,9 +382,9 @@ function canCar(x,z,yaw,car){
  const tests=[[0,0],[-.65,-1.30],[.65,-1.30],[-.65,1.30],[.65,1.30],[-.64,0],[.64,0]];
  const boxes=[...(town.solids??[]).map((box,i)=>({box,kind:box.kind??'wall',id:box.id??'solido-'+i})),
  ...(town.props??[]).map((box,i)=>({box,kind:'object',id:box.id??'oggetto-'+i}))];
- for(const entry of fleet.entries)if(entry!==activeCar){
+ for(const entry of fleet.entries)if(fleet.get(entry)!==car){
   const vehicle=fleet.get(entry);
-  boxes.push({box:carBox(entry.traffic?entry:vehicle),kind:'car',id:entry.mesh.name,vehicle});
+  boxes.push({box:carBox(vehiclePosition(entry)),kind:'car',id:entry.mesh.name,vehicle});
  }
  for(const hit of boxes)for(const [a,b] of tests){
   const xx=x+c*a+s*b,zz=z-s*a+c*b;
@@ -437,14 +457,136 @@ async function leaveRoom(){
  say('Ignazio: «Dov’è che ho parcheggiato?»',2.9);
 }
 function enterCar(entry){
- activeCar=entry;driver=fleet.get(entry);cafeVisited=true;icon.setEnabled(false);setPhase('drive');wakeSound();say('Caffè prima di entrare al lavoro.',2.5);
+ if(crossing||entry.locked)return;
+ const car=vehiclePosition(entry),occupied=vehicleOccupied(entry),side=occupied?-1:bestDoorSide(car,pos);
+ const valid=p=>canStand(p.x,p.z,town),plan=routeToDoor(car,pos,side,valid,entry.doorAccess?.(side)??entry.driverAccess);
+ if(!plan){flashHint('Avvicinati alla portiera.');return;}
+ const d=fleet.get(entry);
+ if(!vehicleControlled(entry)){d.x=car.x;d.z=car.z;d.yaw=car.yaw;}
+ d.stop();entry.claimed=true;entry.locked=true;entry.occupied=false;
+ for(let i=doorCloses.length-1;i>=0;i--)if(doorCloses[i].entry===entry)doorCloses.splice(i,1);
+ clearInput();crossing=true;
+ vehicleBeat={kind:'take',entry,d,side,occupied,plan,
+  approach:clamp(pathLength(plan)/6.7,.12,.58),clock:0};
+ setContext('Sali',occupied?'Ignazio raggiunge la portiera.':'Ignazio apre la portiera.');
+}
+function addDriver(entry,p,h){
+ const sprite=driverPool.pop()??createDriverNpc(B,scene);
+ const n={sprite,entry,pos:{...p},heading:h,mode:'eject',elapsed:0,waiting:0,
+  variant:Math.max(0,(town.traffic??[]).indexOf(entry))%4};
+ sprite.update(p,h,false,n.variant);sprite.setEnabled(true);driverNpcs.push(n);return n;
+}
+function moveActor(p){
+ const d=distance(pos,p);walking=d>.001;
+ if(walking)heading={x:(p.x-pos.x)/d,z:(p.z-pos.z)/d};
+ pos={...p};
+}
+function between(a,b,t){return {x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t)};}
+function updateVehicleBeat(dt){
+ const q=vehicleBeat;if(!q)return;
+ q.clock+=dt;
+ if(q.kind==='take'){
+  const t=q.clock-q.approach,door=localPoint(q.d,0,q.entry.driverAccess?.z??.53),step=q.plan.at(-1);
+  if(t<0){moveActor(pointOnDoorPath(q.plan,ease(q.clock/q.approach)));return}
+  const out=localPoint(q.d,2.1*q.side,(q.entry.driverAccess?.z??.53)+.30);
+  const displaced=canStand(out.x,out.z,town)?out:step;
+  const ejectEnd=q.occupied?.61:.25,boardEnd=ejectEnd+.26,end=boardEnd+.26;
+  q.entry.setDoor?.(t<boardEnd?ease(t/.23):1-ease((t-boardEnd)/.24),q.side);
+  if(q.occupied&&t>=.21&&t<ejectEnd){
+   const len=distance(door,displaced)||1,away={x:(displaced.x-door.x)/len,z:(displaced.z-door.z)/len};
+   if(!q.npc)q.npc=addDriver(q.entry,door,away);
+   const u=ease((t-.21)/.4);
+   q.npc.pos=between(door,displaced,u);
+   q.npc.sprite.update(q.npc.pos,away,true,q.npc.variant);
+   moveActor(between(step,displaced,u*.33));
+   const face=distance(pos,door)||1;heading={x:(door.x-pos.x)/face,z:(door.z-pos.z)/face};return;
+  }
+  if(t<ejectEnd){moveActor(step);return;}
+  if(!q.boardFrom)q.boardFrom={...pos};
+  if(t<boardEnd){moveActor(between(q.boardFrom,door,ease((t-ejectEnd)/.26)));return}
+  if(t<end){walking=false;return}
+  q.entry.setDoor?.(0,q.side);q.entry.locked=false;vehicleBeat=null;
+  activeCar=q.entry;driver=q.d;cafeVisited=true;crossing=false;icon.setEnabled(false);setPhase('drive');wakeSound();
+  if(q.npc){
+   q.npc.mode=driverReaction();q.npc.elapsed=0;q.npc.waiting=0;
+   lastVehicleEvent={kind:'take',occupied:true,reaction:q.npc.mode};
+   say(q.npc.mode==='chase'?'«Ehi! Ridammi la macchina!»':'Il guidatore scappa.',2.0);
+  }else{lastVehicleEvent={kind:'take',occupied:false};say('Caffè prima di entrare al lavoro.',2.5);}
+  return;
+ }
+ const t=q.clock,end=.88;
+ q.entry.setDoor?.(t<.62?ease(t/.22):1-ease((t-.62)/.26),-1);
+ if(t<.28)return;
+ if(t<.66){
+  const u=ease((t-.28)/.38);
+  moveActor(between(q.start,q.out,u));outsideFrame();
+  q.npc.pos=between(q.npcStart,q.start,u);
+  q.npc.sprite.update(q.npc.pos,q.npc.heading,true,q.npc.variant);return;
+ }
+ if(t>=end){
+  q.entry.setDoor?.(0,-1);q.entry.locked=false;q.entry.occupied=true;vehicleBeat=null;crossing=false;
+  q.d.stop();q.npc.mode='done';q.npc.sprite.setEnabled(false);
+  const goal=localPoint(q.d,0,2.6);
+  if(canCar(goal.x,goal.z,q.d.yaw,q.d)===true){q.entry.locked=true;departures.push({entry:q.entry,d:q.d,time:0});}
+  setPhase('street');lastVehicleEvent={kind:'reclaimed'};say('Il guidatore si è ripreso l’auto.',2.6);
+ }
+}
+function beginReclaim(n){
+ const d=driver,entry=activeCar,start=localPoint(d,0,entry.driverAccess?.z??.53);
+ const points=[localPoint(d,-1.62,0),localPoint(d,1.52,0),localPoint(d,0,-1.90)];
+ const out=points.find(p=>canStand(p.x,p.z,town));
+ if(!out)return;
+ d.stop();clearInput();crossing=true;n.mode='reclaim';entry.locked=true;
+ vehicleBeat={kind:'return',entry,d,npc:n,npcStart:{...n.pos},start,out,clock:0};
+ say('Il guidatore raggiunge la portiera!',1.4);
+}
+function updateTrafficDrivers(dt){
+ const moved=departures.length>0;
+ for(let i=departures.length-1;i>=0;i--){
+  const f=departures[i];f.time+=dt;
+  f.d.step(dt,{x:0,y:.50},canCar);
+  if(f.d.collided||f.time>1.8){f.d.stop();f.entry.locked=false;departures.splice(i,1);}
+ }
+ if(moved)carPose();
+ for(let i=driverNpcs.length-1;i>=0;i--){
+  const n=driverNpcs[i];
+  if(n.mode==='eject'||n.mode==='reclaim')continue;
+  n.elapsed+=dt;
+  if(n.mode==='chase'&&!(activeCar===n.entry&&phase==='drive')){n.mode='flee';n.elapsed=0;}
+  if(n.mode==='done'||n.elapsed>(n.mode==='chase'?16:6)){
+   n.sprite.setEnabled(false);driverPool.push(n.sprite);driverNpcs.splice(i,1);continue;
+  }
+  const pursuing=n.mode==='chase';
+  let h=n.heading,speed=4.5;
+  if(pursuing){
+   const goal=localPoint(driver,-1.05,n.entry.driverAccess?.z??.53),d=distance(n.pos,goal);
+   if(d>22){n.mode='flee';n.elapsed=0;continue;}
+   n.waiting=d<1.38&&Math.abs(driver.speed)<.90?n.waiting+dt:0;
+   if(!crossing&&n.waiting>.38){beginReclaim(n);if(n.mode==='reclaim')continue;}
+   if(d<.58){n.sprite.update(n.pos,h,false,n.variant);continue;}
+   h={x:(goal.x-n.pos.x)/d,z:(goal.z-n.pos.z)/d};speed=5.1;
+  }
+  const p={...n.pos},x=p.x+h.x*speed*dt,z=p.z+h.z*speed*dt;
+  if(canStand(x,n.pos.z,town))n.pos.x=x;
+  if(canStand(n.pos.x,z,town))n.pos.z=z;
+  const delta=distance(p,n.pos);
+  if(!pursuing&&delta<.002)h={x:h.z,z:-h.x};
+  n.heading=h;n.sprite.update(n.pos,h,delta>.001,n.variant);
+ }
+}
+function updateDoorCloses(dt){
+ for(let i=doorCloses.length-1;i>=0;i--){
+  const q=doorCloses[i];q.time+=dt;
+  q.entry.setDoor?.(q.time<.14?ease(q.time/.14):1-ease((q.time-.14)/.29),q.side);
+  if(q.time>=.43)doorCloses.splice(i,1);
+ }
 }
 function exitCar(nearEnd=false){
  const u=Math.sin(driver.yaw),v=Math.cos(driver.yaw),test=1.34;
  const spots=[{x:driver.x+v*test,z:driver.z-u*test},{x:driver.x-v*test,z:driver.z+u*test},{x:driver.x-u*1.85,z:driver.z-v*1.85}];
  if(nearEnd)spots.sort((a,b)=>distance(a,town.destination)-distance(b,town.destination));
  const point=spots.find(z=>canStand(z.x,z.z,town));if(!point){flashHint('Serve spazio accanto alla portiera.');return}
- driver.stop?.();pos=point;heading={x:0,z:1};icon.setEnabled(true);outsideFrame();
+ driver.stop?.();doorCloses.push({entry:activeCar,side:bestDoorSide(driver,point),time:0});pos=point;heading={x:0,z:1};icon.setEnabled(true);outsideFrame();
  setPhase('street');
  if(nearEnd){cafeVisited=true;say('Ignazio: «Chissà quanta gente ci sarà. Mi voglio fare un caffè.»',3.3);}
 }
@@ -494,13 +636,13 @@ function updateSpots(){
   }else if(phase==='street'){
    const own=fleet.get(town.ownCar);
    all.push(['enter','Auto di Ignazio',own.x,.6,own.z,town.ownCar]);
-   for(const parked of town.parked??[]){const d=fleet.get(parked);if(distance(pos,d)<7)all.push(['enter',parked.name??'Auto',d.x,.5,d.z,parked]);}
+   for(const car of fleet.entries){if(car===town.ownCar)continue;const d=vehiclePosition(car);if(distance(pos,d)<(car.traffic?3.5:7))all.push(['enter',car.name??(car.traffic?'Auto in transito':'Auto'),d.x,.5,d.z,car]);}
    all.push(['cafe-door','Ingresso · Caffè Aurora',town.destination.x,.28,town.destination.z]);
   }else if(phase==='drive'){const d=parkTarget();all.push(['arrive','Parcheggio · Caffè Aurora',d.x,.28,d.z]);}
  }
  for(const e of spots.values())e.hidden=true;
  for(const [kind,label,x,y,z,entry] of all){
-  if(phase==='street'&&entry&&entry!==town.ownCar&&distance(pos,fleet.get(entry))>3.9)continue;
+  if(phase==='street'&&entry&&entry!==town.ownCar&&distance(pos,vehiclePosition(entry))>3.9)continue;
   const v=B.Vector3.TransformCoordinates(new B.Vector3(x,y,z),scene.getTransformMatrix());
   if(!Number.isFinite(v.x)||v.z< -1.001||v.z>1.001||Math.abs(v.x)>.94||Math.abs(v.y)>.93)continue;
   let e=spots.get(label);
