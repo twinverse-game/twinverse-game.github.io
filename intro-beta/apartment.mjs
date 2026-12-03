@@ -9,28 +9,43 @@ function grit(g,w,h,seed,n,alpha=.25){
  for(let i=0;i<n;i++){const x=Math.floor(r()*w),y=Math.floor(r()*h),v=r()>.5?0:255;fill(g,x,y,1+Math.floor(r()*5),1+Math.floor(r()*2),'rgba('+v+','+v+','+v+','+alpha+')')}
 }
 function floorPaint(g,w,h){
- // Old cement-look tiles: dark mortar, small bevels, and occasional hairline wear.
- const r=rng(9817),tiles=['#73716b','#6c706f','#807a72','#666866','#777570','#6f726e'];
+ // Slate, ash and warm cement share one muted family; draw the stone at source resolution.
+ const r=rng(9817),tiles=['#73716b','#68716f','#80786f','#666a68','#77746d','#6d726e'];
+ const tile=w/8,grout=Math.round(tile*.038);
  fill(g,0,0,w,h,'#353435');
- for(let y=0;y<h;y+=32)for(let x=0;x<w;x+=32){
-  fill(g,x+1,y+1,30,30,'#4d4a47');
-  fill(g,x+2,y+2,29,29,tiles[(Math.floor(r()*6)+((x+y)%64===0?0:1))%6]);
-  fill(g,x+2,y+2,29,1,'#aaa19969');fill(g,x+2,y+3,1,27,'#aaa19943');
-  fill(g,x+2,y+30,29,1,'#3e3d3b99');fill(g,x+30,y+3,1,27,'#3e3d3b99');
-  if(r()>.65)stripe(g,[[x+5,y+21],[x+11,y+17],[x+17,y+18],[x+24,y+12]],'#4e4b466d');
+ for(let y=0;y<h;y+=tile)for(let x=0;x<w;x+=tile){
+  const inset=grout+1,tileSpan=tile-inset-1,shade=tiles[(Math.floor(r()*6)+Math.floor((x+y)/tile)%2)%6];
+  fill(g,x+1,y+1,tile-2,tile-2,'#4d4a47');
+  fill(g,x+inset,y+inset,tileSpan,tileSpan,shade);
+  const a=g.createLinearGradient(x,y,x+tile,y+tile);
+  a.addColorStop(0,'#e1d6c521');a.addColorStop(.51,'#ffffff00');a.addColorStop(1,'#231e2635');
+  g.fillStyle=a;g.fillRect(x+inset,y+inset,tileSpan,tileSpan);
+  fill(g,x+inset,y+inset,tileSpan,1.5,'#c7bbb367');
+  fill(g,x+inset,y+inset+1,1.4,tileSpan-2,'#a8b0ad4a');
+  fill(g,x+inset,y+tile-3,tileSpan,1.5,'#2d2e2e8a');
+  for(let i=0;i<520;i++){
+   const ox=inset+3+r()*(tileSpan-7),oy=inset+3+r()*(tileSpan-7);
+   fill(g,x+ox,y+oy,.6+r()*3,.45+r()*1.7,r()>.52?'#c3c0ac27':'#27302f31');
+  }
+  for(let i=0;i<8;i++){
+   const ox=inset+6+r()*(tileSpan-33),oy=inset+8+r()*(tileSpan-16);
+   stripe(g,[[x+ox,y+oy],[x+ox+4,y+oy-2],[x+ox+10,y+oy-2+r()*3],[x+ox+17,y+oy-4]],r()>.55?'#bcc0b329':'#28343431',.65);
+  }
+  if(r()>.66)stripe(g,[[x+tile*.17,y+tile*.73],[x+tile*.32,y+tile*.58],[x+tile*.53,y+tile*.60],[x+tile*.77,y+tile*.44]],'#43424077',.95);
  }
- grit(g,w,h,871,1850,.08);
 }
 function wallPaint(g,w,h){
  fill(g,0,0,w,h,'#ddd8cb');
- const r=rng(17);
+ const r=rng(17),s=w/256;
  for(let i=0;i<35;i++){
-  const x=r()*w,y=r()*h,rx=4+r()*30,ry=12+r()*51;
-  g.fillStyle='rgba(99,90,81,'+(.018+r()*.04)+')';g.beginPath();g.ellipse(x,y,rx,ry,r()*.5,0,Math.PI*2);g.fill();
+  const x=r()*w,y=r()*h,rx=(4+r()*30)*s,ry=(12+r()*51)*s;
+  g.fillStyle='rgba(99,90,81,'+(.010+r()*.027)+')';g.beginPath();g.ellipse(x,y,rx,ry,r()*.5,0,Math.PI*2);g.fill();
  }
  const d=g.createLinearGradient(0,0,0,h);
  d.addColorStop(0,'rgba(255,251,237,.18)');d.addColorStop(.63,'rgba(106,99,88,0)');d.addColorStop(1,'rgba(90,83,75,.22)');g.fillStyle=d;g.fillRect(0,0,w,h);
- grit(g,w,h,193,1180,.052);
+ // Fine pinholes and plaster fibers instead of large square blocks in the white wall.
+ grit(g,w,h,193,11200,.053);
+ for(let i=0;i<700;i++){const x=r()*w,y=r()*h;fill(g,x,y,1+r()*5,.5+r()*.6,r()>.6?'#a0947d35':'#eee8df72');}
 }
 function blanketPaint(g,w,h){
  fill(g,0,0,w,h,'#727b7a');
@@ -66,9 +81,16 @@ const materials=(B,scene)=>{
   m.diffuseColor=c;m.emissiveColor=c.scale(shine);m.specularColor=B.Color3.Black();return out[id]=m;
  };
  const texture=(id,w,h,p,options={})=>{
-  const c=new B.DynamicTexture('App_'+id+'Texture',{width:w,height:h},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
-  c.getContext().imageSmoothingEnabled=false;p(c.getContext(),w,h);c.update(true);
-  c.updateSamplingMode(B.Texture.NEAREST_SAMPLINGMODE);c.hasAlpha=!!options.alpha;
+  const factor=options.res??1,W=w*factor,H=h*factor,filtered=options.surface===true;
+  // Filter mipmaps selectively for oblique broad surfaces, not sprite-like alpha props or lettering.
+  const sampling=filtered?B.Texture.TRILINEAR_SAMPLINGMODE:B.Texture.NEAREST_SAMPLINGMODE;
+  const c=new B.DynamicTexture('App_'+id+'Texture',{width:W,height:H},scene,filtered,sampling),g=c.getContext();
+  g.imageSmoothingEnabled=false;
+  if(options.native)p(g,W,H);
+  else{g.save();g.scale(factor,factor);p(g,w,h);g.restore();}
+  if(options.finish)options.finish(g,W,H);
+  c.update(true);c.updateSamplingMode(sampling);c.hasAlpha=!!options.alpha;
+  if(filtered)c.anisotropicFilteringLevel=4;
   const m=solid(id,options.tint??'#ffffff',.0);
   m.diffuseTexture=c;m.emissiveTexture=options.bright?c:null;m.emissiveColor=new B.Color3(options.bright??0,options.bright??0,options.bright??0);
   m.backFaceCulling=options.back??true;
@@ -83,7 +105,7 @@ export function createApartment(B,scene){
  const solids=[];
  const trap=(x,z,w,d)=>solids.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
  // Restrained charcoal edge on the main silhouettes only; preserve the flat arcade silhouette.
- const lined=new Set(['App_BedBase','App_Mattress','App_PillowBase','App_Headboard','App_Nightstand','App_DeskBody','App_ChairSeat','App_ChairBack','App_WindowFrame','App_TVStand','App_CRTBody','App_PhoneStand','App_EntryShoeBench','App_KitchenSideboard','App_Fridge','App_FridgeDoor','App_ExitDoorBody','App_OlivettiShell','App_OlivettiTop','App_LampShade']);
+ const lined=new Set(['App_BedBase','App_Headboard','App_Nightstand','App_DeskBody','App_ChairSeat','App_ChairBack','App_TVStand','App_CRTBody','App_PhoneStand','App_EntryShoeBench','App_KitchenSideboard','App_Fridge','App_FridgeDoor','App_ExitDoorBody','App_OlivettiShell','App_OlivettiTop','App_LampShade']);
  const edgeInk=B.Color3.FromHexString('#2c292b');
  const assign=(m,mat,x,y,z,parent=root)=>{m.position.set(x,y,z);m.material=mat;m.parent=parent;m.isPickable=false;
   if(lined.has(m.name)){m.renderOutline=true;m.outlineWidth=m.name.includes('Olivetti')?.005:.012;m.outlineColor=edgeInk;}
@@ -94,12 +116,21 @@ export function createApartment(B,scene){
  const ground=(n,x,y,z,w,h,m,parent=root)=>assign(MB.CreateGround('App_'+n,{width:w,height:h},scene),m,x,y,z,parent);
  const cyl=(n,x,y,z,dTop,dBottom,h,m,parent=root,detail=12)=>assign(MB.CreateCylinder('App_'+n,{diameterTop:dTop,diameterBottom:dBottom,height:h,tessellation:detail},scene),m,x,y,z,parent);
  const node=(n,x,y,z,parent=root)=>{const a=new B.TransformNode('App_'+n,scene);a.position.set(x,y,z);a.parent=parent;return a;};
- const coal=solid('Coal','#333336'), iron=solid('Iron','#4f5053'), slate=solid('Slate','#6c7270'), thread=solid('Textile','#8b9691'), linen=solid('Linen','#c7c1af'), pale=solid('Pale','#bcb7a5');
- const wood=solid('DarkWood','#675a51'), woodLip=solid('EdgeWood','#88796b'), base=solid('Baseboard','#585452');
- const walls=texture('Plaster',256,160,wallPaint,{bright:.14});
- const floor=texture('Terrazzo',256,192,floorPaint,{bright:.16});
- const tabletop=texture('DeskTop',160,78,deskPaint,{bright:.13});
- const sheetMat=texture('BlanketTop',144,128,blanketPaint,{bright:.10});
+ const coal=solid('Coal','#333336'), iron=solid('Iron','#4f5053'), slate=solid('Slate','#6c7270'), thread=solid('Textile','#87958f'), linen=solid('Linen','#c7c1af'), pale=solid('Pale','#bcb7a5');
+ const wood=solid('DarkWood','#69594e'), woodLip=solid('EdgeWood','#88796b'), base=solid('Baseboard','#585452');
+ const walls=texture('Plaster',256,160,wallPaint,{bright:.14,res:4,native:true,surface:true});
+ const floor=texture('Terrazzo',256,192,floorPaint,{bright:.16,res:4,native:true,surface:true});
+ const tabletop=texture('DeskTop',160,78,deskPaint,{bright:.13,res:3,surface:true,finish:(g,w,h)=>{
+  const r=rng(341);
+  for(let i=0;i<1100;i++){const x=r()*w,y=r()*h;fill(g,x,y,.7+r()*16,.42+r()*.75,r()>.47?'#c4ab8830':'#2f29273b');}
+  const a=g.createLinearGradient(0,0,w,h);a.addColorStop(0,'#bc9d8036');a.addColorStop(.65,'#ffffff00');a.addColorStop(1,'#3f333739');
+  g.fillStyle=a;g.fillRect(0,0,w,h);
+ }});
+ const sheetMat=texture('BlanketTop',144,128,blanketPaint,{bright:.10,res:3,surface:true,finish:(g,w,h)=>{
+  for(let x=0;x<w;x+=4)fill(g,x,0,.7,h,(x%8===0?'#d8dfce21':'#252e3a18'));
+  for(let y=0;y<h;y+=3)fill(g,0,y,w,.62,(y%6===0?'#d8dfce1a':'#303c4426'));
+  stripe(g,[[4,4],[w-5,4],[w-5,h-5],[3,h-5],[4,4]],'#434c4c56',1.8);
+ }});
  ground('Terrazzo',0,.003,.16,9.7,7.15,floor);
  box('RoomSlab',0,-.071,.16,9.73,.14,7.18,coal);
  // The near facade is cut away, as in an arcade stage.
@@ -120,7 +151,7 @@ export function createApartment(B,scene){
  const popup=(id,x,y,z,w,h,m)=>plane(id,x,y,z,w,h,m);
  // A fixed drab dawn on the screen-width world, with cracked plastic shutters.
  box('WindowFrame',-3.13,1.94,3.545,2.22,1.74,.19,iron);
- const twilight=texture('DawnWindow',176,104,windowPaint,{bright:.64});
+ const twilight=texture('DawnWindow',176,104,windowPaint,{bright:.64,res:3});
  popup('WindowOutside',-3.13,1.95,3.437,2.01,1.53,twilight);
  box('WindowSill',-3.13,1.15,3.40,2.24,.10,.39,slate);
  box('WindowDivider',-3.13,1.95,3.416,.052,1.60,.07,iron);
@@ -128,7 +159,7 @@ export function createApartment(B,scene){
  const curtain=texture('Curtain',44,116,(g,w,h)=>{
   fill(g,0,0,w,h,'#777777');for(let x=0;x<w;x+=6){fill(g,x,0,3,h,'#5e5e5e');fill(g,x+3,0,2,h,'#838383')}
   stripe(g,[[1,h-5],[15,h-8],[28,h-6],[w-1,h-9]],'#535353',2);
- },{bright:.10});
+ },{res:3,bright:.10});
  popup('CurtainL',-4.145,1.91,3.353,.36,1.51,curtain);
  popup('CurtainR',-2.117,1.91,3.353,.36,1.51,curtain);
  // Bed, wrinkled sheets, modest metal nightstand and a spent alarm clock.
@@ -142,14 +173,14 @@ export function createApartment(B,scene){
  const pillow=texture('Pillow',80,48,(g,w,h)=>{
   fill(g,0,0,w,h,'#a6a6a6');shape(g,[[2,6],[12,3],[67,3],[76,8],[77,38],[68,44],[11,44],[3,40]],'#b9b9b9');
   shape(g,[[5,15],[15,10],[61,12],[71,18],[63,34],[32,37],[10,36]],'#cbcbcb');stripe(g,[[3,38],[19,41],[58,39],[72,40]],'#8b8b8b',3);
- },{bright:.17});
+ },{res:3,bright:.17});
  ground('PillowCreases',bedX,.658,2.61,1.22,.53,pillow);
  ground('UnmadeWool',bedX,.545,1.49,1.51,1.77,sheetMat);
  const clothSide=texture('DanglingSheet',126,42,(g,w,h)=>{
   shape(g,[[3,0],[w-1,0],[w-3,26],[103,22],[92,33],[78,29],[65,38],[51,30],[36,35],[25,29],[15,30],[3,20]],'#737373');
   stripe(g,[[6,0],[14,11],[32,8],[36,26],[50,16],[57,24],[80,14],[97,21],[114,12]],'#9a9a9a',3);
   stripe(g,[[31,4],[32,9],[35,27],[45,28]],'#515151',3);
- },{alpha:true,bright:.16});
+ },{res:3,alpha:true,bright:.16});
  popup('WoolHangsAtFoot',bedX,.379,.598,1.50,.33,clothSide);
  box('BedLegA',-3.94,.09,.75,.10,.18,.11,coal);
  box('BedLegB',-2.80,.09,.75,.10,.18,.11,coal);
@@ -160,7 +191,7 @@ export function createApartment(B,scene){
  box('NightstandDrawerPull',-1.99,.516,2.585,.13,.035,.034,pale);
  const alarm=texture('AlarmClock',66,29,(g,w,h)=>{
   fill(g,0,0,w,h,'#252525');fill(g,3,3,w-6,h-6,'#393939');g.fillStyle='#b9b9b9';g.font='bold 17px monospace';g.textAlign='center';g.fillText('06:42',w/2,20);
- },{bright:.42});
+ },{res:3,bright:.42});
  box('AlarmHousing',-1.98,.754,2.82,.31,.12,.19,coal);
  popup('AlarmTime',-1.98,.755,2.719,.25,.095,alarm);
  const bottles=solid('BottleGrayGlass','#8e8e8e',.16);
@@ -193,7 +224,7 @@ export function createApartment(B,scene){
    fill(g,x,y,6,6,'#272727');fill(g,x+1,y+1,4,4,'#343434');fill(g,x+2,y+1,2,2,'#a9a9a9');
   }
   fill(g,22,32,60,4,'#292929');fill(g,22,32,60,1,'#787878');
- },{bright:.09});
+ },{res:3,bright:.09});
  ground('OlivettiKeyboard',0,.118,-.081,.401,.143,keyboard,writer);
  const barrel=cyl('OlivettiCarriage',0,.173,.12,.055,.055,.56,keys,writer);
  barrel.rotation.z=Math.PI/2;
@@ -202,7 +233,7 @@ export function createApartment(B,scene){
  box('PaperGuide',0,.152,.135,.32,.022,.044,slate,writer);
  const label=texture('Lettera22Badge',80,14,(g,w,h)=>{
   fill(g,0,0,w,h,'#a3a3a3');g.fillStyle='#373737';g.font='bold 10px sans-serif';g.textAlign='center';g.fillText('olivetti  Lettera 22',w/2,10);
- },{bright:.13});
+ },{res:4,bright:.13});
  popup('OlivettiLettering',0,.061,-.193,.27,.030,label,writer);
  const pageTexture=texture('InMachineLetter',96,112,(g,w,h)=>{
   fill(g,0,0,w,h,'#d4d4d4');fill(g,0,0,3,h,'#a7a7a7');fill(g,3,2,w-5,h-3,'#dcdcdc');
@@ -210,7 +241,7 @@ export function createApartment(B,scene){
   for(let j=0;j<12;j++){const y=16+j*6;let x=10;
    while(x<82-r()*17){const l=4+Math.floor(r()*7);fill(g,x,y,l,1,'#797979');x+=l+3+Math.floor(r()*5);}}
   fill(g,10,87,29,1,'#8a8a8a');fill(g,10,93,15,1,'#8a8a8a');grit(g,w,h,962,93,.055);
- },{bright:.16,back:false});
+ },{res:3,bright:.16,back:false});
  const page=plane('SheetInTypewriter',0,.265,.133,.28,.31,pageTexture,writer);
  page.rotation.x=-.19;
  // Small everyday objects on the desk. A weak, single warm cone on the work surface.
@@ -250,7 +281,7 @@ export function createApartment(B,scene){
   const a=g.createRadialGradient(57,46,2,57,46,65);a.addColorStop(0,'#494949');a.addColorStop(1,'#292929');g.fillStyle=a;g.fillRect(0,0,w,h);
   stripe(g,[[8,17],[35,8],[89,10]],'#535353',4);stripe(g,[[18,61],[58,65],[94,61]],'#242424',2);
   grit(g,w,h,230,200,.035);
- },{bright:.12});
+ },{res:2,bright:.12});
  popup('CRTScreen',-.045,.32,-.314,.50,.36,tvGlass,tv);
  for(const y of [.22,.31,.40])cyl('CRTButton',.284,y,-.319,.043,.043,.025,pale,tv,8).rotation.x=Math.PI/2;
  const radiator=box('Radiator',-.95,.59,3.436,1.20,.68,.19,slate);
@@ -261,7 +292,7 @@ export function createApartment(B,scene){
   g.clearRect(0,0,w,h);shape(g,[[36,6],[51,5],[64,13],[77,18],[91,89],[74,94],[66,51],[65,112],[33,115],[28,59],[21,92],[8,87],[20,20]],'#4e4e4e');
   shape(g,[[40,12],[56,11],[70,20],[80,69],[72,70],[65,39],[64,100],[39,109],[31,49],[22,74],[16,74],[25,23]],'#646464');
   stripe(g,[[51,12],[47,34],[54,59],[53,106]],'#343434',3);stripe(g,[[28,44],[35,71],[40,99]],'#909090',2);
- },{alpha:true,bright:.17});
+ },{res:3,alpha:true,bright:.17});
  popup('HallCoat',1.66,1.80,3.50,.54,1.31,coat);
  box('CoatRack',1.65,2.44,3.48,.88,.065,.052,iron);
  const entryBench=box('EntryShoeBench',1.68,.29,3.24,.78,.28,.38,wood);
@@ -278,7 +309,7 @@ export function createApartment(B,scene){
   fill(g,0,0,w,h,'#c7c7c7');fill(g,4,3,w-8,20,'#828282');g.fillStyle='#2e2e2e';g.font='bold 9px monospace';g.textAlign='center';g.fillText('NOVEMBRE',w/2,16);
   g.font='7px monospace';
   for(let i=0;i<30;i++){const x=9+i%7*12,y=35+Math.floor(i/7)*13;g.fillText(String(i+1),x,y);}
- },{bright:.30});
+ },{res:3,bright:.30});
  popup('KitchenCalendar',.42,2.09,3.54,.35,.45,calendar);
  // Small kitchenette, one mug drying, dull tiles and a fridge with bits of paper.
  trap(2.35,2.36,.71,1.46);
@@ -316,7 +347,7 @@ export function createApartment(B,scene){
  box('ExitStrike',4.25,1.23,3.495,.044,.126,.040,pale);
  ground('DoorMat',3.52,.019,3.075,1.33,.62,texture('DoorMatPile',130,55,(g,w,h)=>{
   fill(g,0,0,w,h,'#454545');g.strokeStyle='#686868';g.lineWidth=3;g.strokeRect(4,4,w-8,h-8);grit(g,w,h,52,730,.12);
- },{bright:.11}));
+ },{res:3,bright:.11}));
  // A drab landing is all that can be seen as the front door moves.
  const landing=node('ThresholdLanding',3.51,0,3.78);
  box('LandingWall',0,1.32,1.16,1.98,2.78,.10,walls,landing);

@@ -1,7 +1,7 @@
 {
   "name": "TwinVerse · Introduzione beta",
-  "revision": "intro-beta-r5",
-  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro.",
+  "revision": "intro-beta-r6",
+  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento.",
   "engine": "Babylon.js 9.38.0 (già incluso nella Demo 6)",
   "runtimeAssets": [
     "../demo-6/assets/index-CU2YU7Vm.js",
@@ -10,11 +10,11 @@
     "../demo-6/assets/ignazio-arcade-r1-action.webp"
   ],
   "files": {
-    "index.html": "0741e8370eb74e51e5c4dca5fc8857206dbd008b212c3055370b7f94cb59c489",
+    "index.html": "a90e3b50d1df6896a32121bbc231c803fbf32975bc42b560c83911211a37d251",
     "intro.css": "897a3ffa7658a8ad23725ac6ecc9244d98ef5057012469ecb945e198769817d8",
     "engine.mjs": "6231ebe1e46b5f883bedf02262502a7be2e5fe4a3801b19f7491ab2f4ebb57e1",
-    "intro.mjs": "724ce7794d8046d6d99ace73e2f35660893b62e0c8297c6e5d919cd3662896e7",
-    "apartment.mjs": "a1371bccbcf5b3cc1783552cd362b2692ac603ed4b9be593f6bb0aba4d19d7ef",
+    "intro.mjs": "25e3d5c57d25d89c33e49b088aa4407d10e43f1c31fe54d9f7c5b976370f89f0",
+    "apartment.mjs": "a69171c05b3c8d4af61b90db94b261f285b7c5937a34f0a7bc0a2502e6f6f0f6",
     "neighborhood.mjs": "86ebc940cdac54b0a6e9b06c1198138fe202ace7546d6e8b4186b686b9f6c503",
     "neighborhood-art.mjs": "a607a6a801635858fe35f963e5a49c0f5ba3c916221d488af6d9b304caeac62f",
     "driving.mjs": "e6593f81089edade3236537dc3005989b60aefe21f2189920242a818ec343232"

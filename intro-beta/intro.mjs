@@ -1,5 +1,5 @@
 import {loadEngine} from './engine.mjs';
-import {createApartment} from './apartment.mjs?v=r3';
+import {createApartment} from './apartment.mjs?v=r6';
 import {createNeighborhood} from './neighborhood.mjs?v=r3';
 import {createDriveFleet} from './driving.mjs?v=r2';
 
@@ -29,7 +29,7 @@ function setPhase(next){
  $('start').hidden=next!=='title';$('finish').hidden=next!=='complete';
  hud.hidden=next==='title'||next==='wake'||next==='complete';
  const contextual=['room','inspect','street','drive'].includes(next);
- requestAnimationFrame(()=>engine?.resize());
+ requestAnimationFrame(syncRenderDensity);
  $('console-phase').textContent=next==='drive'?'GUIDA':'ESPLORAZIONE';
  $('b-label').textContent=next==='drive'?'Frena':next==='inspect'?'Chiudi':'Pausa';
  $('b-key').textContent=next==='drive'?'MAIUSC':'P / ESC';
@@ -91,11 +91,19 @@ const sound={
   this.g.gain.setTargetAtTime(active&&!muted?.031+Math.abs(speed)*.004:0,t,.11);
  }
 };
+function syncRenderDensity(){
+ if(!engine)return;
+ const cssPixels=Math.max(1,canvas.clientWidth*canvas.clientHeight);
+ const wanted=Math.max(1,Math.min(window.devicePixelRatio||1,2.4,Math.sqrt(2350000/cssPixels)));
+ const scale=1/wanted;
+ if(Math.abs(engine.getHardwareScalingLevel()-scale)>.008)engine.setHardwareScalingLevel(scale);
+ else engine.resize();
+}
 function loadImage(url){return new Promise((ok,no)=>{const a=new Image();a.onload=()=>ok(a);a.onerror=no;a.src=new URL(url,location.href);})}
 async function run(){
  const textures=Promise.all([loadImage('../demo-6/assets/ignazio-arcade-r1-idle.webp'),loadImage('../demo-6/assets/ignazio-arcade-r1-walk.webp'),loadImage('../demo-6/assets/ignazio-arcade-r1-action.webp')]);B=await loadEngine();
  engine=new B.Engine(canvas,true,{stencil:true,preserveDrawingBuffer:false,premultipliedAlpha:false});
- engine.setHardwareScalingLevel(devicePixelRatio>1.8?Math.max(1,devicePixelRatio/1.5):1);
+ syncRenderDensity();
  scene=new B.Scene(engine);scene.clearColor=new B.Color4(.14,.143,.135,1);scene.ambientColor=new B.Color3(.43,.42,.38);
  camera=new B.FreeCamera('Camera di regia',new B.Vector3(0,8,-9),scene);camera.minZ=.04;camera.maxZ=136;camera.fov=.72;camera.inputs.clear();
  const hemi=new B.HemisphericLight('Mattino',new B.Vector3(.2,.94,-.3),scene);hemi.intensity=.85;hemi.groundColor=new B.Color3(.47,.44,.41);
@@ -105,7 +113,7 @@ async function run(){
  icon=createOverhead();icon.setEnabled(false);
  resetFleet();pos={...room.spawn};
  setTitleCamera();captureSafe();
- window.addEventListener('resize',()=>{engine.resize();cameraAim(1/60)});
+ window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
  last=performance.now();engine.runRenderLoop(loop);
  btn.disabled=false;btn.textContent='Inizia';
 }
@@ -117,7 +125,7 @@ function grabMat(name,img,width,height){
  return {tex,m};
 }
 function createCharacter(idle,walk,action){
- const {tex,m}=grabMat('Ignazio atlas',null,210,210),plane=B.MeshBuilder.CreatePlane('Ignazio', {width:1.04,height:1.62},scene);
+ const w=350,h=350,{tex,m}=grabMat('Ignazio atlas',null,w,h),plane=B.MeshBuilder.CreatePlane('Ignazio', {width:1.04,height:1.62},scene);
  plane.material=m;plane.isPickable=false;
  let lastKey='';
  return {plane,draw(dt,moving,rise=-1){
@@ -126,9 +134,9 @@ function createCharacter(idle,walk,action){
   const index=(Math.round(Math.atan2(right,-along)/(Math.PI/4))+8)%8;
   const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,rise>=0].join(':');
   if(key!==lastKey){
-   const ctx=tex.getContext();ctx.clearRect(0,0,210,210);ctx.imageSmoothingEnabled=false;
-   if(rise>=0)ctx.drawImage(action,frame*350,8*350,350,350,0,0,210,210);
-   else ctx.drawImage(moving?walk:idle,frame*215,moving?index*350:0,215,350,0,0,210,210);
+   const ctx=tex.getContext();ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=false;
+   if(rise>=0)ctx.drawImage(action,frame*350,8*350,350,350,0,0,w,h);
+   else ctx.drawImage(moving?walk:idle,frame*215,moving?index*350:0,215,350,0,0,w,h);
    tex.update(true);lastKey=key;
   }
   plane.scaling.x=rise>=0?1.53:1;
@@ -216,7 +224,7 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode},damageStage:driver?.damageStage}},
+  get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode},damageStage:driver?.damageStage}},
   get config(){return {room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),solids:town.solids,bounds:town.bounds}}}
  };
 }
