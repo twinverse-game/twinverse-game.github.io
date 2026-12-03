@@ -6,3 +6,47 @@
 @media (max-width:680px){.brand span{display:none}.brand{padding:7px}.toolbox button{padding:7px}.eyebrow{font-size:.57rem}#mini{width:93px;top:47px}#distance{font-size:.54rem}#caption{max-width:79%;font-size:.78rem}#keys{max-width:170px;font-size:.56rem}}
 @media(max-height:480px){.screen{padding:10px}.title-card,.panel{padding:20px 26px}.title-card h1{font-size:clamp(2.5rem,9vw,4.7rem);margin:.34em 0 .10em}.subtitle{margin:.2em 0 .7em}.pitch{margin:9px 0}.footnote{margin:10px 0}#mini{width:103px}.pad{grid-template:repeat(2,31px)/repeat(3,34px)}#action{height:59px}#hint{bottom:80px}#caption{bottom:114px}}
 @media(prefers-reduced-motion:reduce){#fade{transition:none}}
+
+/* The Demo 6 portable arcade deck. It sits below the viewport, never over it. */
+:root{--deck:0px}
+body:is([data-intro-state=room],[data-intro-state=inspect],[data-intro-state=street],[data-intro-state=drive],[data-intro-state=arrival]){--deck:clamp(112px,30dvh,168px)}
+#view{height:calc(100% - var(--deck))}
+#grain{bottom:var(--deck)}
+#controls{inset:auto 0 0;height:var(--deck);padding:8px max(16px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(#131822,#0c1017);border-top:1px solid #334155;align-items:center;gap:12px;pointer-events:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:contain}
+.directions,.console-buttons{display:flex;align-items:center;gap:clamp(6px,1.8vw,20px)}
+.joystick{width:clamp(60px,10vw,104px);aspect-ratio:1;border:2px solid #334155;border-radius:50%;background:#070b13;box-shadow:inset 0 3px 14px #000;display:grid;place-items:center;position:relative;touch-action:none;pointer-events:auto}
+.joystick i{width:58%;height:58%;border:1px solid #202a3a;border-radius:50%;pointer-events:none}
+.joystick b{width:43%;height:43%;border:2px solid #94a3b8;background:linear-gradient(#475569,#1e293b);border-radius:50%;position:absolute;display:grid;place-items:center;pointer-events:none;transform:translate(var(--jx,0px),var(--jy,0px))}
+.joystick b:after{content:"";width:22%;height:22%;border-radius:50%;background:#eeb83b}
+.pad{width:clamp(94px,12vw,112px);height:auto;aspect-ratio:1;grid-template:none;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px}
+.pad button[data-dir]{grid-column:auto;grid-row:auto;background:#1e293b;border:1px solid #475569;color:#f8fafc;padding:0;font-size:.81rem;user-select:none;-webkit-touch-callout:none}
+.pad button[data-dir].down,.pad button[data-dir]:active{background:#fbbf24;color:#0f172a}
+.pad span{display:grid;place-items:center;background:#020617;color:#94a3b8;border:1px solid #1e293b;border-radius:4px;font:700 8px monospace}
+.console-info{flex:1;max-width:570px;min-width:0;height:80%;background:#070a0f;border:1px solid #1e293b;border-radius:12px;padding:8px 11px;display:grid;align-content:center;gap:8px}
+.console-info strong{color:#fbbf24;letter-spacing:.07em;font-size:.72rem}
+#keys{max-width:none;text-align:left;margin:0;color:#d4deed}
+.console-buttons>div{display:grid;justify-items:center;gap:4px;color:#67e8f9;font-size:clamp(.57rem,1.3vw,.72rem);font-weight:650;white-space:nowrap;min-width:56px}
+.console-buttons>div:last-child{margin-top:-10px;color:#fcd34d}
+#action,#actionB{display:grid;align-content:center;justify-items:center;gap:2px;min-width:0;height:auto;width:clamp(52px,8.4vw,82px);aspect-ratio:1;border:4px solid #0f172a;border-radius:50%;color:#0f172a;box-shadow:0 6px 12px #0008;touch-action:none;padding:0}
+#action{background:linear-gradient(#fbbf24,#d97706)}
+#actionB{background:linear-gradient(#06b6d4,#0e7490)}
+#action:active,#actionB:active,#actionB.held{transform:scale(.94);filter:brightness(1.13)}
+#action b,#actionB b{font-size:clamp(1.25rem,3vw,2rem);line-height:1}
+#action small,#actionB small{font-size:clamp(.4rem,1.1vw,.57rem);line-height:1;font-weight:750}
+#caption{bottom:calc(var(--deck) + 35px)}
+#hint{bottom:calc(var(--deck) + 5px)}
+#spots{position:absolute;inset:0 0 var(--deck);z-index:7;overflow:hidden;pointer-events:none}
+.hotspot{position:absolute;transform:translate(-50%,-88%);color:#fde68a;text-shadow:0 1px 5px #000;background:#020617ed;border:1px solid #fbbf24;border-radius:5px;padding:3px 6px;font-size:.69rem;font-weight:750;white-space:nowrap;box-shadow:0 2px 6px #0009}
+.hotspot:not(.live){opacity:.82}
+.hotspot.live{border-width:2px;border-radius:8px;padding:4px 8px;display:flex;align-items:center;gap:5px}
+.hotspot.live:not([hidden]):after{content:"";position:absolute;left:calc(50% - 5px);top:100%;border:5px solid transparent;border-top-color:#fbbf24}
+.hotspot b{background:#fbbf24;color:#020617;border-radius:3px;padding:2px 5px;text-shadow:none}
+@media(max-width:570px){#controls{gap:6px;padding-inline:max(7px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-right))}.console-info{display:none}.console-buttons{gap:4px}.hotspot{font-size:.57rem}}
+@media(max-height:440px){#mini{width:83px;top:44px}.pad{width:92px}.joystick{max-width:86px}.console-info{height:75%}}
+@media(orientation:portrait){
+ body:is([data-intro-state=room],[data-intro-state=inspect],[data-intro-state=street],[data-intro-state=drive],[data-intro-state=arrival]){--deck:clamp(141px,25dvh,190px)}
+ .pad{width:128px}.joystick{width:66px}.console-buttons>div{min-width:52px}
+}
+@media(orientation:portrait) and (max-width:350px){.pad{width:108px}.joystick{width:54px}.console-buttons>div{min-width:48px}#action,#actionB{width:48px}}
+.pad svg{width:12px;height:12px;fill:currentColor;pointer-events:none}
+@media(orientation:portrait) and (min-width:370px){.pad{width:138px}}

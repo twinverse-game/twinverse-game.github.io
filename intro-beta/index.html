@@ -10,7 +10,7 @@
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
- <canvas id="view" aria-label="Scena tridimensionale di TwinVerse"></canvas>
+ <canvas id="view" aria-label="Scena di TwinVerse"></canvas>
  <div id="grain" aria-hidden="true"></div>
  <div id="fade" aria-hidden="true"></div>
  <div id="lids" aria-hidden="true"><div></div><div></div></div>
@@ -24,10 +24,21 @@
  </aside>
  <div id="caption" role="status" hidden></div>
  <div id="hint" role="status" hidden></div>
- <section id="controls" aria-label="Comandi touch" hidden>
-  <div class="pad" aria-label="Direzioni"><button data-dir="up" aria-label="Su">▲</button><button data-dir="left" aria-label="Sinistra">‹</button><button data-dir="down" aria-label="Giù">▼</button><button data-dir="right" aria-label="Destra">›</button></div>
-  <p id="keys">Frecce / WASD · E o Spazio interagisce</p>
-  <button id="action" type="button" aria-label="Interagisci"><b>A</b><span>Interagisci</span></button>
+ <div id="spots" aria-hidden="true"></div>
+ <section id="controls" aria-label="Plancia Comandi Console Portatile" hidden>
+  <div class="directions">
+   <div id="joystick" class="joystick" data-testid="virtual-joystick" aria-label="Joystick"><i></i><b></b></div>
+   <div class="pad" aria-label="Direzioni">
+    <button type="button" data-dir="up-left" aria-label="Su a sinistra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(-45deg)"><path d="M8 3 14 12H2Z"/></svg></button><button type="button" data-dir="up" aria-label="Su"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(0deg)"><path d="M8 3 14 12H2Z"/></svg></button><button type="button" data-dir="up-right" aria-label="Su a destra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(45deg)"><path d="M8 3 14 12H2Z"/></svg></button>
+    <button type="button" data-dir="left" aria-label="Sinistra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(-90deg)"><path d="M8 3 14 12H2Z"/></svg></button><span>8-DIR</span><button type="button" data-dir="right" aria-label="Destra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(90deg)"><path d="M8 3 14 12H2Z"/></svg></button>
+    <button type="button" data-dir="down-left" aria-label="Giù a sinistra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(-135deg)"><path d="M8 3 14 12H2Z"/></svg></button><button type="button" data-dir="down" aria-label="Giù"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(180deg)"><path d="M8 3 14 12H2Z"/></svg></button><button type="button" data-dir="down-right" aria-label="Giù a destra"><svg viewBox="0 0 16 16" aria-hidden="true" style="transform:rotate(135deg)"><path d="M8 3 14 12H2Z"/></svg></button>
+   </div>
+  </div>
+  <div class="console-info"><strong id="console-phase">ESPLORAZIONE</strong><p id="keys">Frecce / WASD · E o Spazio interagisce</p></div>
+  <div class="console-buttons">
+   <div><button id="actionB" type="button" data-testid="btn-action-2" aria-label="Tasto B: pausa"><b>B</b><small id="b-key">P / ESC</small></button><span id="b-label">Pausa</span></div>
+   <div><button id="action" type="button" data-testid="btn-action-1" aria-label="Interagisci"><b>A</b><small>E / SPAZIO</small></button><span id="a-label">Interagisci</span></div>
+  </div>
  </section>
  <section id="start" class="screen" aria-label="Menu introduttivo">
   <div class="title-card">
@@ -36,7 +47,7 @@
    <p class="subtitle">Il mondo grigio di Ignazio</p>
    <p class="pitch">Una mattina come le altre. Almeno per Ignazio.</p>
    <button id="startButton" class="primary" type="button" disabled>Caricamento…</button>
-   <p class="footnote">Tastiera o touch · Su telefono, meglio in orizzontale.</p>
+   <p class="footnote">Console touch su smartphone · Tastiera su desktop.</p>
    <a class="quiet" href="../demo-6/">Vai alla Demo 6 ↗</a>
   </div>
  </section>

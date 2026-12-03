@@ -1,0 +1,152 @@
+/** Original, deliberately low-resolution overhead vehicle art and district pavement. */
+const CARS={
+ ignazio:{body:'#363b3e',mid:'#454a4d',hi:'#565b5b',shade:'#24292d',glass:'#343e45',glint:'#657071',rust:'#585047'},
+ sedan:{body:'#564643',mid:'#675554',hi:'#806865',shade:'#372f30',glass:'#343e42',glint:'#647477',rust:'#594c42'},
+ hatch:{body:'#545347',mid:'#646253',hi:'#817b65',shade:'#33362d',glass:'#3a4649',glint:'#6c8180',rust:'#675a4e'},
+ van:{body:'#b2a288',mid:'#c4b598',hi:'#d9c9ae',shade:'#706961',glass:'#3f535b',glint:'#788f95',rust:'#8c7566'}
+};
+const seedGen=start=>()=>{start=(Math.imul(start,1664525)+1013904223)>>>0;return start/4294967296};
+function rect(g,color,x,y,w,h){g.fillStyle=color;g.fillRect(x,y,w,h)}
+function raster(g,color,polygon){
+ const lo=Math.min(...polygon.map(p=>p[1])), hi=Math.max(...polygon.map(p=>p[1]));
+ g.fillStyle=color;
+ for(let y=lo;y<hi;y++){
+  const pts=[];
+  polygon.forEach(([x,a],i)=>{
+   const [u,b]=polygon[(i+1)%polygon.length];
+   if((a<=y+.5&&b>y+.5)||(b<=y+.5&&a>y+.5))pts.push(x+(y+.5-a)*(u-x)/(b-a));
+  });
+  pts.sort((a,b)=>a-b);
+  for(let i=0;i<pts.length;i+=2){
+   const l=Math.round(pts[i]),r=Math.round(pts[i+1]);if(r>l)g.fillRect(l,y,r-l,1);
+  }
+ }
+}
+function stripe(g,color,x,y,cells){for(const [a,b] of cells)rect(g,color,x+a,y+b,1,1)}
+export function drawCar(g,style='ignazio',stage=0){
+ const p=CARS[style],van=style==='van',long=style==='sedan';
+ const r=seedGen(24931+style.length);
+ const back=van?61:long?58:56,front=van?3:6,bw=van?4:6;
+ g.clearRect(0,0,36,64);
+ // Shadow and distinctly sculpted wheel wells.
+ raster(g,'rgba(9,10,12,.57)',[[8,front+4],[28,front+3],[33,front+12],[33,back-2],[26,back+5],[9,back+5],[3,back-2],[3,front+13]]);
+ for(const y of [front+8,back-14])for(const x of [bw-2,33-bw]){
+  rect(g,'#141515',x,y,4,8);rect(g,'#26282a',x+1,y+1,2,6);rect(g,'#353734',x+1,y+2,1,3);
+ }
+ const shell=[[bw+3,front],[36-bw-3,front],[36-bw,front+4],[36-bw+1,back-7],[36-bw-2,back],[bw+2,back],[bw-1,back-7],[bw,front+4]];
+ raster(g,'#151819',shell);
+ raster(g,p.body,[[bw+3,front+2],[36-bw-4,front+2],[36-bw-1,front+5],[36-bw,back-8],[36-bw-3,back-1],[bw+3,back-1],[bw,back-7],[bw+1,front+5]]);
+ rect(g,p.hi,bw+1,front+13,1,back-front-22);
+ rect(g,p.shade,35-bw,front+12,1,back-front-20);
+ rect(g,p.mid,bw+2,front+5,31-bw*2,8);
+ rect(g,p.shade,bw+3,front+13,30-bw*2,1);
+ const windshieldTop=front+(van?9:14),windshieldBottom=windshieldTop+7;
+ raster(g,p.glass,[[bw+2,windshieldTop],[36-bw-2,windshieldTop],[36-bw-5,windshieldBottom],[bw+5,windshieldBottom]]);
+ raster(g,p.glint,[[bw+3,windshieldTop+1],[bw+10,windshieldTop+1],[bw+12,windshieldBottom-1],[bw+8,windshieldBottom-1]]);
+ rect(g,p.shade,bw+4,windshieldBottom-1,29-bw*2,2);
+ const roofTop=windshieldBottom+1,roofEnd=van?back-4:back-11;
+ raster(g,p.mid,[[bw+5,roofTop],[36-bw-5,roofTop],[36-bw-3,roofEnd],[bw+3,roofEnd]]);
+ rect(g,p.hi,bw+6,roofTop+2,24-bw*2,1);
+ rect(g,p.shade,36-bw-5,roofTop+3,2,roofEnd-roofTop-3);
+ rect(g,p.glass,bw+2,roofTop,2,roofEnd-roofTop);
+ rect(g,p.glass,32-bw,roofTop,2,roofEnd-roofTop);
+ rect(g,p.mid,bw+1,roofTop+8,3,1);rect(g,p.mid,32-bw,roofTop+8,3,1);
+ if(!van){
+  raster(g,'#313b40',[[bw+4,roofEnd],[36-bw-4,roofEnd],[36-bw-2,roofEnd+7],[bw+2,roofEnd+7]]);
+  rect(g,p.glint,bw+5,roofEnd+1,7,1);
+  rect(g,p.mid,bw+3,back-4,29-bw*2,2);
+ }else{
+  rect(g,'#a35343',bw+4,roofTop+1,28-bw*2,3);
+  rect(g,'#5b8295',bw+3,roofTop+1,4,2);rect(g,'#79a0b0',29-bw,roofTop+1,4,2);
+  rect(g,'#ba4a37',17,roofTop+11,3,10);rect(g,'#ba4a37',13,roofTop+14,11,3);
+  rect(g,'#a95040',bw+2,back-7,30-bw*2,2);
+ }
+ // Dust catches around panel edges instead of evenly sprinkling the glass.
+ for(let i=0;i<62;i++){
+  const x=bw+2+(r()*(32-bw*2)|0),y=front+3+(r()*(back-front-7)|0);
+  if((y<windshieldTop-1||y>roofTop+1&&y<roofEnd-1)&&(x<9||x>25||r()>.54)){
+   rect(g,r()>.55?p.rust:p.shade,x,y,r()>.81?2:1,1);
+  }
+ }
+ if(style==='ignazio'){
+  stripe(g,'#81675a',8,front+7,[[0,0],[1,1],[1,2],[2,2],[2,3]]);
+  stripe(g,'#676b68',22,roofTop+5,[[0,0],[1,0],[1,1],[2,1],[3,2]]);
+  stripe(g,'#776656',9,back-10,[[0,0],[1,0],[0,1],[1,2],[1,3],[2,3]]);
+ }
+ for(const x of [bw+2,29-bw]){
+  rect(g,'#a39c80',x,front+2,5,3);rect(g,'#d7cba0',x+1,front+2,3,1);
+  rect(g,'#693839',x,back-3,5,2);rect(g,'#9b544c',x+1,back-2,3,1);
+ }
+ rect(g,'#1c2021',14,front+1,8,2);rect(g,'#74736d',15,front+1,6,1);
+ rect(g,'#302f2b',13,back-1,10,2);rect(g,'#a9a492',15,back-1,6,1);
+ for(const x of [bw-2,34-bw])rect(g,p.shade,x,windshieldBottom,4,2);
+ if(stage){
+  raster(g,'#282425',[[bw+1,front+3],[13,front+2],[16,front+7],[12,front+9],[bw+2,front+7]]);
+  stripe(g,'#988478',10,front+2,[[0,0],[1,1],[2,2],[3,3],[4,2]]);
+  rect(g,'#655047',bw+2,front+2,4,1);
+  stripe(g,'#9b9383',26,roofTop+9,[[0,0],[-1,1],[-1,2],[-2,3]]);
+ }
+ if(stage>=2){
+  raster(g,'#201e1e',[[11,front+4],[26,front+4],[28,front+10],[26,front+13],[16,front+10],[14,front+12],[9,front+10]]);
+  raster(g,'#4d4440',[[12,front+5],[15,front+4],[23,front+8],[22,front+9],[15,front+7],[13,front+10]]);
+  stripe(g,'#b3b4a1',17,windshieldTop+1,[[0,0],[-1,1],[-2,2],[-3,3],[-4,3],[0,1],[1,2],[2,3],[3,3],[4,4],[1,3],[0,4]]);
+  rect(g,'#54433c',29-bw,front+2,4,3);
+ }
+ if(stage>=3){
+  raster(g,'#211d1a',[[7,front+4],[14,front+4],[21,front+8],[29,front+6],[30,front+14],[25,front+15],[11,front+9],[7,front+11]]);
+  raster(g,'#4d3d35',[[11,front+8],[14,front+6],[20,front+8],[23,front+8],[25,front+10],[21,front+11],[15,front+9],[13,front+10]]);
+  stripe(g,'#79685a',14,front+8,[[0,0],[2,0],[3,1],[4,1],[6,2],[7,0]]);
+  rect(g,'#271d1a',bw+2,front+2,4,2);
+ }
+}
+export function attachCarArt(B,scene,root,kind,own,w,d){
+ const tex=new B.DynamicTexture('Sprite vettura '+root.name,{width:36,height:64},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
+ const mat=new B.StandardMaterial('Vernice pixel '+root.name,scene);
+ mat.diffuseTexture=tex;tex.hasAlpha=true;mat.useAlphaFromDiffuseTexture=true;mat.transparencyMode=1;mat.alphaCutOff=.18;
+ mat.emissiveColor=B.Color3.White();mat.disableLighting=true;mat.specularColor=B.Color3.Black();mat.backFaceCulling=false;
+ const art=B.MeshBuilder.CreateGround('Sprite alto '+root.name,{width:w*1.21,height:d*1.16},scene);
+ art.material=mat;art.parent=root;art.position.y=kind==='van'?1.43:.94;art.isPickable=false;
+ const style=own?'ignazio':kind;
+ let stage=-1,damage=0;
+ const setDamage=value=>{
+  damage=Math.max(0,Math.min(1,Number(value)||0));
+  const next=damage>=.79?3:damage>=.49?2:damage>=.18?1:0;
+  if(stage===next)return;stage=next;drawCar(tex.getContext(),style,stage);tex.update(true);
+ };
+ setDamage(0);
+ return {art,setDamage,getDamage:()=>damage};
+}
+export function smokeForCar(B,scene,root,own){
+ const tex=new B.DynamicTexture('Fumo da radiatore',{width:20,height:20},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
+ const g=tex.getContext(),r=seedGen(2518);
+ const shape=[[2,10],[4,6],[7,5],[8,2],[13,2],[15,5],[19,8],[18,14],[15,16],[13,19],[7,18],[4,15]];
+ raster(g,'rgba(106,107,99,.48)',shape);
+ raster(g,'rgba(154,153,140,.46)',[[4,9],[7,7],[9,4],[13,4],[16,7],[16,11],[13,15],[8,15],[6,13]]);
+ for(let i=0;i<17;i++)rect(g,'rgba(179,176,160,.23)',5+(r()*10|0),6+(r()*9|0),2,1);
+ tex.hasAlpha=true;tex.update(true);
+ const m=new B.StandardMaterial('Fumo pixel',scene);
+ m.diffuseTexture=tex;m.useAlphaFromDiffuseTexture=true;m.transparencyMode=2;m.disableLighting=true;m.emissiveColor=B.Color3.White();m.backFaceCulling=false;
+ let next=0,cursor=0;
+ const puffs=Array.from({length:10},(_,i)=>{
+  const o=B.MeshBuilder.CreatePlane('Sbuffo '+i,{size:.66,sideOrientation:B.Mesh.DOUBLESIDE},scene);
+  o.parent=root;o.billboardMode=B.Mesh.BILLBOARDMODE_ALL;o.material=m;o.isPickable=false;o.setEnabled(false);
+  return {o,age:99,life:1.55};
+ });
+ return dt=>{
+  const damage=own.getDamage(),car=own.mesh;next-=dt;
+  if(damage<.12){for(const p of puffs){p.o.setEnabled(false);p.age=99}next=0;return}
+  if(damage>=.46&&next<=0){
+   const p=puffs[cursor++%puffs.length],yx=Math.sin(car.rotation.y),yz=Math.cos(car.rotation.y);
+   p.o.position.set(car.position.x+yx*1.1+(r()-.5)*.24,.65,car.position.z+yz*1.1+(r()-.5)*.24);
+   p.age=0;p.life=1.1+damage*.58;p.dx=(r()-.5)*.20-yx*.26;p.dz=(r()-.5)*.20-yz*.26;
+   p.o.setEnabled(true);next=.44-damage*.26;
+  }
+  for(const p of puffs){
+   p.age+=dt;
+   if(p.age>=p.life){if(p.o.isEnabled())p.o.setEnabled(false);continue}
+   const part=p.age/p.life,scale=.51+part*1.72;
+   p.o.position.x+=p.dx*dt;p.o.position.z+=p.dz*dt;p.o.position.y+=(.38+damage*.27)*dt;
+   p.o.scaling.set(scale,scale,scale);p.o.visibility=(1-part)**1.37*Math.min(1,.31+damage*.63);
+  }
+ };
+}
