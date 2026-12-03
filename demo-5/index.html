@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>TwinVerse — DEMO 5 / Officina di Evy</title>
+    <script type="module" crossorigin src="/demo-5/assets/index-Btv5FEJi.js"></script>
+    <link rel="modulepreload" crossorigin href="/demo-5/assets/typeStore-CuqQeP4D.js">
+    <link rel="modulepreload" crossorigin href="/demo-5/assets/logger-CuBYPcDK.js">
+    <link rel="modulepreload" crossorigin href="/demo-5/assets/guid-DBDUbt8u.js">
+    <link rel="modulepreload" crossorigin href="/demo-5/assets/tools.pure-ChtwVzoQ.js">
+    <link rel="modulepreload" crossorigin href="/demo-5/assets/math.scalar.functions-BUpXP_7j.js">
+    <link rel="modulepreload" crossorigin href="/demo-5/assets/math.color.pure-_VUKJmHR.js">
+    <link rel="modulepreload" crossorigin href="/demo-5/assets/baseTexture.pure-DjNXyzZj.js">
+    <link rel="stylesheet" crossorigin href="/demo-5/assets/index-BS7hlljk.css">
+  </head>
+  <body>
+    <div id="app">
+      <!-- Historical orientation hint retained hidden; DEMO-4 RC supports native portrait. -->
+      <div id="orientation-warning" class="orientation-overlay hidden">
+        <div class="overlay-content">
+          <div class="rotate-icon">↺</div>
+          <p class="overlay-title">RUOTA IL DISPOSITIVO</p>
+          <p class="overlay-subtitle">TwinVerse richiede orientamento orizzontale (Landscape)</p>
+        </div>
+      </div>
+
+      <!-- Persistent Diegetic Console / Frame Shell -->
+      <div id="twinverse-frame" class="twinverse-console">
+        <!-- Thin outer perimeter bezel -->
+        <div class="console-bezel">
+          <!-- Top area: Adaptive Gameplay Viewport -->
+          <div class="viewport-container">
+            <canvas id="renderCanvas" touch-action="none"></canvas>
+            
+            <!-- In-game Diegetic Transition Overlay -->
+            <div id="transition-overlay" class="diegetic-overlay hidden">
+              <div class="transition-card">
+                <span class="transition-title">QUADRO SUCCESSIVO</span>
+                <span id="transition-text" class="transition-desc">Preparazione del flusso di realtà...</span>
+                <div class="transition-bar"><div class="bar-fill"></div></div>
+              </div>
+            </div>
+            <div id="pause-overlay" class="diegetic-overlay hidden">
+              <div class="transition-card">
+                <span class="transition-title">PAUSA</span>
+                <span class="transition-desc">Premi START per riprendere.</span>
+              </div>
+            </div>
+            <div id="scene-banner" class="scene-banner hidden" role="status" aria-live="polite">
+              <span id="scene-banner-speaker" class="scene-banner-speaker hidden"></span>
+              <span id="scene-banner-text"></span>
+              <span class="scene-banner-prompt">Premi A per continuare <span class="key-tag">[O]</span></span>
+            </div>
+          </div>
+
+          <!-- Bottom area: Persistent Control Deck (Plancia Comandi 90s Handheld) -->
+          <div class="control-deck">
+            <!-- Left side: Vintage Game Boy D-Pad -->
+            <div class="deck-section deck-left">
+              <div class="dpad-wrapper">
+                <div class="dpad" id="dpad" role="group" aria-label="Pad direzionale WASD">
+                  <svg class="dpad-shell" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                    <defs>
+                      <linearGradient id="dpad-finish" x2="0%" y2="100%">
+                        <stop stop-color="#545354"/>
+                        <stop offset="1" stop-color="#29282a"/>
+                      </linearGradient>
+                    </defs>
+                    <path fill="url(#dpad-finish)" stroke="#242325" stroke-width="2"
+                      d="M40 2H60Q66 2 66 8V30Q66 34 70 34H92Q98 34 98 40V60Q98 66 92 66H70Q66 66 66 70V92Q66 98 60 98H40Q34 98 34 92V70Q34 66 30 66H8Q2 66 2 60V40Q2 34 8 34H30Q34 34 34 30V8Q34 2 40 2Z"/>
+                  </svg>
+                  <span class="dpad-btn dpad-up" data-dir="up" aria-hidden="true">▲</span>
+                  <span class="dpad-btn dpad-left" data-dir="left" aria-hidden="true">◀</span>
+                  <span class="dpad-btn dpad-right" data-dir="right" aria-hidden="true">▶</span>
+                  <span class="dpad-btn dpad-down" data-dir="down" aria-hidden="true">▼</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Center section: Status Display, Moves Guide & System Buttons -->
+            <div class="deck-section deck-center">
+              <div class="console-brand-row">
+                <div class="battery-indicator"><span class="battery-led"></span><span class="battery-text">BATTERY</span></div>
+                <div class="console-brand">TWINVERSE // ARCADE '90s</div>
+              </div>
+              <div class="status-screen" id="status-display">
+                <div class="status-header-bar">
+                  <span class="status-mode-tag" id="status-mode-tag">ESPLORAZIONE</span>
+                  <span class="status-secondary-info" id="lbl-narrative">ARRIVO NELLA TANA</span>
+                </div>
+                <div class="status-primary-feed" id="lbl-feed">Esplora liberamente la stanza con [WASD]</div>
+                <div class="status-controls-strip" id="status-controls-strip">
+                  <span class="ctrl-tag"><b class="key">[WASD]</b> MUOVI</span>
+                  <span class="ctrl-tag"><b class="key">[SPAZIO]</b> SALTO</span>
+                  <span class="ctrl-tag"><b class="key">[K]</b> SCATTO</span>
+                  <span class="ctrl-tag"><b class="key">[O]</b> AZIONE</span>
+                </div>
+                <!-- Legacy fields preserved for runtime status listeners -->
+                <div class="status-debug-hidden" style="display:none;" aria-hidden="true">
+                  <span id="lbl-state">BOOT</span>
+                  <span id="lbl-assets">In attesa...</span>
+                  <span id="lbl-quality">NOMINALE</span>
+                </div>
+              </div>
+              <!-- Dynamic combat moves guide badge -->
+              <div id="combat-moves-guide" class="combat-moves-guide hidden">
+                <span class="move-pill move-pill-parry"><span class="move-key">[Z]</span> PARATA</span>
+                <span class="move-pill move-pill-a"><span class="move-key">[O]</span> CALCIO (A)</span>
+                <span class="move-pill move-pill-b"><span class="move-key">[K]</span> PUGNO (B)</span>
+                <span class="move-pill move-pill-jump"><span class="move-key">[SPAZIO]</span> SALTO</span>
+              </div>
+              <div class="system-buttons">
+                <button id="btn-enter-lair" class="console-utility audio-toggle" type="button" aria-label="Attiva audio" aria-pressed="false" disabled>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+                    <path d="M15 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12" class="audio-waves"/>
+                    <path d="M4 3l16 18" class="audio-slash"/>
+                  </svg>
+                </button>
+                <div class="system-pair">
+                  <button id="btn-select" class="sys-pill-btn" type="button" aria-label="Select">
+                    <span class="sys-btn-text">SELECT</span>
+                  </button>
+                  <button id="btn-start" class="sys-pill-btn sys-start-btn" type="button" aria-label="Start (Invio)">
+                    <span class="sys-btn-text">START <span class="sys-key-tag">[INVIO]</span></span>
+                  </button>
+                </div>
+                <button id="btn-info" class="console-utility info-toggle" type="button" aria-label="Info comandi" aria-haspopup="dialog" aria-controls="console-info" disabled>ⓘ</button>
+              </div>
+            </div>
+
+            <!-- Right side: Game Boy A & B Action Buttons with keyboard mapping -->
+            <div class="deck-section deck-right">
+              <div class="action-buttons gameboy-layout">
+                <!-- B button: Action 2 / Punch / Sprint -->
+                <div class="gameboy-btn-slot slot-b">
+                  <button id="btn-action-2" class="action-btn btn-secondary btn-gameboy-b" type="button" aria-label="Pulsante B (K - Scatto / Pugno)">
+                    <span class="btn-letter">B</span>
+                    <span class="btn-keyboard-tag">[K]</span>
+                  </button>
+                  <span class="btn-function-label" id="btn-b-action">SCATTO</span>
+                </div>
+                <!-- A button: Action 1 / Kick / Interact / Primary -->
+                <div class="gameboy-btn-slot slot-a">
+                  <button id="btn-action-1" class="action-btn btn-primary btn-gameboy-a" type="button" aria-label="Pulsante A (O - Azione / Calcio)">
+                    <span class="btn-letter">A</span>
+                    <span class="btn-keyboard-tag">[O]</span>
+                  </button>
+                  <span class="btn-function-label" id="btn-a-action">AZIONE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <dialog id="console-info" aria-labelledby="console-info-title">
+        <div class="info-heading">
+          <h2 id="console-info-title">Comandi</h2>
+          <button id="close-info" type="button" aria-label="Chiudi Info" autofocus>×</button>
+        </div>
+        <p id="info-hint"></p>
+        <ul id="info-controls"></ul>
+      </dialog>
+    </div>
+  </body>
+</html>

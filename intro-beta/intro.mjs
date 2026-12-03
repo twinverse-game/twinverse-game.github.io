@@ -1,10 +1,10 @@
-import {createDriverNpc} from './driver-npc.mjs?v=r12';
-import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r12';
-import {makeIgnazioOverheadAtlas,selectIgnazioOverhead} from './ignazio-topdown.mjs?v=r9';
-import {loadEngine} from './engine.mjs';
-import {createApartment} from './apartment.mjs?v=r6';
-import {createNeighborhood} from './neighborhood.mjs?v=r12';
-import {createDriveFleet} from './driving.mjs?v=r2';
+import {createDriverNpc} from './driver-npc.mjs?v=r13';
+import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
+import {makeIgnazioOverheadAtlas,selectIgnazioOverhead} from './ignazio-topdown.mjs?v=r13';
+import {loadEngine} from './engine.mjs?v=r13';
+import {createApartment} from './apartment.mjs?v=r13';
+import {createNeighborhood} from './neighborhood.mjs?v=r13';
+import {createDriveFleet} from './driving.mjs?v=r13';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),game=$('game'),fade=$('fade'),lids=$('lids');
@@ -111,7 +111,7 @@ function syncRenderDensity(){
 }
 function loadImage(url){return new Promise((ok,no)=>{const a=new Image();a.onload=()=>ok(a);a.onerror=no;a.src=new URL(url,location.href);})}
 async function run(){
- const textures=Promise.all([loadImage('../demo-6/assets/ignazio-arcade-r1-idle.webp'),loadImage('../demo-6/assets/ignazio-arcade-r1-walk.webp'),loadImage('../demo-6/assets/ignazio-arcade-r1-action.webp')]);B=await loadEngine();
+ const textures=Promise.all([loadImage('../demo-6/assets/ignazio-arcade-r1-idle.webp?v=r13'),loadImage('../demo-6/assets/ignazio-arcade-r1-walk.webp?v=r13'),loadImage('../demo-6/assets/ignazio-arcade-r1-action.webp?v=r13')]);B=await loadEngine();
  engine=new B.Engine(canvas,true,{stencil:true,preserveDrawingBuffer:false,premultipliedAlpha:false});
  syncRenderDensity();
  scene=new B.Scene(engine);scene.clearColor=new B.Color4(.14,.143,.135,1);scene.ambientColor=new B.Color3(.43,.42,.38);
@@ -130,7 +130,7 @@ async function run(){
  setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
  last=performance.now();engine.runRenderLoop(loop);
- btn.disabled=false;btn.textContent='Inizia';act.setAttribute('aria-disabled','false');
+ btn.disabled=false;btn.textContent='Inizia';act.setAttribute('aria-disabled','false');window.dispatchEvent(new Event('twinverse-ready'));
 }
 function grabMat(name,img,width,height){
  const tex=new B.DynamicTexture(name,{width,height},scene,false,B.Texture.NEAREST_SAMPLINGMODE);tex.hasAlpha=true;
@@ -695,4 +695,4 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{if(dirMap[e.code])down.delete(dirMap[e.code]);brakes.delete(e.code);if(!brakes.size)brake.classList.remove('held')});
 window.addEventListener('blur',()=>{clearInput();sound.run(false)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();sound.run(false);}});
-run().catch(e=>{console.error(e);btn.textContent='Ricarica la beta';btn.disabled=false;btn.addEventListener('click',()=>location.reload(),{once:true});document.querySelector('.pitch').textContent='Non sono riuscita a caricare la scena. Riprova.'});
+run().catch(error=>window.dispatchEvent(new CustomEvent('twinverse-boot-error',{detail:error})));

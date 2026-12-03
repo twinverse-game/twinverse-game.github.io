@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r11">
+<link rel="stylesheet" href="./intro.css?v=r13">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -68,6 +68,34 @@
   </div>
  </section>
 </main>
-<script type="module" src="./intro.mjs?v=r12"></script>
+<script type="module">
+const start=document.getElementById('startButton');
+const note=document.querySelector('.pitch');
+let ready=false;
+function retry(event){
+ event.stopImmediatePropagation();
+ const fresh=new URL(location.href);
+ fresh.searchParams.set('retry',Date.now().toString(36));
+ location.replace(fresh);
+}
+function blocked(error){
+ if(ready)return;
+ clearTimeout(timer);
+ console.error('Avvio TwinVerse:',error);
+ start.disabled=false;
+ start.textContent='Riprova il caricamento';
+ note.textContent='Il gioco non è riuscito a caricarsi. Tocca per riprovare.';
+ start.addEventListener('click',retry,true);
+}
+const timer=setTimeout(()=>blocked('Tempo di avvio scaduto'),18000);
+addEventListener('twinverse-ready',()=>{
+ ready=true;
+ clearTimeout(timer);
+ start.removeEventListener('click',retry,true);
+ note.textContent='Una mattina come le altre. Almeno per Ignazio.';
+},{once:true});
+addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
+import('./intro.mjs?v=r13').catch(blocked);
+</script>
 </body>
 </html>

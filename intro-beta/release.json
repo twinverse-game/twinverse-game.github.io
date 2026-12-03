@@ -1,7 +1,7 @@
 {
   "name": "TwinVerse · Introduzione beta",
-  "revision": "intro-beta-r12",
-  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto. Porta e Lettera 22 segnalate con l’anello giallo pulsante della Demo 6. Pulsanti A e B ingranditi per il touch, con A leggermente più grande. Cinque auto in circolazione, portiere animate, ingresso su veicoli vuoti e presa di auto con conducente che può fuggire o tentare di riprenderle.",
+  "revision": "intro-beta-r13",
+  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto. Porta e Lettera 22 segnalate con l’anello giallo pulsante della Demo 6. Pulsanti A e B ingranditi per il touch, con A leggermente più grande. Cinque auto in circolazione, portiere animate, ingresso su veicoli vuoti e presa di auto con conducente che può fuggire o tentare di riprenderle. Pacchetto di avvio completo e recupero esplicito in caso di caricamento fallito.",
   "engine": "Babylon.js 9.38.0 (già incluso nella Demo 6)",
   "runtimeAssets": [
     "../demo-6/assets/index-CU2YU7Vm.js",
@@ -10,12 +10,12 @@
     "../demo-6/assets/ignazio-arcade-r1-action.webp"
   ],
   "files": {
-    "index.html": "9d70f0cd9df732724898504ee32e2a9dd010e0c39b3f5fae7c79f562a068ef4b",
+    "index.html": "44861980a3f78705ae3dc38a92477acc8be9e96c4538b2877942cbd0189a4f78",
     "intro.css": "59222f17ed664c62fda5f415ff37bb29d57664f3ff9f621982b554198d30de3b",
-    "engine.mjs": "6231ebe1e46b5f883bedf02262502a7be2e5fe4a3801b19f7491ab2f4ebb57e1",
-    "intro.mjs": "264e33efc21f300a3602f7a8abb039125e2e6785ee37372f5c1ea6f736c0228a",
+    "engine.mjs": "7098f66b3befba26e84c3125e830b1601f891fd5b679e065889af024df6bdfc9",
+    "intro.mjs": "3589763aa56e9adc8cff9791040f3a444181e119b3353642d3e5bfa332b870e0",
     "apartment.mjs": "a69171c05b3c8d4af61b90db94b261f285b7c5937a34f0a7bc0a2502e6f6f0f6",
-    "neighborhood.mjs": "f420a8ff17811576d3ab6b90af48bd655859dab08702bd1f15bfc91e267e0c5c",
+    "neighborhood.mjs": "a26cf8ae1e13a843d1646d0a91560e0e4e034ae914f730b570d08e4222552102",
     "neighborhood-art.mjs": "14ce2871fcc5d58bbde4bf3958b3496f615a1b8097ed15edb892c343abd410d6",
     "driving.mjs": "e6593f81089edade3236537dc3005989b60aefe21f2189920242a818ec343232",
     "ignazio-topdown.mjs": "2e6df4b20255d5ae6dab556ad9ac0c26cd80b744b2a33ab49da27c6eaf1af960",
