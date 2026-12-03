@@ -1,6 +1,6 @@
 import {createDriverNpc} from './driver-npc.mjs?v=r13';
 import {createAmbulanceActors} from './ambulance-actors.mjs?v=r14';
-import {createAmbulanceRouter,createRouteFollower} from './ambulance-routing.mjs?v=r14';
+import {createAmbulanceRouter,createRouteFollower} from './ambulance-routing.mjs?v=r15';
 import {localPoint} from './vehicle-beats.mjs?v=r13';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -44,7 +44,7 @@ function bangInRoad(p,from,to,who,walkable){
 }
 function bestSide(p,d){return (p.x-d.x)*Math.cos(d.yaw)-(p.z-d.z)*Math.sin(d.yaw)<0?-1:1;}
 
-export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption,carPose,obstacles}){
+export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption,carPose,obstacles,canMoveAmbulance}){
  const amb=town.ambulance??town.parked?.find(e=>e.name==='Ambulanza');
  const hospital=town.hospital;
  const tools=createAmbulanceActors(B,scene),walkers=[],wounded=[],queue=[];
@@ -124,16 +124,22 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   if(count)car.speed*=severity==='stumble'?.86:.69;
  }
  const listObstacles=()=>typeof obstacles==='function'?obstacles():[];
+ const liveFor=car=>typeof canMoveAmbulance==='function'?(x,z,yaw)=>canMoveAmbulance(x,z,yaw,car):null;
+ const permitted=result=>result===true||result?.blocked===false;
+ function routePickup(car,patient){
+  const rear=Math.abs(amb.rearAccess?.z??3.05),distances=[rear+.40,rear+.85,rear+1.35,rear+2.0,rear+2.7];
+  const canPose=liveFor(car);
+  return navigator.findPickup(car,patient.pos,{obstacles:listObstacles(),distances,canPose})??
+         navigator.findPickup(car,patient.pos,{distances,canPose});
+ }
  function kickoff(){
   if(!queue.length||!amb||!hospital||clock<nextTry)return;
-  const car=getVehicle(amb),patient=queue[0];
-  const rear=Math.abs(amb.rearAccess?.z??3.05),distances=[rear+.40,rear+.85,rear+1.35,rear+2.0,rear+2.7];
-  const pickup=navigator.findPickup(car,patient.pos,{obstacles:listObstacles(),distances})??
-               navigator.findPickup(car,patient.pos,{distances});
+  const car=getVehicle(amb),patient=queue[0],pickup=routePickup(car,patient);
   if(!pickup){nextTry=clock+1.25;return}
-  queue.shift();amb.locked=true;amb.setEmergency?.(true);
   const follow=createRouteFollower(car,{speed:6.9});follow.setPath(pickup.path,pickup.yaw);
-  dispatch={stage:'responding',t:0,car,pickup,patient,follow,blocked:0};
+  if(follow.failed){nextTry=clock+1.25;return}
+  queue.shift();amb.locked=true;amb.setEmergency?.(true);
+  dispatch={stage:'responding',t:0,car,pickup,patient,follow,blocked:0,nextReplan:0};
  }
  function sync(d){d.car.x=d.follow.x;d.car.z=d.follow.z;d.car.yaw=d.follow.yaw;carPose();}
  function stage(d,name){d.stage=name;d.t=0;}
@@ -154,9 +160,23 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   stretcher.setEnabled(false);stretcher.setPatient(false);
  }
  function routeHospital(d){
-  const goal=hospital.approach??hospital;
-  const path=navigator.findPath(d.car,goal,{obstacles:listObstacles()})??navigator.findPath(d.car,goal);
-  if(path){d.follow.setPath(path,goal.yaw);stage(d,'transport');}
+  const goal=hospital.approach??hospital,canPose=liveFor(d.car);
+  const path=navigator.findPath(d.car,goal,{obstacles:listObstacles(),canPose})??
+             navigator.findPath(d.car,goal,{canPose});
+  if(!path)return false;
+  d.follow.setPath(path,goal.yaw);
+  if(d.follow.failed)return false;
+  d.blocked=0;
+  if(d.stage!=='transport')stage(d,'transport');
+  return true;
+ }
+ function replan(d){
+  if(d.stage==='transport')return routeHospital(d);
+  const p=routePickup(d.car,d.patient);
+  if(!p)return false;
+  d.follow.setPath(p.path,p.yaw);
+  if(d.follow.failed)return false;
+  d.pickup=p;d.blocked=0;return true;
  }
  function advance(dt){
   if(!dispatch){kickoff();return}
@@ -165,8 +185,20 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   switch(d.stage){
    case 'responding':
    case 'transport':{
-    d.follow.step(dt);sync(d);
-    if(d.follow.done){
+    const live=liveFor(d.car);
+    d.follow.step(dt,live);sync(d);
+    const safelyArrived=d.follow.done&&(!live||permitted(live(d.follow.x,d.follow.z,d.follow.yaw)));
+    const blocked=d.follow.blocked||d.follow.failed||(d.follow.done&&!safelyArrived);
+    if(blocked){
+     d.blocked+=dt;
+     if(d.blocked>=.38&&clock>=d.nextReplan){
+      d.nextReplan=clock+.9;
+      replan(d);
+     }
+     break;
+    }
+    d.blocked=0;
+    if(safelyArrived){
      if(d.stage==='responding'){stage(d,'doors');caption('L’ambulanza è arrivata.',2);}
      else{stage(d,'hospital');caption('Ambulanza al Pronto Soccorso.',2.3);}
     }

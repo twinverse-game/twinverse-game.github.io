@@ -1,10 +1,12 @@
 const TAU=Math.PI*2;
+const routeInfo=new WeakMap();
 const XZ=(x,z)=>({x,z});
 const finite=Number.isFinite;
 const hypot=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const valid=p=>p&&finite(p.x)&&finite(p.z);
+const moveAllowed=value=>value===true||value?.blocked===false;
 const DIR=[[0,1],[1,0],[0,-1],[-1,0],[1,1],[1,-1],[-1,-1],[-1,1]];
 const obstacleValue=(obstacle)=>{
  const p=obstacle?.bounds??obstacle;
@@ -28,6 +30,12 @@ class Heap{
   }
   a[i]=tail;return root;
  }
+}
+function overlapsPose(x,z,s,c,w,l,o){
+ const bx=(o.minX+o.maxX)*.5,bz=(o.minZ+o.maxZ)*.5,bw=(o.maxX-o.minX)*.5,bl=(o.maxZ-o.minZ)*.5;
+ const dx=bx-x,dz=bz-z,as=Math.abs(s),ac=Math.abs(c);
+ return Math.abs(dx)<=bw+w*ac+l*as&&Math.abs(dz)<=bl+w*as+l*ac&&
+  Math.abs(dx*c-dz*s)<=w+bw*ac+bl*as&&Math.abs(dx*s+dz*c)<=l+bw*as+bl*ac;
 }
 function segmentBox(a,b,o,clearance){
  let lo=0,hi=1;
@@ -57,6 +65,24 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
  const blocked=(p,list,r)=>list.some(o=>p.x>=o.minX-r&&p.x<=o.maxX+r&&p.z>=o.minZ-r&&p.z<=o.maxZ+r);
  const clearWith=(p,more,r)=>valid(p)&&openAt(p,r)&&!blocked(p,base,r)&&!blocked(p,more,r);
  const segmentWith=(a,b,more,r)=>openAt(a,r)&&openAt(b,r)&&!base.some(o=>segmentBox(a,b,o,r))&&!more.some(o=>segmentBox(a,b,o,r));
+ function attachMotion(path,start,goal,more,r,opts){
+  const halfWidth=opts.halfWidth??.905,halfLength=opts.halfLength??2.015,turnRadius=opts.turnRadius??1.55;
+  const hasYaw=finite(start.yaw)&&finite(goal.yaw);
+  const can=(x,z,yaw)=>{
+   if(!clearWith({x,z},more,r))return false;
+   if(!finite(yaw))return true;
+   const s=Math.sin(yaw),c=Math.cos(yaw),rx=halfWidth*Math.abs(c)+halfLength*Math.abs(s),rz=halfWidth*Math.abs(s)+halfLength*Math.abs(c);
+   if(x-rx<bounds.minX||x+rx>bounds.maxX||z-rz<bounds.minZ||z+rz>bounds.maxZ)return false;
+   return !base.some(o=>overlapsPose(x,z,s,c,halfWidth,halfLength,o))&&!more.some(o=>overlapsPose(x,z,s,c,halfWidth,halfLength,o));
+  };
+  if(!hasYaw){routeInfo.set(path,{can});return true;}
+  const planCan=(x,z,yaw)=>can(x,z,yaw)&&(!opts.canPose||moveAllowed(opts.canPose(x,z,yaw)));
+  if(!planCan(goal.x,goal.z,goal.yaw))return false;
+  const motion=buildManeuvers(start,path,goal.yaw,planCan,turnRadius);
+  if(!motion)return false;
+  routeInfo.set(path,{can,motion,start:{...start},yaw:goal.yaw,turnRadius});
+  return true;
+ }
  const world=i=>XZ(bounds.minX+i%nx*cell,bounds.minZ+Math.floor(i/nx)*cell);
  const gridId=(x,z)=>z*nx+x;
  const gix=(x)=>clamp(Math.round((x-bounds.minX)/cell),0,nx-1);
@@ -134,7 +160,10 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
   return valid(a)&&valid(b)&&segmentWith(a,b,additional(opts),opts.radius??radius);
  }
  function findPath(start,goal,opts={}){
-  return valid(start)&&valid(goal)?search(start,goal,additional(opts),opts.radius??radius):null;
+  if(!valid(start)||!valid(goal))return null;
+  const more=additional(opts),r=opts.radius??radius;
+  const path=search(start,goal,more,r);
+  return path&&attachMotion(path,start,goal,more,r,opts)?path:null;
  }
  function findPickup(start,patient,opts={}){
   if(!valid(start)||!valid(patient))return null;
@@ -160,43 +189,152 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
   const avoidPatient=pr>0?[...more,{minX:patient.x-pr,maxX:patient.x+pr,minZ:patient.z-pr,maxZ:patient.z+pr}]:more;
   for(const c of candidates.slice(0,opts.maxCandidates??20)){
    const path=search(start,c.p,avoidPatient,r);
-   if(path)return {...c.p,path,rear:c.rear};
+   if(path&&attachMotion(path,start,c.p,avoidPatient,r,opts))return {...c.p,path,rear:c.rear};
   }
   return null;
  }
  return {findPath,findPickup,isClear,isSegmentClear};
 }
 
-/** Follow a route continuously, including short bounded steering animations at turns. */
-export function createRouteFollower(start,{speed=5.1,turnRate=5.8,reached=.0001}={}){
+function calcPose(a,d,k){
+ const yaw=wrap(a.yaw+k*d);
+ return k===0?{x:a.x+Math.sin(yaw)*d,z:a.z+Math.cos(yaw)*d,yaw}:
+  {x:a.x+(Math.cos(a.yaw)-Math.cos(yaw))/k,z:a.z+(Math.sin(yaw)-Math.sin(a.yaw))/k,yaw};
+}
+
+function traversable(a,b,can){
+ if(!can(b.x,b.z,b.yaw))return false;
+ const dy=wrap(b.yaw-a.yaw);
+ for(const t of [.2,.4,.6,.8])
+  if(!can(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,wrap(a.yaw+dy*t)))return false;
+ return true;
+}
+function cubicConnector(a,b,can,limit,radius){
+ const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
+ if(d<.05)return null;
+ const abx=Math.sin(a.yaw),abz=Math.cos(a.yaw),bbx=Math.sin(b.yaw),bbz=Math.cos(b.yaw);
+ let best=null,bestCost=Infinity;
+ for(const direction of [1,-1]){
+  if((abx*dx+abz*dz)*direction<-.64*d&&(bbx*dx+bbz*dz)*direction<-.64*d)continue;
+  for(const scale of [.34,.52,.76,1.08]){
+   const h=Math.max(radius*.5,d*scale)*direction;
+   const bx=a.x+abx*h,bz=a.z+abz*h,cx=b.x-bbx*h,cz=b.z-bbz*h;
+   const curve=[],pieces=Math.ceil((d+Math.abs(h)*2)/.21);
+   let last=a,run=0,ok=true;
+   for(let i=1;i<=pieces;i++){
+    const t=i/pieces,u=1-t;
+    const px=u*u*u*a.x+3*u*u*t*bx+3*u*t*t*cx+t*t*t*b.x;
+    const pz=u*u*u*a.z+3*u*u*t*bz+3*u*t*t*cz+t*t*t*b.z;
+    const vx=(bx-a.x)*u*u+2*(cx-bx)*u*t+(b.x-cx)*t*t;
+    const vz=(bz-a.z)*u*u+2*(cz-bz)*u*t+(b.z-cz)*t*t;
+    if(vx*vx+vz*vz<1e-8){ok=false;break}
+    const yaw=i===pieces?b.yaw:wrap(Math.atan2(vx*direction,vz*direction));
+    const step=hypot(last,{x:px,z:pz});
+    if(Math.abs(wrap(yaw-last.yaw))>limit*step+.006||!traversable(last,{x:px,z:pz,yaw},can)){ok=false;break}
+    run+=step;last={x:px,z:pz,yaw,direction};curve.push(last);
+   }
+   const cost=run*(direction<0?1.19:1);
+   if(ok&&cost<bestCost){best=curve;bestCost=cost;}
+  }
+ }
+ return best;
+}
+function buildManeuvers(start,guide,goalYaw,can,radius){
+ const last=guide.at(-1);
+ const goal={...last,yaw:finite(goalYaw)?goalYaw:Math.atan2(last.x-(guide.at(-2)??start).x,last.z-(guide.at(-2)??start).z)};
+ if(hypot(start,goal)<=1e-6&&Math.abs(wrap(start.yaw-goal.yaw))<.035)return [];
+ const move=.75,curv=1/radius;
+ const roads=[];
+ for(let i=1;i<guide.length;i++){
+  const a=guide[i-1],b=guide[i],len=hypot(a,b);
+  if(len>1e-8)roads.push({a,b,len,remain:0});
+ }
+ for(let i=roads.length-2;i>=0;i--)roads[i].remain=roads[i+1].remain+roads[i+1].len;
+ const heuristic=(p)=>{
+  const raw=hypot(p,goal);
+  if(!roads.length)return raw;
+  let best=Infinity,rest=raw;
+  for(const r of roads){
+   const t=clamp(((p.x-r.a.x)*(r.b.x-r.a.x)+(p.z-r.a.z)*(r.b.z-r.a.z))/(r.len*r.len),0,1);
+   const from=Math.hypot(p.x-r.a.x-t*(r.b.x-r.a.x),p.z-r.a.z-t*(r.b.z-r.a.z));
+   if(from<best){best=from;rest=r.remain+r.len*(1-t);}
+  }
+  return Math.max(raw,(best*.93+rest)*.95)+.34*Math.abs(wrap(goal.yaw-p.yaw));
+ };
+ const heap=new Heap(),seen=new Map();
+ const key=(p,gear)=>[Math.round(p.x/.48),Math.round(p.z/.48),Math.round(p.yaw*22/Math.PI),gear].join(',');
+ const initial={...start,yaw:start.yaw??0,g:0,f:1.55*heuristic(start),last:null,gear:0};
+ heap.push(initial);seen.set(key(initial,initial.gear),0);
+ for(let iterations=0;heap.size&&iterations<20000;iterations++){
+  const p=heap.pop();
+  if(p.g!==seen.get(key(p,p.gear)))continue;
+  if(hypot(p,goal)<7.8){
+   const join=cubicConnector(p,goal,can,curv*1.1,radius);
+   if(join){
+    const chain=[];
+    for(let n=p;n.last;n=n.last)chain.push(n);
+    const out=[];
+    for(const n of chain.reverse())for(let j=1;j<=4;j++)out.push({...calcPose(n.last,n.gear*move*j/4,n.k),direction:n.gear});
+    return out.concat(join);
+   }
+  }
+  for(const gear of [1,-1])for(const k of [0,curv,-curv]){
+   let ok=true;let p2,prior=p;
+   for(let j=1;j<=4;j++){
+    p2=calcPose(p,gear*move*j/4,k);
+    if(!traversable(prior,p2,can)){ok=false;break;}
+    prior=p2;
+   }
+   if(!ok)continue;
+   const g=p.g+move*(gear===1?1:1.17)+(p.gear&&p.gear!==gear?.78:0)+(k?.025:0);
+   const id=key(p2,gear);
+   if(g>=(seen.get(id)??Infinity)-1e-8)continue;
+   seen.set(id,g);
+   heap.push({...p2,g,f:g+heuristic(p2)*1.48,last:p,gear,k});
+  }
+ }
+ return null;
+}
+
+/** Kinematic forward/reverse arcs: orientation changes travel with the chassis. */
+export function createRouteFollower(start,{speed=5.1,reverseSpeed=3.0,radius=1.55}={}){
  if(!valid(start))throw TypeError('A continuous starting position is required');
- let path=[],index=0,goalYaw=null;
+ speed=Math.max(.2,finite(speed)?speed:5.1);
+ reverseSpeed=Math.max(.2,finite(reverseSpeed)?reverseSpeed:3);
+ radius=Math.max(.8,finite(radius)?radius:1.55);
+ let motion=[],index=0,progress=0,from=null,collision=null;
  const follower={
-  x:start.x,z:start.z,yaw:finite(start.yaw)?wrap(start.yaw):0,speed,done:true,
+  x:start.x,z:start.z,yaw:finite(start.yaw)?wrap(start.yaw):0,speed,done:true,failed:false,blocked:false,gear:0,
   setPath(points,goalHeading=null){
-   if(!Array.isArray(points)||!points.length||!points.every(valid)){path=[];this.done=true;return this;}
-   path=points.map(p=>XZ(p.x,p.z));index=0;goalYaw=finite(goalHeading)?wrap(goalHeading):null;this.done=false;
+   index=0;progress=0;this.gear=0;this.failed=false;this.blocked=false;
+   from={x:this.x,z:this.z,yaw:this.yaw};
+   if(!Array.isArray(points)||!points.length||!points.every(valid)){motion=[];this.done=true;return this;}
+   const plan=routeInfo.get(points);
+   collision=plan?.can;
+   motion=plan?.motion&&plan.turnRadius===radius&&hypot(from,plan.start)<1e-5&&
+     Math.abs(wrap(from.yaw-plan.start.yaw))<1e-5&&Math.abs(wrap(goalHeading-plan.yaw))<1e-5?
+     plan.motion:buildManeuvers(from,points,goalHeading,collision??(()=>true),radius);
+   this.failed=!motion;
+   this.done=!!motion&&!motion.length;
    return this;
   },
   step(dt,canAdvance){
+   this.blocked=false;
+   const safe=(x,z,yaw)=>(!collision||collision(x,z,yaw))&&(!canAdvance||moveAllowed(canAdvance(x,z,yaw)));
    let remaining=clamp(finite(dt)?dt:0,0,.18);
-   while(remaining>1e-5&&!this.done){
-    const next=path[index],distance=next?hypot(this,next):0;
-    if(next&&distance<=reached){index++;continue;}
-    const aim=next?Math.atan2(next.x-this.x,next.z-this.z):goalYaw;
-    const angle=aim===null?0:wrap(aim-this.yaw);
-    if(Math.abs(angle)>.035){
-     const t=Math.min(remaining,Math.abs(angle)/turnRate);
-     const desired=wrap(this.yaw+Math.sign(angle)*turnRate*t);
-     if(canAdvance&&!canAdvance(this.x,this.z,desired))return this;
-     this.yaw=desired;remaining-=t;
-     continue;
-    }
-    if(!next){this.done=true;break;}
-    const travel=Math.min(distance,speed*remaining);
-    const x=this.x+(next.x-this.x)*travel/distance,z=this.z+(next.z-this.z)*travel/distance;
-    if(canAdvance&&!canAdvance(x,z,this.yaw))return this;
-    this.x=x;this.z=z;remaining-=travel/speed;
+   while(remaining>1e-7&&!this.done&&motion){
+    const next=motion[index];
+    if(!next){if(!safe(this.x,this.z,this.yaw)){this.blocked=true;this.gear=0;break;}this.done=true;this.gear=0;break;}
+    const len=hypot(from,next);
+    if(len<1e-8){from=next;index++;progress=0;continue;}
+    const pace=next.direction<0?Math.min(speed,reverseSpeed):speed;
+    const travel=Math.min(len-progress,pace*remaining);
+    const t=(progress+travel)/len;
+    const x=from.x+(next.x-from.x)*t,z=from.z+(next.z-from.z)*t,yaw=wrap(from.yaw+wrap(next.yaw-from.yaw)*t);
+    if(!safe(x,z,yaw)){this.blocked=true;this.gear=0;return this;}
+    this.x=x;this.z=z;this.yaw=yaw;this.gear=next.direction;
+    progress+=travel;remaining-=travel/pace;
+    if(progress>=len-1e-8){from=next;index++;progress=0;}
    }
    return this;
   }

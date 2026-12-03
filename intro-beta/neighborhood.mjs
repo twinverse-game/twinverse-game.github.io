@@ -1,3 +1,4 @@
+import {createRoundedRoute} from './driving.mjs?v=r15';
 import {attachCarArt,smokeForCar} from './neighborhood-art.mjs?v=r14';
 /** Compact 1990s/2000s Italian district, +Z north; all dimensions in world metres. */
 export function createNeighborhood(B,scene){
@@ -352,15 +353,11 @@ export function createNeighborhood(B,scene){
  // Slow street traffic circulates on the perimeter, leaving the early route teachable.
  const rings=[
   [[-26.1,-21.9],[-26.1,21.9],[26.1,21.9],[26.1,-21.9]],
-  [[24.0,-20.3],[24.0,20.3],[-24.0,20.3],[-24.0,-20.3]],
+  [[23.88,-19.68],[23.88,19.68],[-23.88,19.68],[-23.88,-19.68]],
  ];
- const pathLength=ring=>ring.reduce((sum,[x,z],i)=>{const [a,b]=ring[(i+1)%ring.length];return sum+Math.hypot(a-x,b-z)},0);
- const routeLength=rings.map(pathLength);
- function routePoint(ring,leg,progress){
-  const route=rings[ring],[x,z]=route[leg],[u,v]=route[(leg+1)%route.length];
-  const dx=u-x,dz=v-z,L=Math.hypot(dx,dz);
-  return {x:x+dx*progress/L,z:z+dz*progress/L,yaw:Math.atan2(dx,dz),L};
- }
+ // Concentric corners leave continuous clearance for opposing rotating hulls.
+ const radii=[4.77,2.55];
+ const routes=rings.map((ring,i)=>createRoundedRoute(ring,radii[i]));
  const traffic=[
   ['Berlina verde in transito','#5d6760','sedan','teal',0,0,13.2,4.0],
   ['Utilitaria bordeaux in transito','#7d6563','hatch','wine',1,0,27,3.55],
@@ -368,37 +365,40 @@ export function createNeighborhood(B,scene){
   ['Compatta blu in transito','#4b5565','hatch','blue',1,1,35.6,3.7],
   ['Berlina grigio-blu in transito','#535d6a','sedan','blue',0,3,20.2,4.05]
  ].map(([name,color,kind,skin,ring,leg,progress,pace])=>{
-  const q=routePoint(ring,leg,progress);
-  return {...carModel(name,color,q.x,q.z,q.yaw,kind,skin),name,kind,ring,leg,progress,pace,flow:pace,claimed:false,locked:false};
+  const route=routes[ring],routeAt=route.starts[leg]+progress-radii[ring],q=route.point(routeAt);
+  return {...carModel(name,color,q.x,q.z,q.yaw,kind,skin),name,kind,ring,routeAt,pace,flow:pace,claimed:false,locked:false};
  });
  const damageFX=[ownCar,...parked,...traffic].map(car=>smokeForCar(B,scene,root,car));
- function routeDistance(car){
-  let s=car.progress;
-  for(let i=0;i<car.leg;i++)s+=routePoint(car.ring,i,0).L;
-  return s;
- }
- function update(dt,player){
-  dt=Math.max(0,Number(dt)||0);
+ function update(dt,player,physics){
+  dt=Math.min(.12,Math.max(0,Number(dt)||0));
   for(const puff of damageFX)puff(dt);
   ambulance.emergencyFrame?.(dt);
-  const ahead=traffic.map(routeDistance);
+  const ahead=traffic.map(car=>car.routeAt);
   for(const [index,car] of traffic.entries()){
    if(car.claimed||car.locked||car.getDamage()>=.99){car.flow=0;continue}
-   const gap=player?Math.hypot(player.x-car.x,player.z-car.z):Infinity;
+   const route=routes[car.ring],gap=player?Math.hypot(player.x-car.x,player.z-car.z):Infinity;
    const tight=traffic.some((other,i)=>{
     if(i===index||car.ring!==other.ring||other.claimed)return false;
-    const distance=(ahead[i]-ahead[index]+routeLength[car.ring])%routeLength[car.ring];
+    const distance=(ahead[i]-ahead[index]+route.length)%route.length;
     return distance>.001&&distance<5.4&&Math.hypot(other.x-car.x,other.z-car.z)<5.5;
    });
    // Brake early but creep until the car is actually within interaction reach.
    const target=tight||gap<2.17?0:gap<3.8?Math.min(car.pace,.91):car.pace;
    car.flow=car.flow>target?Math.max(target,car.flow-dt*12):Math.min(target,car.flow+dt*2.7);
-   car.progress+=dt*car.flow;
-   let q=routePoint(car.ring,car.leg,car.progress);
-   while(car.progress>=q.L){car.leg=(car.leg+1)%rings[car.ring].length;car.progress-=q.L;q=routePoint(car.ring,car.leg,car.progress)}
-   car.x=q.x;car.z=q.z;car.yaw=q.yaw;car.mesh.position.x=car.x;car.mesh.position.z=car.z;
-   const turn=Math.atan2(Math.sin(car.yaw-car.mesh.rotation.y),Math.cos(car.yaw-car.mesh.rotation.y));
-   car.mesh.rotation.y+=turn*Math.min(1,dt*9);
+   // Test each short pose including its continuously rotating hull. If rejected,
+   // keep both the model and path cursor at the last valid pose.
+   let t=dt;
+   while(t>1e-8&&car.flow>1e-5){
+    const sub=Math.min(t,1/120);t-=sub;
+    const next=(car.routeAt+sub*car.flow)%route.length,q=route.point(next);
+    const hit=physics?.canMove?.(car,q);
+    if(hit&&hit!==true){
+     const speed=car.flow;car.flow=0;physics?.onContact?.(car,hit,speed,q.yaw);
+     break;
+    }
+    car.routeAt=next;car.x=q.x;car.z=q.z;car.yaw=q.yaw;
+   }
+   car.mesh.position.x=car.x;car.mesh.position.z=car.z;car.mesh.rotation.y=car.yaw;
   }
  }
  return {root,spawn,ownCar,parked,solids,props,bounds,destination,hospital,ambulance,decor,traffic,trafficNow:()=>traffic,update};

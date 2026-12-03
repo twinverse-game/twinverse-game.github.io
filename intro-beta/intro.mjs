@@ -1,11 +1,11 @@
-import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r14';
+import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r15';
 import {createDriverNpc} from './driver-npc.mjs?v=r13';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,selectIgnazioOverhead} from './ignazio-topdown.mjs?v=r13';
 import {loadEngine} from './engine.mjs?v=r13';
 import {createApartment} from './apartment.mjs?v=r13';
-import {createNeighborhood} from './neighborhood.mjs?v=r14';
-import {createDriveFleet} from './driving.mjs?v=r13';
+import {createNeighborhood} from './neighborhood.mjs?v=r15';
+import {createDriveFleet,vehicleHull,vehicleFootprint,footprintContact,obstacleFootprint,pointInFootprint,footprintInside,applyCollisionImpact,impactApproach} from './driving.mjs?v=r15';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),game=$('game'),fade=$('fade'),lids=$('lids');
@@ -129,6 +129,7 @@ async function run(){
  interactionRing=createInteractionRing();
  streetRescue=createPedestrianRescue(B,scene,town,{
   getVehicle:entry=>fleet.get(entry),
+  canMoveAmbulance:canCar,
   walkable:p=>canStand(p.x,p.z,town)&&!(town.props??[]).some(o=>overlap(p.x,p.z,o,.10)),
   caption:say,carPose,obstacles:()=>fleet.entries
     .filter(e=>e!==town.ambulance&&(!e.traffic||e.claimed))
@@ -289,7 +290,7 @@ function loop(){
   const preDrive=phase==='drive'&&!crossing?{x:driver.x,z:driver.z,speed:driver.speed}:null;
   if(phase==='drive')driveStep(dt);
   if(phase==='street'||phase==='drive')streetRescue.update(dt,preDrive&&phase==='drive'?driver:null,preDrive,driverNpcs);
-  if(['street','drive'].includes(phase))town.update?.(dt,phase==='drive'?driver:pos);
+  if(['street','drive'].includes(phase))updateAmbientTraffic(dt,phase==='drive'?driver:pos);
   if(phase==='room'||phase==='inspect')roomFrame();
   if(phase==='street'||phase==='drive'){updateVehicleBeat(dt);updateTrafficDrivers(dt);updateDoorCloses(dt);}
   if(phase==='street')outsideFrame();
@@ -303,11 +304,7 @@ let walking=false;
 function overlap(x,z,solid,r=.19){
  return x>solid.minX-r&&x<solid.maxX+r&&z>solid.minZ-r&&z<solid.maxZ+r;
 }
-function carBox(d){
- const sn=Math.abs(Math.sin(d.yaw)),cs=Math.abs(Math.cos(d.yaw));
- const x=.74*cs+1.40*sn,z=.74*sn+1.40*cs;
- return {minX:d.x-x,maxX:d.x+x,minZ:d.z-z,maxZ:d.z+z};
-}
+function carBox(d){return vehicleFootprint(d,vehicleHull(d));}
 function vehicleControlled(entry){return !entry.traffic||entry.claimed;}
 function vehiclePosition(entry){return vehicleControlled(entry)?fleet.get(entry):entry;}
 function vehicleOccupied(entry){return !!entry.occupied||(entry.traffic&&!entry.claimed);}
@@ -317,7 +314,7 @@ function resetFleet(){
  driverNpcs.length=0;
  town.ownCar.owned=true;
  for(const e of [town.ownCar,...(town.parked??[]),...(town.traffic??[])]){
-  e.claimed=false;e.locked=false;e.occupied=false;e.setDoor?.(0);
+  e.claimed=false;e.locked=false;e.occupied=false;e.setDoor?.(0);e.setDamage?.(0);
  }
  for(const entry of town.parked??[])entry.usable=entry.name!=='Ambulanza';
  for(const entry of town.traffic??[])entry.traffic=true;
@@ -325,11 +322,12 @@ function resetFleet(){
  activeCar=town.ownCar;driver=fleet.get(activeCar);carPose();
 }
 function parkedBoxes(){
- return fleet.entries.map(e=>carBox(vehiclePosition(e)));
+ return fleet.entries.map(e=>vehicleFootprint(vehiclePosition(e),fleet.get(e).hull));
 }
 function canStand(x,z,area){
  const b=area.bounds;if(x<b.minX+.16||x>b.maxX-.16||z<b.minZ+.16||z>b.maxZ-.16)return false;
- return ![...(area.solids??[]),...(area===town?[...parkedBoxes()]:[])].some(o=>overlap(x,z,o,.15));
+ return !(area.solids??[]).some(o=>overlap(x,z,o,.15))&&
+  !(area===town&&parkedBoxes().some(o=>pointInFootprint(x,z,o,.15)));
 }
 function walkStep(dt){
  walking=false;if(crossing)return;
@@ -387,21 +385,46 @@ function carPose(){
   entry.immobilized=d.immobilized;
  }
 }
+const wallCache=new WeakMap();
+function collisionWalls(area){
+ let list=wallCache.get(area);if(list)return list;
+ list=[...(area.solids??[]).map((a,i)=>({kind:a.kind??'wall',id:a.id??'solido-'+i,shape:obstacleFootprint(a)})),
+       ...(area.props??[]).map((a,i)=>({kind:'object',id:a.id??'oggetto-'+i,shape:obstacleFootprint(a)}))];
+ wallCache.set(area,list);return list;
+}
 function canCar(x,z,yaw,car){
- const b=town.bounds;if(x<b.minX+.75||x>b.maxX-.75||z<b.minZ+.75||z>b.maxZ-.75)return {kind:'wall',id:'fine-strada'};
- const s=Math.sin(yaw),c=Math.cos(yaw);
- const tests=[[0,0],[-.65,-1.30],[.65,-1.30],[-.65,1.30],[.65,1.30],[-.64,0],[.64,0]];
- const boxes=[...(town.solids??[]).map((box,i)=>({box,kind:box.kind??'wall',id:box.id??'solido-'+i})),
- ...(town.props??[]).map((box,i)=>({box,kind:'object',id:box.id??'oggetto-'+i}))];
- for(const entry of fleet.entries)if(fleet.get(entry)!==car){
-  const vehicle=fleet.get(entry);
-  boxes.push({box:carBox(vehiclePosition(entry)),kind:'car',id:entry.mesh.name,vehicle});
+ const p=vehicleFootprint({x,z,yaw},car.hull),b=town.bounds;
+ if(!footprintInside(p,b)){
+  const nx=p.minX<b.minX?-1:p.maxX>b.maxX?1:0,nz=nx?0:p.minZ<b.minZ?-1:1;
+  return {kind:'wall',id:'fine-strada',nx,nz};
  }
- for(const hit of boxes)for(const [a,b] of tests){
-  const xx=x+c*a+s*b,zz=z-s*a+c*b;
-  if(overlap(xx,zz,hit.box,.08))return hit;
+ for(const entry of fleet.entries){
+  const vehicle=fleet.get(entry);if(vehicle===car)continue;
+  const d=vehiclePosition(entry),q=vehicleFootprint(d,vehicle.hull),touch=footprintContact(p,q);if(!touch)continue;
+  const speed=vehicleControlled(entry)?vehicle.speed:entry.flow??0;
+  return {kind:'car',id:entry.mesh.name,entry,vehicle,vx:Math.sin(d.yaw)*speed,vz:Math.cos(d.yaw)*speed,...touch};
+ }
+ for(const h of collisionWalls(town)){
+  const touch=footprintContact(p,h.shape);if(touch)return {...touch,kind:h.kind,id:h.id};
  }
  return true;
+}
+function stopCollidedVehicle(hit){
+ if(hit?.kind!=='car')return;
+ if(hit.entry?.traffic&&!hit.entry.claimed)hit.entry.flow=0;
+ else if(hit.vehicle)hit.vehicle.speed=0;
+}
+const ambientCollisions={
+ canMove(entry,q){return canCar(q.x,q.z,q.yaw,fleet.get(entry));},
+ onContact(entry,hit,speed,yaw){
+  const controller=fleet.get(entry);
+  applyCollisionImpact(controller,hit,impactApproach(hit,Math.sin(yaw)*speed,Math.cos(yaw)*speed));
+  stopCollidedVehicle(hit);carPose();
+ }
+};
+function updateAmbientTraffic(dt,focus){
+ for(const entry of town.traffic??[])if(!entry.claimed)fleet.get(entry).advanceCollisionClock(dt);
+ town.update?.(dt,focus,ambientCollisions);
 }
 function parkTarget(){
  if(town.destination.park)return town.destination.park;
@@ -410,7 +433,7 @@ function parkTarget(){
 function driveStep(dt){
  if(crossing)return;
  const input=axes();if(brakes.size){input.y=Math.abs(driver.speed)>.35?-Math.sign(driver.speed):0;}
- driver.step(dt,input,canCar);if(brakes.size&&Math.abs(driver.speed)<.35)driver.stop();carPose();
+ driver.step(dt,input,canCar);stopCollidedVehicle(driver.contact);if(brakes.size&&Math.abs(driver.speed)<.35)driver.stop();carPose();
  const left=distance(driver,parkTarget());
  if(driver.immobilized){modeTarget={kind:left<4.2?'arrive':'exit-car'};setContext('Scendi','Motore fermo · A / E per scendere.');
  }else if(left<4.2&&Math.abs(driver.speed)<1.8){
@@ -559,7 +582,7 @@ function updateTrafficDrivers(dt){
  const moved=departures.length>0;
  for(let i=departures.length-1;i>=0;i--){
   const f=departures[i];f.time+=dt;
-  f.d.step(dt,{x:0,y:.50},canCar);
+  f.d.step(dt,{x:0,y:.50},canCar);stopCollidedVehicle(f.d.contact);
   if(f.d.collided||f.time>1.8){f.d.stop();f.entry.locked=false;departures.splice(i,1);}
  }
  if(moved)carPose();
