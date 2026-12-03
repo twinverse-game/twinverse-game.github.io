@@ -117,3 +117,8 @@ body:is([data-intro-state=room],[data-intro-state=inspect],[data-intro-state=str
 @media(orientation:landscape) and (max-height:360px){
  #controls{--a-button:74px;--b-button:66px}
 }
+
+/* The console is an app-like touch surface: no multi-tap zoom.
+   Keep pinch zoom available on scene text and other non-gameplay surfaces. */
+html,body,#game,#modal,#modal .panel,button,a{touch-action:manipulation}
+#view,#controls,#controls button,#joystick{touch-action:none}
