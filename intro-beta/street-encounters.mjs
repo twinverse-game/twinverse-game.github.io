@@ -27,15 +27,15 @@ export function createStreetEncounters({walkable,rng=Math.random,onHit=()=>{}}){
    return (kind==='shot'||d<.48||w.x*heading.x+w.z*heading.z>=cone)&&clearLine(from,p.pos,walkable);
   }).sort((a,b)=>gap(a.pos,from)-gap(b.pos,from))[0];
  }
- function trigger(p,from,kind){
+ function trigger(p,from,kind,forced){
   if(!p||p.state!=='walk')return null;
   let m=moods.get(p);
   if(!m){
-   const response=reactionRoll(rng);
+   const response=forced??reactionRoll(rng);
    m={response,phase:response==='flee'?'flee':'approach',timer:response==='flee'?3.25:4.10,elapsed:0,away:direction(from,p.pos),stagger:0};
    moods.set(p,m);
   }
-  if(kind!=='voice')m.stagger=.22;
+  if(kind==='shot'||kind==='punch')m.stagger=.22;
   last={kind,response:m.response,id:p.id,variant:p.variant};
   return last;
  }
@@ -77,6 +77,6 @@ export function createStreetEncounters({walkable,rng=Math.random,onHit=()=>{}}){
   moods.delete(p);
   return {moving:false,pose:'strike'};
  }
- return {find,trigger,step,reset(){moods.clear();last=null;},remove(p){moods.delete(p);},
+ return {find,trigger,step,reaches:(p,player)=>clearLine(p,player,walkable),reset(){moods.clear();last=null;},remove(p){moods.delete(p);},
   mood(p){return moods.get(p)?.phase??null;},state(){return last;}};
 }

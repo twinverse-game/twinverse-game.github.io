@@ -24,9 +24,10 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
  function read(){
   try{return normalizeSave(JSON.parse(localStorage.getItem(KEY)));}catch{return null;}
  }
+ const name=(phase,after=false)=>after&&['street','drive'].includes(phase)?'Dopo l’Aurora · verso l’ufficio':stories[phase];
  function refresh(){
   const data=read();loadTitle.hidden=!data;loadButton.disabled=!data;
-  get('paper-save-info').textContent=data?'Salvataggio: '+stories[data.phase]+' · '+new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(data.at):'Nessun salvataggio su questo dispositivo.';
+  get('paper-save-info').textContent=data?'Salvataggio: '+name(data.phase,data.afterAurora)+' · '+new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(data.at):'Nessun salvataggio su questo dispositivo.';
  }
  function append(name,text){
   if(!name||!text)return;
@@ -35,7 +36,7 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
  }
  function render(){
   const phase=getPhase(),canSave=allowedSavePhases.includes(phase);
-  get('paper-context').textContent=stories[phase]??'TwinVerse';
+  get('paper-context').textContent=name(phase,document.body.dataset.afterAurora==='true')??'TwinVerse';
   get('paper-title').textContent=current==='select'?'Comandi':'Foglio di Ignazio';
   main.hidden=current!=='start';controls.hidden=current!=='select';
   if(current==='start'){saveButton.disabled=!canSave;switchTab(false);}

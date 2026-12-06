@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r30">
+<link rel="stylesheet" href="./intro.css?v=r31">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -31,6 +31,7 @@
     <aside id="mini" hidden aria-label="Mappa del quartiere">
      <canvas id="map" width="160" height="128"></canvas><p id="distance"></p>
     </aside>
+    <div id="work-goal" hidden><span>OBIETTIVO</span><strong>Raggiungi l’ufficio</strong></div>
     <div id="cafe-goal" hidden><span>OBIETTIVO</span><strong>Raggiungi la cassa →</strong></div>
     <div id="arcade-go" hidden aria-hidden="true"><b>GO!</b><svg viewBox="0 0 30 24" aria-hidden="true"><path d="M1 7h15V1h5v4h4v4h4v6h-4v4h-4v4h-5v-6H1z"/></svg></div>
     <div id="caption" role="status" hidden><span id="caption-face" class="arcade-face" hidden aria-hidden="true"></span><div><strong id="caption-name" hidden></strong><span id="caption-words"></span></div></div>
@@ -134,7 +135,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r30').catch(blocked);
+import('./intro.mjs?v=r31').catch(blocked);
 </script>
 </body>
 </html>

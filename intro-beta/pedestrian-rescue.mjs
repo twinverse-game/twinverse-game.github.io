@@ -1,4 +1,5 @@
-import {createStreetEncounters} from './street-encounters.mjs?v=r29';
+import {aftermathPaths,getAftermathRoles,aftermathAggression} from './after-aurora.mjs?v=r31';
+import {createStreetEncounters} from './street-encounters.mjs?v=r31';
 import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {createAmbulanceActors} from './ambulance-actors.mjs?v=r14';
 import {createAmbulanceRouter,createRouteFollower} from './ambulance-routing.mjs?v=r27';
@@ -56,18 +57,21 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  const outdoors=sprite=>{sprite.mesh.parent=town.root;return sprite;};
  params.forEach(outdoors);outdoors(stretcher);
  let dispatch=null,nextTry=0,clock=0,active=false,lastHit=null,delivered=0;
- const spots=WALKS.map(([a,b,offset,speed])=>({a:{x:a[0],z:a[1]},b:{x:b[0],z:b[1]},offset,speed}));
+ const toRoute=([a,b,offset,speed])=>({a:{x:a[0],z:a[1]},b:{x:b[0],z:b[1]},offset,speed});
+ const quiet=WALKS.map(toRoute),aftermath=aftermathPaths.map(toRoute);
+ let spots=quiet,riot=false,grace=0,roles=[];
  const pronePool=[];
  const fights=createStreetEncounters({walkable,rng:streetRandom,onHit:p=>onCounter?.(p)});
  function streetAction(kind,pos,heading){
   if(!active)return null;
-  const who=fights.find(walkers,pos,heading,kind);
-  const event=fights.trigger(who,pos,kind);
+  const who=fights.find(walkers.slice(0,spots.length),pos,heading,kind);
+  const event=fights.trigger(who,pos,kind,riot&&who?roles[who.id]:undefined);
+  if(riot&&who)who.engaged=true;
   if(event)onStreetFeedback?.(event,who);
   return event;
  }
  function reset(){
-  fights.reset();active=false;nextTry=0;clock=0;lastHit=null;delivered=0;dispatch=null;queue.length=0;
+  fights.reset();active=false;riot=false;spots=quiet;roles=[];grace=0;nextTry=0;clock=0;lastHit=null;delivered=0;dispatch=null;queue.length=0;
   for(const p of walkers)p.sprite.setEnabled(false);
   for(const p of wounded){p.sprite.setEnabled(false);pronePool.push(p.sprite);}
   wounded.length=0;
@@ -75,17 +79,37 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   stretcher.setEnabled(false);stretcher.setPatient(false);
   amb?.setRearDoors?.(0);amb?.setEmergency?.(false);
  }
- function start(){
-  if(active)return;active=true;
+ function start(){if(active)return;active=true;placeWalkers();}
+ function setAftermath(on){
+  if(!active){active=true;riot=null;}
+  if(riot===on)return;
+  riot=on;spots=on?aftermath:quiet;roles=on?getAftermathRoles(spots.length,streetRandom??Math.random):[];grace=clock+1.35;
+  fights.reset();placeWalkers();
+ }
+ function placeWalkers(){
+  for(const p of walkers)p.sprite.setEnabled(false);
   for(const [i,r] of spots.entries()){
    let p=walkers[i];
    if(!p){p={sprite:outdoors(createDriverNpc(B,scene)),variant:i%4};walkers.push(p);}
-   Object.assign(p,{id:i,route:r,frac:r.offset,sign:i%2? -1:1,health:1,state:'walk',stun:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset)});
+   Object.assign(p,{id:i,engaged:false,combatPose:'idle',route:r,frac:r.offset,sign:i%2? -1:1,health:1,state:'walk',stun:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset)});
    p.sprite.update(p.pos,p.heading,true,p.variant);p.sprite.setEnabled(true);
   }
  }
  function updateWalkers(dt,player){
-  for(const p of walkers){
+  const current=walkers.slice(0,spots.length);
+  if(riot&&player&&clock>=grace){
+   const threatening=current.filter(p=>['approach','windup'].includes(fights.mood(p))).length;
+   let free=Math.max(0,2-threatening);
+   for(const p of current.slice().sort((a,b)=>dist(a.pos,player)-dist(b.pos,player))){
+    if(p.engaged||p.state!=='walk'||p.stun>0)continue;
+    const flee=roles[p.id]==='flee';
+    if((!flee&&!free)||dist(p.pos,player)>(flee?2.45:3.0)||!fights.reaches(p.pos,player))continue;
+    p.engaged=true;
+    const event=fights.trigger(p,player,'approach',roles[p.id]);
+    if(!flee&&event){free--;onStreetFeedback?.(event,p);}
+   }
+  }
+  for(const p of current){
    if(p.state==='down')continue;
    p.cooldown=Math.max(0,p.cooldown-dt);
    if(p.stun>0){p.stun-=dt;p.sprite.update(p.pos,p.heading,false,p.variant);continue;}
@@ -135,7 +159,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   const pace=Math.max(Math.abs(from.speed),Math.abs(car.speed)),severity=impactClass(pace);
   if(!severity)return;
   let count=0;
-  for(const p of walkers)if(hitOne(p,from,car,severity))count++;
+  for(const p of walkers.slice(0,spots.length))if(hitOne(p,from,car,severity))count++;
   for(const p of priorDrivers)if((p.mode==='flee'||p.mode==='chase')&&hitOne(p,from,car,severity,true))count++;
   if(count)car.speed*=severity==='stumble'?.86:.69;
  }
@@ -269,9 +293,9 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  function state(){
   return {stage:dispatch?.stage??'idle',queued:queue.length,delivered,lastHit,
    ambulance:amb?{x:getVehicle(amb).x,z:getVehicle(amb).z,rear:amb.getRearDoors?.()??0}:null,
-   encounter:fights.state(),pedestrians:walkers.map(p=>({id:p.id,x:p.pos.x,z:p.pos.z,state:p.state,reaction:fights.mood(p),pose:p.combatPose??'idle'}))};
+   encounter:fights.state(),profile:riot?'aftermath':'quiet',aggression:riot?aftermathAggression:.30,pedestrians:walkers.slice(0,spots.length).map(p=>({id:p.id,x:p.pos.x,z:p.pos.z,state:p.state,role:riot?roles[p.id]:null,reaction:fights.mood(p),pose:p.combatPose??'idle'}))};
  }
- return {start,reset,update,state,streetAction,
-  hasNearby:(pos,heading)=>Boolean(fights.find(walkers,pos,heading,'voice')),
+ return {start,setAftermath,reset,update,state,streetAction,
+  hasNearby:(pos,heading)=>Boolean(fights.find(walkers.slice(0,spots.length),pos,heading,'voice')),
   activeWarnings:()=>walkers.filter(p=>fights.mood(p)==='windup').map(p=>({...p.pos,id:p.id}))};
 }
