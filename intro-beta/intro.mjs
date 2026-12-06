@@ -113,7 +113,7 @@ function setPhase(next){
  display.show(!hud.hidden);display.hideGo();
  if(next!=='street'){streetGesture=null;streetVoiceCue=0;}
  if(next==='room'||next==='street'||next==='cafe'||next==='office')checkpoint=next;
- $('cafe-goal').hidden=next!=='cafe';$('brawl-goal').hidden=next!=='brawl';$('office-goal').hidden=next!=='office';$('work-goal').hidden=!postAurora||!['street','drive'].includes(next);
+ $('cafe-goal').hidden=next!=='cafe';$('brawl-goal').hidden=next!=='brawl';$('office-goal').hidden=next!=='office';$('work-goal').hidden=!postAurora||!['street','drive'].includes(next);$('work-goal').lastElementChild.textContent=officeReturn===2?'Vai a casa':officeReturn===1?'Prosegui a piedi':'Raggiungi l’ufficio';
  const contextual=['room','inspect','street','drive','cafe','office','brawl'].includes(next);
  const label=next==='drive'?'Accelera':next==='title'?'Inizia':next==='complete'?'Rigioca':(next==='street'||next==='brawl')?'Pugno':'Interagisci';
  $('a-label').textContent=label;
