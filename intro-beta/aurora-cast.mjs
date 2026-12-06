@@ -1,3 +1,4 @@
+import {drawAuroraSprite} from './aurora-sprite.mjs?v=r24';
 /** Original Aurora café cast: upright eight-way portraits at Ignazio's world scale. */
 // Six human silhouettes. Repeated models have independent dye/hair/accessory sets.
 const TYPES=Object.freeze({
@@ -204,18 +205,21 @@ function standing(c,v,face,frame,pose,tick){
  else if(v.extra==='scarf')L(c,[[bx(29),27],[bx(34),31],[bx(41),28]],'#ab856d',2.4);
  c.restore();
 }
-export function createAuroraCast(B,scene){
- function make(id){
+export function createAuroraCast(B,scene,bundle=null){
+ function make(id,reprise=0){
   const k=typeof id==='number'?(auroraRoster[((Math.trunc(id)%auroraRoster.length)+auroraRoster.length)%auroraRoster.length]?.id):id;
   const v=C[k]??C.giornale,profile=C[k]?k:'giornale';
-  const tex=new B.DynamicTexture('Aurora · '+v.name,{width:PIXELS,height:PIXELS},scene,false,B.Texture.NEAREST_SAMPLINGMODE);tex.hasAlpha=true;
+  const spriteSize=bundle?.idle?192:PIXELS;
+  const tex=new B.DynamicTexture('Aurora · '+v.name,{width:spriteSize,height:spriteSize},scene,false,B.Texture.NEAREST_SAMPLINGMODE);tex.hasAlpha=true;
   const m=new B.StandardMaterial('Aurora · '+v.name+' material',scene);
   m.diffuseTexture=tex;m.useAlphaFromDiffuseTexture=true;m.emissiveColor=B.Color3.White();m.disableLighting=true;m.backFaceCulling=false;m.specularColor=B.Color3.Black();m.alphaCutOff=.42;m.transparencyMode=1;
   // Ignazio's deployed sprite spans ~275/350 of its 1.62-unit plane (1.27 world units).
   // The tighter Aurora drawings span ~61/72 of this base height; keep all soles on the same floor.
-  const height=1.50*v.height;
-  const mesh=B.MeshBuilder.CreatePlane('Aurora · '+v.name,{width:1.10,height},scene);
+  const height=(bundle?.idle?1.69:1.50)*v.height;
+  const mesh=B.MeshBuilder.CreatePlane('Aurora · '+v.name,{width:bundle?.idle?1.24:1.10,height},scene);
   mesh.material=m;mesh.isPickable=false;
+  const slot=auroraRoster.findIndex(q=>q.id===profile),instance=typeof id==='number'?Math.trunc(id):slot;
+  const variant=slot<0?0:(Math.floor(instance/auroraRoster.length)+slot+reprise)%5;
   let previous=null,dir=4,dist=0,key='',clock=0,chosen='idle';
   const setEnabled=on=>{mesh.setEnabled(!!on);if(!on){previous=null;dist=0;clock=0;}};
   function update(pos,heading,moving=false,pose='idle'){
@@ -233,12 +237,17 @@ export function createAuroraCast(B,scene){
    if(['work','talk','startle','sip','sip-seated','argue','shove','apologize','recoil','surprise','stagger','serve','windup','guard','ready','attack','punch','kick','hit','fall','recover'].includes(chosen))clock+=Math.min(.075,Math.max(0,scene.getEngine().getDeltaTime()/1000));
    const frame=moving?1+Math.floor(dist*8/1.82)%8:0,tick=Math.floor(clock/(chosen==='startle'?.10:.20))%2;
    const newKey=[dir,frame,chosen,tick].join('|');
-   if(newKey!==key){const ctx=tex.getContext();ctx.clearRect(0,0,PIXELS,PIXELS);ctx.imageSmoothingEnabled=false;ctx.save();ctx.scale(PIXELS/N,PIXELS/N);standing(ctx,v,dir,frame,chosen,tick);ctx.restore();tex.update(true);key=newKey;}
+   if(newKey!==key){
+    const ctx=tex.getContext();ctx.clearRect(0,0,spriteSize,spriteSize);ctx.imageSmoothingEnabled=false;
+    const drawn=bundle?.idle&&drawAuroraSprite(ctx,bundle,v.archetype,dir,chosen,frame||tick,variant,{width:spriteSize,height:spriteSize});
+    if(!drawn){ctx.save();ctx.scale(spriteSize/N,spriteSize/N);standing(ctx,v,dir,frame,chosen,tick);ctx.restore();}
+    tex.update(true);key=newKey;
+   }
    const q=chosen==='sit'||chosen==='seated'||chosen==='sip-seated';
-   mesh.position.set(pos.x,(pos.y??0)+(q?.064:.043)+height*.455,pos.z);
+   mesh.position.set(pos.x,(pos.y??0)+(bundle?.idle?height*(222/240-.5):(q?.064:.043)+height*.455),pos.z);
    // All actors stay vertically oriented; point to camera horizontally.
    mesh.rotation.y=Math.atan2(dx,dz)+Math.PI;
-   mesh.metadata={id:profile,archetype:v.archetype,heading:dir,frame,pose:chosen,role:v.role,height:1.27*v.height};
+   mesh.metadata={id:profile,archetype:v.archetype,heading:dir,frame,pose:chosen,role:v.role,height:1.27*v.height,art:bundle?.idle?'r24-atlas':'fallback'};
   }
   update({x:0,z:0},{x:0,z:1});setEnabled(false);
   return {mesh,update,setEnabled,dispose(){mesh.dispose(false,true);}};

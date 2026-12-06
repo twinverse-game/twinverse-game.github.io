@@ -1,4 +1,5 @@
-import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r23';
+import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r24';
+import {validateAuroraAtlas} from './aurora-sprite.mjs?v=r24';
 import {arcadeScrollX,laneAction,laneActionTiming} from './arcade-scroll.mjs?v=r23';
 import {createAuroraCliff} from './aurora-cliff.mjs?v=r22';
 import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r15';
@@ -21,7 +22,7 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const dirMap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow,interactionRing,streetRescue,aurora,auroraCliff;
-let cafeGesture=null,cafeFacing=1,cafePending=null,cafeChordUntil=0,cafeCliffBeat=0,cafeSpeechUntil=0,cafeBackgroundSpeechUntil=0;
+let cafeGesture=null,cafeFacing=1,cafeCameraHeld=false,cafePending=null,cafeChordUntil=0,cafeCliffBeat=0,cafeSpeechUntil=0,cafeBackgroundSpeechUntil=0;
 let apartmentInteractions=[],vehicleBeat=null,lastVehicleEvent=null;
 const driverNpcs=[],driverPool=[],departures=[],doorCloses=[];
 const dpad=$('dpad'),brake=$('actionB'),brakes=new Set(),spots=new Map();
@@ -118,7 +119,14 @@ function syncRenderDensity(){
  else engine.resize();
 }
 function loadImage(url){return new Promise((ok,no)=>{const a=new Image();a.onload=()=>ok(a);a.onerror=no;a.src=new URL(url,location.href);})}
+async function loadAuroraAtlas(){
+ const base=await loadImage('./aurora-atlas.webp?v=r24');
+ if(!validateAuroraAtlas(base))throw Error('Atlante Aurora non valido');
+ const moves=await loadImage('./aurora-moves.webp?v=r24').catch(()=>null);
+ return {idle:base,moves};
+}
 async function run(){
+ const cafeArt=loadAuroraAtlas().catch(e=>{console.warn('Tavola Aurora non disponibile',e);return null;});
  const textures=Promise.all([loadImage('../demo-6/assets/ignazio-arcade-r1-idle.webp?v=r13'),loadImage('../demo-6/assets/ignazio-arcade-r1-walk.webp?v=r13'),loadImage('../demo-6/assets/ignazio-arcade-r1-action.webp?v=r13')]);B=await loadEngine();
  engine=new B.Engine(canvas,true,{stencil:true,preserveDrawingBuffer:false,premultipliedAlpha:false});
  syncRenderDensity();
@@ -128,7 +136,7 @@ async function run(){
  const direct=new B.DirectionalLight('Luce di finestra',new B.Vector3(-.6,-1,.3),scene);direct.intensity=.49;direct.diffuse=new B.Color3(.93,.93,.91);
  room=createApartment(B,scene);town=createNeighborhood(B,scene);town.root.setEnabled(false);room.ceiling?.(false);
  const [idle,walk,action]=await textures;insideAvatar=createCharacter(idle,walk,action);
- aurora=createAurora(B,scene);
+ aurora=createAurora(B,scene,{atlas:await cafeArt});
  auroraCliff=createAuroraCliff(B,scene,town,{minimal});insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
  icon=createOverhead();icon.setEnabled(false);
  apartmentInteractions=[
@@ -252,7 +260,10 @@ function cameraAim(dt){
  if(phase==='title'){freeze(dt);return;}
  if(phase==='cafe'){
   const {eye,target,fov}=auroraCamera;
-  const x=arcadeScrollX(pos.x,auroraScroll,canvas.clientWidth/Math.max(1,canvas.clientHeight));
+  const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
+  if(pos.x>=19.15&&aurora.state().phase!=='served')cafeCameraHeld=true;
+  const checkoutFrameX=19.52-Math.max(0,aspect-.81)*2.12+Math.max(0,.81-aspect)*1.5;
+  const x=cafeCameraHeld?checkoutFrameX:arcadeScrollX(pos.x,auroraScroll,aspect);
   aim.eye=new B.Vector3(x,eye.y,eye.z);aim.target=new B.Vector3(x+(target.x-eye.x),target.y,target.z);aim.ortho=false;aim.fov=fov;freeze(dt);return;
  }
  if(phase==='wake'&&phaseClock<riseTime){
@@ -691,9 +702,9 @@ async function enterCafe(){
  }
  if(token!==serial)return;
  walking=false;icon.setEnabled(false);town.root.setEnabled(false);aurora.reset();aurora.root.setEnabled(true);
- pos={...aurora.spawn};heading={x:1,z:0};cafeFacing=1;cafeGesture=null;setPhase('cafe');camSwitch=true;cameraAim(.1);
+ pos={...aurora.spawn};heading={x:1,z:0};cafeFacing=1;cafeCameraHeld=false;cafeGesture=null;setPhase('cafe');camSwitch=true;cameraAim(.1);
  insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);crossing=false;cafeStep(0);
- fade.classList.remove('on');say('Cliente: «Io voglio il caffè.»   «No, quello è mio!»',3.3);cafeSpeechUntil=3.3;
+ fade.classList.remove('on');say('Sbrigati, prendi un caffè prima del tuo turno di lavoro!',3.6);cafeSpeechUntil=3.6;
 }
 function cafeStep(dt){
  walking=false;if(crossing)return;
@@ -706,7 +717,7 @@ function cafeStep(dt){
  }
  if(v&&!locked){
   const speed=(move?2.45:3.38)*Math.min(1,v),mx=a.x/v,mz=a.y/v;
-  const before={...pos},x=pos.x+mx*speed*dt,z=pos.z+mz*speed*dt;
+  const before={...pos},x=Math.max(cafeCameraHeld?16.8:-Infinity,pos.x+mx*speed*dt),z=pos.z+mz*speed*dt;
   if(aurora.canStand(x,pos.z))pos.x=x;
   if(aurora.canStand(pos.x,z))pos.z=z;
   walking=distance(pos,before)>.001;
@@ -748,12 +759,13 @@ function consumeCafeCue(result){
  }
  if(result.kind==='whiff'&&phaseClock<cafeSpeechUntil&&caption.textContent===result.caption)return;
  if(result.caption){
-  const ambient=['crowd','bark','ambient','aside'].includes(result.kind);
+  const ambient=['crowd','bark','ambient','aside','rival'].includes(result.kind);
   if(!ambient){const duration=result.seconds??2.5;say(result.caption,duration);cafeSpeechUntil=phaseClock+duration;}
   else if(phaseClock>=cafeSpeechUntil&&phaseClock>=cafeBackgroundSpeechUntil){
    say(result.caption,result.seconds??2.6);cafeBackgroundSpeechUntil=phaseClock+4;
   }
  }
+ if(result.kind==='served')cafeCameraHeld=false;
  if(result.kind==='order'||result.kind==='served'||result.kind==='breakfast'||result.kind==='collect')fxCafe('cassa');
  if(['breakfast','collect','sip'].includes(result.kind)&&!result.finish){
   cafeGesture={type:'sip',at:phaseClock,duration:1.55};

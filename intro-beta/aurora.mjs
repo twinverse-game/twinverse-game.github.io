@@ -1,20 +1,26 @@
 /** Caffè Aurora, a horizontal arcade interior and non-injurious crowd encounter. */
-import {createAuroraCast} from './aurora-cast.mjs?v=r23';
-const bounds=Object.freeze({minX:-6.30,maxX:20.60,minZ:-4.98,maxZ:6.45});
+import {createAuroraCast} from './aurora-cast.mjs?v=r24';
+const bounds=Object.freeze({minX:-6.30,maxX:24.50,minZ:-4.98,maxZ:6.45});
 const spawn=Object.freeze({x:-2.45,z:-3.85});
-const register=Object.freeze({x:16.65,z:4.0});
+const register=Object.freeze({x:20.80,z:-1.55});
 const exit=Object.freeze({x:-2.50,z:-4.65});
 export const auroraCamera=Object.freeze({eye:Object.freeze({x:-.30,y:3.58,z:-10.90}),target:Object.freeze({x:-.30,y:1.24,z:-2.45}),fov:.9});
-export const auroraScroll=Object.freeze({minX:-.30,maxX:15.10,lead:1.55,backLead:.55});
+export const auroraScroll=Object.freeze({minX:-.30,maxX:20.25,lead:1.55,backLead:.55});
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const distance=(a,b)=>a&&b?Math.hypot(a.x-b.x,a.z-b.z):Infinity;
 const toward=(a,b)=>{const d=distance(a,b)||1;return {x:(b.x-a.x)/d,z:(b.z-a.z)/d}};
 const asSeed=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
 const AXIS=Object.freeze({x:0,z:1});
+// Sparser entry, then a shoulder-to-shoulder surge across the last five lanes.
 const ROWS=[
- {x:14.42,z:2.74},{x:12.75,z:2.01},{x:13.12,z:.32},{x:10.76,z:.87},{x:11.78,z:-1.35},
- {x:7.92,z:.55},{x:6.85,z:-1.16},{x:5.76,z:1.72},{x:4.53,z:-.46},{x:3.18,z:-1.60}
+ {x: 4.10,z:-1.62},{x: 6.35,z:.16},{x:8.55,z:-.81},{x:10.10,z:1.04},
+ {x:13.05,z:-.93},{x:14.05,z:.96},{x:14.78,z:-1.72},
+ {x:15.38,z:-.25},{x:15.86,z:1.31},{x:16.10,z:-2.18},{x:16.58,z:.55},
+ {x:16.95,z:2.17},{x:17.18,z:-1.20},{x:17.48,z:.02},{x:17.85,z:1.25},
+ {x:18.06,z:-2.10},{x:18.50,z:-.80},{x:18.55,z:2.36},{x:18.95,z:.37},
+ {x:19.21,z:1.53},{x:19.43,z:-1.57},{x:19.95,z:-.50},{x:20.10,z:1.00},{x:20.45,z:2.08}
 ];
+const SURGE_X=14.85;
 const MOVES=Object.freeze({
  punch:{reach:1.48,lane:.80,side:.46,max:2,power:1.21,cool:.24},
  kick:{reach:2.20,lane:1.12,side:.64,max:3,power:1.90,cool:.43},
@@ -47,7 +53,7 @@ const ASIDES=Object.freeze({
 function overlap(x,z,b,r=.14){
  return x>b.minX-r&&x<b.maxX+r&&z>b.minZ-r&&z<b.maxZ+r;
 }
-export function createAurora(B,scene,{createPatron}={}){
+export function createAurora(B,scene,{createPatron,atlas}={}){
  const root=new B.TransformNode('Aurora · Interno',scene);root.position.y=0;root.setEnabled(false);
  const solids=[],groups=new Map(),rand=asSeed(88525);
  const C=n=>B.Color3.FromHexString(n);
@@ -99,7 +105,7 @@ export function createAurora(B,scene,{createPatron}={}){
  const floor=mat('Aurora · cementine grigie','#ffffff','#242327',slate('Aurora · pavimento', '#424244',700));
  floor.diffuseTexture.uScale=5;floor.diffuseTexture.vScale=5;
  floor.diffuseTexture.uScale=10;
- flat(7.10,.76,26.96,11.50,floor,0);
+ flat(9.10,.76,30.96,11.50,floor,0);
  const border=mat('Aurora · legno scuro','#474746','#1b1918');
  const upper=mat('Aurora · opalina invecchiata','#818277','#2b2924',tex('Aurora · smalto umido',128,128,(c,w,h)=>{
   c.fillStyle='#aba9a0';c.fillRect(0,0,w,h);randomPixels(c,w,h,1700,.29);
@@ -122,16 +128,16 @@ export function createAurora(B,scene,{createPatron}={}){
  const coffee=mat('Aurora · caffè','#534037','#251b13');
  const pastry=mat('Aurora · cornetto','#aa8659','#4f3624');
  const glass=mat('Aurora · schermo vetrina','#a0aca8','#394344');glass.alpha=.34;
- box(7.10,1.43,6.52,27.0,2.85,.17,upper,'Parete retro');
- box(7.10,2.88,6.52,27.0,.12,.19,border,'Cornicione retro');
- for(const [k,x] of [[-1,-6.38],[1,20.58]]){
+ box(9.10,1.43,6.52,31.0,2.85,.17,upper,'Parete retro scenografica');
+ box(9.10,2.88,6.52,31.0,.12,.19,border,'Cornicione retro');
+ for(const [k,x] of [[-1,-6.38],[1,24.49]]){
   box(x,.50,.76,.15,1.0,11.53,upper,'Parete laterale bassa');
   box(x,1.03,.76,.17,.052,11.53,border,'Profilo parete');
   flat(x-k*.21,.76,.16,11.50,trim);
  }
  // Low near wall with an obvious left-hand doorway; nothing above the opening can
  // occlude the first walkable shot.
- for(const [x,w] of [[-5.01,2.69],[9.58,22.02]]){
+ for(const [x,w] of [[-5.01,2.69],[11.53,25.92]]){
   box(x,.17,-4.91,w,.34,.16,upper,'Muretto facciata cutaway');
   box(x,.345,-4.91,w,.05,.18,trim);
  }
@@ -141,34 +147,36 @@ export function createAurora(B,scene,{createPatron}={}){
  }
  flat(exit.x,-4.74,2.14,.28,border,.026);flat(exit.x,-4.54,1.47,.085,amber,.031);
  for(let i=0;i<12;i++)flat(exit.x-.715+i*.13,-4.74,.042,.20,trim,.036);
- // Counter, prep material, scuffed espresso machine and register.
- const counterZ=5.07,counterX=14.69,w=8.92,d=.93;
- flat(counterX+.14,counterZ-.09,w+.24,d+.25,shade,.027);
- box(counterX,.51,counterZ,w,1.02,d,cane,'Bancone');
- box(counterX,1.04,counterZ,w+.21,.13,d+.13,trim,'Top bancone');
- box(counterX,.83,counterZ-d*.507,w-.12,.105,.04,border,'Fascia bancone');
- for(let i=0;i<13;i++)box(counterX-4.1+i*.68,.48,counterZ-d*.51,.027,.75,.029,trim);
+ // Service island on the right, across Z. Its front faces LEFT, not the camera.
+ const counterX=22.05,counterZ=.38,w=1.46,d=6.22;
+ flat(counterX-.12,counterZ,w+.30,d+.22,shade,.027);
+ box(counterX,.51,counterZ,w,1.02,d,cane,'Bancone laterale a destra');
+ box(counterX,1.04,counterZ,w+.16,.13,d+.16,trim,'Top bancone');
+ box(counterX-w*.507,.83,counterZ,.04,.105,d-.12,border,'Fascia bancone rivolta a sinistra');
+ for(let i=0;i<10;i++)box(counterX-w*.51,.48,counterZ-2.8+i*.617,.027,.75,.029,trim);
  collision(counterX,counterZ,w,d,'Bancone');
- box(11.56,1.24,5.11,1.58,.33,.62,metal,'Macchina espresso');
- box(11.64,1.446,5.12,1.20,.12,.51,black,'Gruppo macchina');
- box(11.64,1.514,5.18,1.07,.043,.15,trim,'Vassoio macchina');
- for(const k of [-1,1]){box(11.58+k*.32,1.29,4.81,.16,.12,.16,black,'Braccetto');cylinder(11.58+k*.32,1.562,5.17,.23,.09,ivory,'Tazzina macchina');}
- box(10.8,1.19,5.27,.31,.22,.29,black,'Macina');
- cylinder(10.80,1.44,5.27,.29,.28,coffee,'Tramoggia');
- box(register.x,1.18,5.07,.79,.19,.52,black,'Cassetto cassa');
- box(register.x,1.31,5.14,.66,.12,.38,metal,'Cassa');
- box(register.x,1.392,5.22,.55,.047,.145,window,'Display cassa');
- box(register.x+.19,1.371,4.997,.15,.056,.091,ivory,'Scontrino');
- for(let i=-1;i<=1;i++)for(let j=0;j<3;j++)box(register.x+i*.118,1.382,5.02+j*.042,.085,.027,.03,black,'Tasto cassa');
- box(14.55,1.13,5.08,1.91,.094,.72,black,'Vetrina base');
- box(14.55,1.43,5.08,1.91,.49,.69,glass,'Vetrina vetro');
- for(const k of [-1,1]){box(14.55+k*.965,1.39,5.08,.04,.5,.75,metal);box(14.55,1.68,5.08+k*.354,1.99,.045,.04,metal);}
+ // Close off the small staff-only area past the counter, without placing props along the rear wall.
+ collision(23.48,.76,2.23,11.55,'Zona personale dietro al bancone');
+ box(22.27,1.24,2.40,.64,.33,1.53,metal,'Macchina espresso');
+ box(22.20,1.446,2.40,.57,.12,1.15,black,'Gruppo macchina');
+ box(22.18,1.514,2.44,.15,.043,1.08,trim,'Vassoio macchina');
+ for(const k of [-1,1]){box(21.86,1.29,2.40+k*.31,.16,.12,.16,black,'Braccetto');cylinder(22.30,1.562,2.40+k*.30,.23,.09,ivory,'Tazzina macchina');}
+ box(22.31,1.19,3.33,.28,.22,.29,black,'Macina');
+ cylinder(22.31,1.44,3.33,.27,.25,coffee,'Tramoggia');
+ box(21.88,1.18,register.z,.55,.19,.76,black,'Cassetto cassa');
+ box(21.98,1.31,register.z,.40,.12,.63,metal,'Cassa');
+ box(22.08,1.392,register.z,.15,.047,.55,window,'Display cassa');
+ box(21.72,1.371,register.z-.17,.057,.056,.14,ivory,'Scontrino');
+ for(let i=-1;i<=1;i++)for(let j=0;j<3;j++)box(21.78+j*.041,1.382,register.z+i*.118,.042,.026,.084,black,'Tasto cassa');
+ box(22.01,1.13,.53,.76,.094,1.70,black,'Vetrina base');
+ box(22.01,1.43,.53,.74,.49,1.69,glass,'Vetrina vetro');
+ for(const k of [-1,1]){box(22.01,1.39,.53+k*.845,.75,.5,.04,metal);box(22.01+k*.355,1.68,.53,.045,.03,1.76,metal);}
  function cornetto(x,y,z,m=pastry,parent=null){
   cylinder(x,y,z,.189,.054,m,'Cornetto centro',parent,8);
   const a=box(x-.078,y,z+.04,.10,.045,.066,m,'Cornetto punta',parent),b=box(x+.079,y,z+.04,.10,.045,.066,m,'Cornetto punta',parent);
   a.rotation.y=-.44;b.rotation.y=.44;
  }
- for(let i=0;i<4;i++){cornetto(13.92+i*.39,1.215,4.91);cornetto(13.92+i*.39,1.215,5.25);}
+ for(let i=0;i<4;i++){cornetto(21.86,1.215,-.04+i*.37);cornetto(22.17,1.215,-.04+i*.37);}
  function cup(x,y,z,parent=null){
   cylinder(x,y-.009,z,.252,.035,ivory,'Piattino',parent);
   cylinder(x,y+.051,z,.133,.122,ivory,'Tazzina',parent);
@@ -176,11 +184,11 @@ export function createAurora(B,scene,{createPatron}={}){
   box(x+.079,y+.046,z,.055,.05,.039,ivory,'Manico',parent);
  }
  const trayModel=new B.TransformNode('Servizio di Ignazio',scene);trayModel.parent=root;
- trayModel.position.set(register.x+.73,1.13,4.82);
+ trayModel.position.set(21.91,1.13,-2.36);trayModel.rotation.y=Math.PI/2;
  box(0,.028,0,1,.045,.42,metal,'Vassoio ordinazione',trayModel);
  cup(-.25,.08,0,trayModel);cylinder(.19,.092,0,.29,.027,ivory,'Piatto',trayModel);cornetto(.19,.124,.01,pastry,trayModel);
  trayModel.setEnabled(false);
- for(let i=0;i<7;i++)cylinder(17.60+i*.20,1.162,5.18,.16,.115,i%2?ivory:metal,'Bicchiere');
+ for(let i=0;i<5;i++)cylinder(22.31,1.162,.24+i*.16,.16,.115,i%2?ivory:metal,'Bicchiere');
  const menuTex=tex('Aurora · lavagna',512,128,(c,w,h)=>{
   c.fillStyle='#333432';c.fillRect(0,0,w,h);c.lineWidth=5;c.strokeStyle='#7d796c';c.strokeRect(4,4,w-8,h-8);
   c.fillStyle='#dbcda6';c.textAlign='center';c.font='bold 34px Georgia';c.fillText('CAFFÈ AURORA',w/2,43);
@@ -188,8 +196,16 @@ export function createAurora(B,scene,{createPatron}={}){
   c.fillStyle='#a9a290';c.fillRect(74,94,w-148,2);
  });
  const menuMat=mat('Aurora · insegna','#ffffff','#3f3b31',menuTex);menuMat.backFaceCulling=false;
- const banner=B.MeshBuilder.CreatePlane('Insegna Aurora al bancone',{width:4.96,height:1.24,sideOrientation:B.Mesh.DOUBLESIDE},scene);banner.position.set(14.56,2.01,6.397);add(banner,menuMat);
- const menuTop=B.MeshBuilder.CreateGround('Scritta Aurora dall’alto',{width:4.55,height:.9},scene);menuTop.position.set(14.57,1.36,5.91);add(menuTop,menuMat);
+ // Caffè lettering is flush wall dressing; checkout signage lives at the side counter.
+ const banner=B.MeshBuilder.CreatePlane('Insegna Aurora dipinta sulla parete',{width:4.96,height:1.24,sideOrientation:B.Mesh.DOUBLESIDE},scene);banner.position.set(11.62,2.03,6.405);add(banner,menuMat);
+ const signTex=tex('Aurora · Cassa a destra',256,96,(c,w,h)=>{
+  c.fillStyle='#322720';c.fillRect(0,0,w,h);c.lineWidth=7;c.strokeStyle='#c9a768';c.strokeRect(4,4,w-8,h-8);
+  c.fillStyle='#fae1ab';c.textAlign='center';c.font='bold 42px monospace';c.fillText('CASSA',w/2,63);
+ });
+ const signMat=mat('Aurora · cartello cassa','#ffffff','#5b462a',signTex);signMat.backFaceCulling=false;
+ const checkoutSign=B.MeshBuilder.CreatePlane('Cassa all’estrema destra',{width:1.64,height:.58,sideOrientation:B.Mesh.DOUBLESIDE},scene);
+ checkoutSign.position.set(21.54,2.30,-1.43);add(checkoutSign,signMat);
+ box(22.15,1.66,-1.48,.055,.99,.055,metal,'Piantana cartello cassa');
  // Tables at the edges retain an open center lane and a separate way back to the door.
  function table(x,z,large=false,seated=null){
   const side=large?1.39:1.17;
@@ -209,22 +225,18 @@ export function createAurora(B,scene,{createPatron}={}){
   }
   cup(x-.23,.8,z+.11);cylinder(x+.16,.805,z-.14,.33,.035,ivory,'Piatto tavolo');cornetto(x+.16,.843,z-.14);
  }
- table(-1.52,-.37,false,TABLE_CROWD.slice(0,2));table(-3.06,2.84,false,TABLE_CROWD.slice(2));table(-4.72,4.14);
+ table(-1.52,-.37,false,TABLE_CROWD.slice(0,2));table(-3.06,2.84,false,TABLE_CROWD.slice(2));
  table(4.79,-3.25,true);table(4.87,-.54);
- for(const x of [-5.80,5.83,19.83]){
-  box(x,.25,5.84,.65,.49,.74,border,'Credenza laterale');
-  box(x,.531,5.84,.75,.095,.81,cane,'Top credenza');
- }
- for(const row of [{x:2.32,z:2.72},{x:8.40,z:2.73},{x:13.68,z:2.86},{x:17.81,z:1.84}]){
+ for(const row of [{x:2.32,z:2.72},{x:8.40,z:2.73},{x:12.68,z:2.86}]){
   flat(row.x,row.z,.35,.37,shade,.032);cylinder(row.x,.40,row.z,.073,.79,metal,'Paletto coda');
   cylinder(row.x,.023,row.z,.33,.045,black,'Base paletto');
   cylinder(row.x,.807,row.z,.128,.10,amber,'Testa paletto');
   collision(row.x,row.z,.24,.24,'Paletto');
  }
- for(let x=2;x<=16.0;x+=.60)flat(x,2.87,.34,.055,amber,.027);
- for(let x=.60;x<=17.6;x+=.51)flat(x,-2.62,.29,.043,trim,.027);
- for(const x of [3.1,7.7]){flat(x,5.87,2.3,.47,shade,.027);box(x,1.75,6.395,2.3,1.4,.09,window,'Vetro opaco Aurora');box(x,1.02,6.332,2.48,.10,.26,trim,'Davanzale Aurora');box(x,1.75,6.33,.06,1.4,.05,border,'Montante');}
- for(const x of [4.1,9.3,14.4]){const a=box(x,.031,-1.89,.36,.017,.065,softGold,'Freccia pavimento destra');a.rotation.y=.54;const b=box(x,.032,-2.08,.36,.017,.065,softGold,'Freccia pavimento destra');b.rotation.y=-.54;}
+ for(let x=2;x<=13.8;x+=.60)flat(x,2.87,.34,.055,amber,.027);
+ for(let x=.60;x<=20.0;x+=.51)flat(x,-2.62,.29,.043,trim,.027);
+ for(const x of [3.1,7.7,17.4]){box(x,1.75,6.399,2.3,1.4,.064,window,'Vetro opaco Aurora a filo parete');box(x,1.75,6.364,.06,1.4,.019,border,'Montante');}
+ for(const x of [4.1,9.3,14.4,18.75]){const a=box(x,.031,-1.89,.36,.017,.065,softGold,'Freccia pavimento destra');a.rotation.y=.54;const b=box(x,.032,-2.08,.36,.017,.065,softGold,'Freccia pavimento destra');b.rotation.y=-.54;}
  const ring=(x,z)=>{
   const o=B.MeshBuilder.CreateTorus('Segno interazione Aurora',{diameter:1.06,thickness:.039,tessellation:30},scene);
   o.position.set(x,.04,z);o.material=softGold;o.parent=root;o.isPickable=false;return o;
@@ -241,22 +253,47 @@ export function createAurora(B,scene,{createPatron}={}){
   if(merged){merged.material=m;merged.parent=root;merged.isPickable=false;}
  }
 
- const cast=createAuroraCast(B,scene);
+ const cast=createAuroraCast(B,scene,atlas);
  const keys=cast.roster?.map((row,i)=>typeof row==='string'?row:row.id??i)??[];
- function handle(i){
+ function handle(i,variation=0){
   const id=typeof i==='string'?i:keys[i]??i;
-  const h=(createPatron??cast.make)(id);
+  const h=(createPatron??cast.make)(id,variation);
   if(h?.mesh)h.mesh.parent=root;
   return h;
  }
  const queues=['giornale','pendolare','operaio','signora','sportivo','studentessa','artigiana','impiegato','turista','corriere'];
- const crowd=ROWS.map((p,i)=>({i,id:queues[i],art:handle(queues[i]),spawn:p,pos:{...p},heading:AXIS,
+ const crowd=ROWS.map((p,i)=>({i,id:queues[i%queues.length],art:handle(queues[i%queues.length],Math.floor(i/queues.length)),spawn:p,pos:{...p},heading:AXIS,
    hold:0,turn:0,phase:'queue',sway:(i*.812+1)%1,move:false,nudge:null,wait:2.4+i*1.35,rejoin:0}));
  const tables=TABLE_CROWD.map(p=>({id:p.id,art:handle(p.id),x:p.x,z:p.z,side:p.side}));
- const staff=[{id:'barista',art:handle('barista'),x:16.67,z:5.72},{id:'cameriera',art:handle('cameriera'),x:11.60,z:5.76}];
+ const staff=[{id:'barista',art:handle('barista'),x:22.98,z:-1.55},{id:'cameriera',art:handle('cameriera'),x:23.15,z:2.27}];
  let clock=0,phase='queue',asked=false,collectAt=Infinity,finishAt=Infinity,burst=null,served=0,notice=null,asideAt=2.2,madeRoom=false,attackAt=0;
  const spoken=new Set(),actors=new Map();
- let players=[];
+ let players=[],rivalAt=0,rivals=null,rivalHits=0;
+ function crowdRivalry(focus,activeEnd){
+  if(!activeEnd){rivals=null;return;}
+  if(rivals){
+   const {a,b,at}=rivals;
+   if(!active(a)||!rivals.hit&&!active(b)){rivals=null;return;}
+   if(clock>=at+.26&&!rivals.hit){
+    rivals.hit=true;
+    if(distance(a.pos,b.pos)<1.70&&startle(b,a.pos,.93)){
+      b.hitMove='punch';rivalHits++;
+      burst={x:b.pos.x,z:b.pos.z,start:clock};
+    }
+   }
+   if(clock>at+.51)rivals=null;
+   return;
+  }
+  if(clock<rivalAt)return;
+  rivalAt=clock+1.18;
+  const pool=crowd.filter(n=>n.anchorX>15.1&&active(n)&&n.intent==='ambient'&&distance(n.pos,focus)<5.2);
+  if(!pool.length)return;
+  const start=Math.floor(clock*1.6)%pool.length;
+  for(let i=0;i<pool.length;i++){
+   const a=pool[(start+i)%pool.length],b=pool.find(k=>k!==a&&distance(a.pos,k.pos)<1.5);
+   if(b){rivals={a,b,at:clock,hit:false};break;}
+  }
+ }
  const staticClear=(x,z,r=.15)=>x>bounds.minX+r&&x<bounds.maxX-r&&z>bounds.minZ+r&&z<bounds.maxZ-r&&!solids.some(b=>overlap(x,z,b,r));
  const actorFor=id=>{if(!actors.has(id))actors.set(id,{readyAt:0,lastAt:-99,combo:0,immuneUntil:0});return actors.get(id);};
  const normalize=h=>{const d=Math.hypot(h?.x||0,h?.z||0);return d>.001?{x:h.x/d,z:h.z/d}:{x:1,z:0};};
@@ -294,7 +331,7 @@ export function createAurora(B,scene,{createPatron}={}){
   return true;
  }
  function reset(){
-  clock=0;phase='queue';asked=false;collectAt=Infinity;finishAt=Infinity;burst=null;served=0;notice=null;asideAt=2.2;madeRoom=false;attackAt=0;spoken.clear();actors.clear();players=[];
+  clock=0;phase='queue';asked=false;collectAt=Infinity;finishAt=Infinity;burst=null;served=0;notice=null;asideAt=2.2;madeRoom=false;attackAt=0;spoken.clear();actors.clear();players=[];rivalAt=0;rivals=null;rivalHits=0;
   for(const n of crowd){
    n.pos={...n.spawn};n.heading=AXIS;n.hold=n.turn=0;n.phase='queue';n.nudge=null;n.wait=6+n.i*1.72;n.rejoin=0;
    n.intent='ambient';n.hitMove=null;n.until=0;n.nextAttack=2.9+n.i*.41;n.anchorX=n.spawn.x;n.exitLeg=0;
@@ -306,9 +343,9 @@ export function createAurora(B,scene,{createPatron}={}){
   for(const accent of accents)accent.setEnabled(false);
  }
  function canStand(x,z){
-  return staticClear(x,z)&&!crowd.some(n=>n.phase!=='gone'&&n.rejoin<=0&&distance(n.pos,{x,z})<WIDTH);
+  return staticClear(x,z)&&(phase!=='queue'||!crowd.some(n=>n.phase!=='gone'&&n.rejoin<=0&&distance(n.pos,{x,z})<WIDTH));
  }
- const atRegister=p=>p&&distance(p,register)<1.50;
+ const atRegister=p=>p&&p.x>=register.x-1.10&&p.x<=register.x+.55&&Math.abs(p.z-register.z)<1.14;
  const atExit=p=>p&&distance(p,exit)<.96;
  const nearFight=p=>crowd.some(n=>hittable(n)&&distance(n.pos,p)<2.22);
  function context(p){
@@ -320,7 +357,7 @@ export function createAurora(B,scene,{createPatron}={}){
    return clock>=collectAt?{kind:'collect',label:'Ritira',hint:'A / E · Ritira il caffè e il cornetto'}:{kind:'wait',label:'Attendi',hint:'Il barista sta preparando la colazione.'};
   }
   if(atRegister(p))return {kind:'order',label:'Ordina',hint:'A / E · Ordina al bancone'};
-  if(nearFight(p))return {kind:'fight',label:'Cassa →',hint:'A · Pugno | B · Calcio | A+B · Presa'};
+  if(nearFight(p))return {kind:'fight',label:'Cassa →',hint:p.x>SURGE_X?'Calca alla cassa · B per aprire un varco':'A · Pugno | B · Calcio | A+B · Presa'};
   return {kind:'approach',label:'Cassa →',hint:'Raggiungi la cassa a destra.'};
  }
  function act(p){
@@ -374,17 +411,24 @@ export function createAurora(B,scene,{createPatron}={}){
   registerRing.setEnabled(phase==='queue'||phase==='ordered');
   registerRing.scaling.set(.94+Math.sin(clock*4)*.06,1,.94+Math.sin(clock*4)*.06);
   exitRing.scaling.set(.98+Math.sin(clock*4)*.10,1,.98+Math.sin(clock*4)*.10);
+  const packed=phase==='queue'&&players.some(q=>q.x>SURGE_X);
+  crowdRivalry(actPos,packed);
   let committed=crowd.filter(n=>n.intent==='tell'&&n.phase==='queue'&&n.rejoin<=0).length;
   for(const n of crowd){
    const tell=tells[n.i];tell.setEnabled(false);
    if(n.phase==='gone')continue;
    n.hold=Math.max(0,n.hold-dt);n.turn=Math.max(0,n.turn-dt);n.rejoin=Math.max(0,n.rejoin-dt);
    const target=closest(n),d=distance(n.pos,target);
-   let moving=false,pose=n.turn>0?'startle':(Math.sin(clock*2.9+n.i*1.17)>.68?'talk':'idle');
+   let moving=false,jumpY=0,pose=n.turn>0?'startle':(Math.sin(clock*2.9+n.i*1.17)>.68?'talk':'idle');
    if(n.rejoin>0&&n.nudge){
     moving=move(n,n.nudge,dt,n.hold>0?3.7:.68,target);
     if(n.turn>0&&n.hitMove)pose=n.hitMove==='grapple'?'down':'recoil';
     else if(n.hitMove&&n.hold>0)pose='recover';
+   }else if(rivals?.a===n||rivals?.b===n){
+    const partner=rivals.a===n?rivals.b:rivals.a,age=clock-rivals.at;
+    n.heading=toward(n.pos,partner.pos);
+    if(rivals.a===n){pose=age<.26?'windup':'shove';jumpY=.13*Math.sin(Math.PI*Math.min(1,age/.46));}
+    else pose='windup';
    }else if(n.phase==='walkout'){
     const path=[{x:n.spawn.x+1.12,z:3.85},{x:n.spawn.x+1.12,z:-3.86},{x:-1.45,z:-4.38},{x:-2.47,z:-4.47}];
     const q=path[n.exitLeg];moving=move(n,q,dt,1.27,target);
@@ -404,7 +448,7 @@ export function createAurora(B,scene,{createPatron}={}){
     if(n.intent==='tell'){
      let locked=players.find(q=>(q.actorId??'p1')===n.targetActor);
      if(!locked||clock>=n.until){
-      committed--;pose='shove';n.intent='recover';n.until=clock+.65;n.nextAttack=clock+2.55+n.i%3*.26;
+      committed--;pose='shove';n.intent='recover';n.until=clock+.65;n.nextAttack=clock+(packed?1.95:2.55)+n.i%3*.26;
       const front=locked&&((locked.x-n.pos.x)*n.heading.x+(locked.z-n.pos.z)*n.heading.z)>.02;
       if(front&&distance(locked,n.pos)<1.07&&Math.abs(locked.z-n.pos.z)<.67){
        const hitActor=actorFor(n.targetActor);
@@ -414,34 +458,36 @@ export function createAurora(B,scene,{createPatron}={}){
        }
       }
      }else{
-      pose='startle';tell.setEnabled(true);tell.position.set(n.pos.x,.04,n.pos.z);
+      pose='windup';tell.setEnabled(true);tell.position.set(n.pos.x,.04,n.pos.z);
       const pulse=.59+(.44-n.until+clock)*.52+Math.sin(clock*18)*.09;
       tell.scaling.set(pulse,1,pulse);
      }
-    }else if(n.intent!=='recover'&&target&&d<3.0&&target.x>1.3&&Math.abs(n.anchorX-target.x)<3.15&&target.x<15.85){
+    }else if(n.intent!=='recover'&&target&&d<(packed?3.7:3.0)&&target.x>1.3&&Math.abs(n.anchorX-target.x)<(packed?3.90:3.15)&&target.x<register.x+.25){
      const dir=n.i%2?1:-1;
+     const jumping=packed&&n.i%5===1&&(clock+n.i*.41)%3.8<.38&&d>.82;
+     if(jumping){jumpY=.29*Math.sin(Math.PI*((clock+n.i*.41)%3.8)/.38);pose='jump';}
      const goal={x:target.x+(n.pos.x<target.x?-.70:.70),z:target.z+dir*(n.i%3===0?.73:.24)};
-     if(clock>=n.nextAttack&&clock>=attackAt&&committed<2&&d<1.10&&Math.abs(n.pos.z-target.z)<.59){
-      n.intent='tell';n.until=clock+.45;n.targetActor=target.actorId??'p1';n.heading=toward(n.pos,target);
-      committed++;attackAt=clock+.31;pose='startle';
+     if(clock>=n.nextAttack&&clock>=attackAt&&committed<(packed?3:2)&&d<1.10&&Math.abs(n.pos.z-target.z)<.59){
+      n.intent='tell';n.until=clock+(packed?.42:.45);n.targetActor=target.actorId??'p1';n.heading=toward(n.pos,target);
+      committed++;attackAt=clock+(packed?.19:.31);pose='startle';
      }else if(d>.64){
-      moving=move(n,goal,dt,1.14,target);
+      moving=move(n,goal,dt,packed?1.35:1.14,target);
      }
     }else if(n.intent!=='recover'){
      const sway=.10*Math.sin(clock*1.5+n.i*.62);
      const goal={x:n.spawn.x+sway,z:n.spawn.z+.07*Math.cos(clock*1.7+n.i)};
      moving=move(n,goal,dt,.78,target);
-     if(clock>=n.wait&&(!target||d>3.1)&&n.i%4===0&&n.i!==0){
+     if(clock>=n.wait&&(!target||d>3.1)&&n.i<7&&n.i%4===0&&n.i!==0){
       n.phase='walkout';n.exitLeg=0;n.until=clock+3.8;
      }
     }
    }
    if(!moving&&n.turn>0&&target)n.heading=toward(n.pos,target);
-   n.art?.update(n.pos,n.heading,moving,pose);
+   n.art?.update(jumpY?{...n.pos,y:jumpY}:n.pos,n.heading,moving,pose);
   }
   for(const [i,n] of staff.entries()){
    const q={x:n.x+Math.sin(clock*(i===0?1.1:1.6))*(i===0?.12:.29),z:n.z};
-   n.art?.update(q,{x:Math.sin(clock*2+i)*.37,z:-1},i===1,'work');
+   n.art?.update(q,{x:-1,z:Math.sin(clock*2+i)*.25},i===1,'work');
   }
   for(const [i,n] of tables.entries())n.art?.update({x:n.x,z:n.z},{x:-n.side,z:-.17},false,Math.sin(clock*.84+i*2.9)>.64?'sip-seated':'sit');
   for(const [i,o] of accents.entries()){
@@ -462,7 +508,7 @@ export function createAurora(B,scene,{createPatron}={}){
   }
   return null;
  }
- function state(){return {phase,asked,served,madeRoom,seated:tables.length,staff:staff.length,cooldown:Math.max(0,(actors.get('p1')?.readyAt??0)-clock),tray:phase==='ordered'&&clock>=collectAt,queue:crowd.filter(n=>n.phase!=='gone').map(n=>({x:n.pos.x,z:n.pos.z,pose:n.intent==='tell'?'tell':n.turn?'startle':n.phase}))};}
+ function state(){return {phase,asked,served,madeRoom,seated:tables.length,staff:staff.length,rivalHits,art:crowd[0]?.art?.mesh?.metadata?.art??'unknown',cooldown:Math.max(0,(actors.get('p1')?.readyAt??0)-clock),tray:phase==='ordered'&&clock>=collectAt,queue:crowd.filter(n=>n.phase!=='gone').map(n=>({x:n.pos.x,z:n.pos.z,pose:n.intent==='tell'?'tell':n.turn?'startle':n.phase}))};}
  reset();
  return {root,spawn,bounds,solids,register,exit,update,canStand,context,act,attack,kungFu,reset,state};
 }
