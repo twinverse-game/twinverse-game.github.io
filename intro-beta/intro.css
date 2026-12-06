@@ -133,3 +133,48 @@ body[data-intro-state=cafe] #caption{border-left-color:#c49c64}
 #cafe-goal span{font-size:.52rem;letter-spacing:.1em;color:#e3c28a}
 #cafe-goal strong{font-size:.70rem;font-weight:650}
 @media(min-width:700px){#cafe-goal{top:54px;left:12px;padding:6px 12px}}
+
+/* TwinVerse arcade overlay: neutral charcoal with an electric-violet accent. */
+:root{--arcade-violet:#e277ec;--arcade-edge:#8f699e;--arcade-ground:#1c1926f5}
+#hud{align-items:flex-start}
+#player-hud{display:flex;align-items:center;gap:7px;min-width:0;padding:4px 8px 4px 4px;background:var(--arcade-ground);border:1px solid var(--arcade-edge);box-shadow:2px 3px 0 #090810bd;line-height:1;color:#f1eef2}
+.arcade-face{display:block;width:40px;height:40px;flex:none;box-sizing:border-box;background-color:#292334;background-size:100% 100%;background-repeat:no-repeat;border:1px solid #aa83b4;border-radius:4px;image-rendering:pixelated}
+.ignazio-face{background-image:url('../demo-6/assets/dialogue-faces-r1.webp');background-size:400% 200%;background-position:0 0}
+.ignazio-face.talking{animation:arcade-talk 1.65s steps(1,end) 1}
+@keyframes arcade-talk{0%,14%,34%,63%,83%,100%{background-position-x:0}7%,42%,76%{background-position-x:33.333%}23%,55%,94%{background-position-x:66.667%}49%,70%{background-position-x:100%}}
+.player-status{width:clamp(72px,18vw,138px);display:grid;gap:4px}
+.player-name{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font:800 clamp(9px,2.4vw,14px)/1 monospace;letter-spacing:.045em}
+#health-value{font-size:.85em;color:#eac8ef;font-variant-numeric:tabular-nums}
+#health-meter{height:8px;overflow:hidden;border:1px solid #83778a;background:#382d42;box-shadow:0 1px 0 #090810}
+#health-fill{display:block;width:100%;height:100%;background:linear-gradient(#f5a8ff 0 32%,#d05ae1 33% 79%,#8d409e 80%);transition:width 150ms ease-out}
+#player-hud[data-low=true] #health-fill{background:linear-gradient(#ffd7e0,#ea6084 63%,#ae3f61)}
+#life-gems{display:flex;gap:5px;height:10px;align-items:center;padding-left:1px}
+#life-gems i{position:relative;width:10px;height:9px;display:block}
+#life-gems i::before,#life-gems i::after{content:'';position:absolute;inset:0;background:#f0eef2;clip-path:polygon(0 50%,50% 0,50% 100%)}
+#life-gems i::after{background:#a5a1ab;clip-path:polygon(50% 0,100% 50%,50% 100%)}
+#life-gems i[data-full=false]:not(.lost){opacity:.22}
+#life-gems i.lost{opacity:.22;animation:gem-loss .52s ease-out}
+#life-gems i.lost::before{animation:gem-break-left .52s ease-out}
+#life-gems i.lost::after{animation:gem-break-right .52s ease-out}
+@keyframes gem-loss{from{opacity:1}to{opacity:.22}}@keyframes gem-break-left{45%{transform:translate(-3px,-2px)}}@keyframes gem-break-right{45%{transform:translate(3px,2px)}}
+#hud .toolbox{flex:none}
+#mini,#cafe-goal{top:64px}
+#caption{display:flex;gap:9px;align-items:center;text-align:left;background:var(--arcade-ground);border:1px solid #7f7789;border-left:3px solid #aaa2b0;box-shadow:2px 4px 0 #0b0810b8;padding:8px 11px;line-height:1.28}
+#caption.spoken,body[data-intro-state=cafe] #caption.spoken{border-left-color:var(--arcade-violet)}
+body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
+#caption-name{display:block;margin-bottom:3px;color:#edbbf1;text-transform:uppercase;letter-spacing:.09em;font:800 10px/1.1 monospace}
+#arcade-go{position:absolute;z-index:7;display:flex;align-items:center;gap:4px;top:44%;right:9px;color:#fff4fb;pointer-events:none;padding:4px 7px;background:#1f1426ed;border:2px solid #eb81f0;box-shadow:2px 3px 0 #0e0a13;animation:arcade-go .94s steps(1,end) infinite}
+#arcade-go b{font:1000 italic clamp(15px,4.4vw,25px)/1 monospace;letter-spacing:-.08em;text-shadow:2px 2px #8e387f}
+#arcade-go svg{width:21px;height:17px;fill:#f4a6f4;transform:rotate(var(--go-angle,0deg))}
+#arcade-go:is([data-dir="3"],[data-dir="4"],[data-dir="5"]){right:auto;left:9px;flex-direction:row-reverse}
+@keyframes arcade-go{0%,100%{opacity:1;transform:translateX(0)}40%{opacity:.28;transform:translateX(2px)}}
+@media(max-width:400px){#hud{gap:4px}#hud #chapter{font-size:clamp(7px,2vw,9px);padding-inline:5px}#hud .toolbox button{font-size:10px;padding-inline:5px}}
+@media(prefers-reduced-motion:reduce){#arcade-go,.ignazio-face.talking,#life-gems i.lost,#life-gems i.lost::before,#life-gems i.lost::after{animation:none}#health-fill{transition:none}}
+#controls #action{background:linear-gradient(145deg,#fa9adc 0%,#d738a1 52%,#9f196f 100%);border-color:#81145e;color:#26051b}
+#controls #actionB{background:linear-gradient(145deg,#5b5c62 0%,#3f4047 55%,#292a30 100%);border-color:#24242b;color:#f5f2f6}
+#controls #action small,#controls #actionB small{color:inherit}
+#controls .console-buttons>div{color:#34343b}
+#controls .console-buttons>div:last-child{color:#72134f}
+#frame-mark span:first-child{color:#3f4047;text-shadow:0 1px 0 #e1e1dc}
+#frame-mark span+span{color:#ce3199;text-shadow:0 1px 0 #fbc0e9}
+#controls #action:focus-visible,#controls #actionB:focus-visible{outline-color:#ab267f}

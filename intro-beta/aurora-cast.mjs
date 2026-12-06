@@ -255,7 +255,7 @@ export function createAuroraCast(B,scene,bundle=null){
    mesh.metadata={id:profile,archetype:v.archetype,heading:dir,frame,pose:chosen,role:v.role,height:1.27*v.height,walkSource:chosen==='walk'?(dir===4?'front':[0,1,7].includes(dir)?'rear':'side'):null,art:bundle?.walk?'r26-walk':bundle?.poses?'r25-poses':bundle?.idle?'r24-atlas':'fallback'};
   }
   update({x:0,z:0},{x:0,z:1});setEnabled(false);
-  return {mesh,update,setEnabled,dispose(){mesh.dispose(false,true);}};
+  return {mesh,update,setEnabled,speaker:{id:profile,name:v.name,archetype:v.archetype,variant},dispose(){mesh.dispose(false,true);}};
  }
  return {make,roster:auroraRoster};
 }

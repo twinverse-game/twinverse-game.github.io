@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r23">
+<link rel="stylesheet" href="./intro.css?v=r28">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -18,7 +18,13 @@
     <div id="fade" aria-hidden="true"></div>
     <div id="lids" aria-hidden="true"><div></div><div></div></div>
     <header id="hud" hidden>
-     <div class="brand">TWINVERSE<span>INTRO / BETA</span></div>
+     <aside id="player-hud" hidden aria-label="Stato di Ignazio">
+      <span class="arcade-face ignazio-face" aria-hidden="true"></span>
+      <div class="player-status"><div class="player-name"><strong>IGNAZIO</strong><span id="health-value" aria-hidden="true">100</span></div>
+       <div id="health-meter" role="progressbar" aria-label="Salute di Ignazio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="health-fill"></span></div>
+       <div id="life-gems" role="img" aria-label="3 vite su 3"><i data-full="true"></i><i data-full="true"></i><i data-full="true"></i></div>
+      </div>
+     </aside>
      <div id="chapter">01 / IL RISVEGLIO</div>
      <div class="toolbox"><button id="sound" type="button" aria-pressed="false" title="Audio">Audio: sì</button><button id="pause" type="button" title="Pausa">Pausa</button></div>
     </header>
@@ -26,7 +32,8 @@
      <canvas id="map" width="160" height="128"></canvas><p id="distance"></p>
     </aside>
     <div id="cafe-goal" hidden><span>OBIETTIVO</span><strong>Raggiungi la cassa →</strong></div>
-    <div id="caption" role="status" hidden></div>
+    <div id="arcade-go" hidden aria-hidden="true"><b>GO!</b><svg viewBox="0 0 30 24" aria-hidden="true"><path d="M1 7h15V1h5v4h4v4h4v6h-4v4h-4v4h-5v-6H1z"/></svg></div>
+    <div id="caption" role="status" hidden><span id="caption-face" class="arcade-face" hidden aria-hidden="true"></span><div><strong id="caption-name" hidden></strong><span id="caption-words"></span></div></div>
     <div id="hint" role="status" hidden></div>
     <div id="spots" aria-hidden="true"></div>
     <section id="start" class="screen" aria-label="Menu introduttivo">
@@ -43,6 +50,7 @@
     <section id="modal" class="screen compact" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
      <div class="panel"><div id="modalTag" class="eyebrow">DETTAGLIO</div><h2 id="modalTitle"></h2><p id="modalText"></p><button id="modalClose" class="primary" type="button">Torna</button></div>
     </section>
+    <section id="defeat" class="screen compact" aria-label="Partita terminata" hidden><div class="panel"><div class="eyebrow">TWINVERSE / 0 VITE</div><h2>Game over</h2><button id="retry-checkpoint" class="primary" type="button">Riprova dal checkpoint</button></div></section>
     <section id="finish" class="screen compact" aria-label="Fine della sequenza" hidden>
      <div class="panel"><div class="eyebrow">PROLOGO / FINE DELLA SEQUENZA GIOCABILE</div><h2>Non era una mattina come le altre.</h2><p>La scena successiva comincia qui.</p><div class="finish-actions"><button id="restart" class="primary" type="button">Rigioca l’introduzione</button><a class="quiet" href="../demo-6/">Apri la Demo 6 ↗</a></div></div>
     </section>
@@ -107,7 +115,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r27').catch(blocked);
+import('./intro.mjs?v=r28').catch(blocked);
 </script>
 </body>
 </html>

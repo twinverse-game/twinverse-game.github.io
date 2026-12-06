@@ -1,5 +1,5 @@
 /** Caffè Aurora, a horizontal arcade interior and non-injurious crowd encounter. */
-import {createAuroraCast} from './aurora-cast.mjs?v=r26';
+import {createAuroraCast} from './aurora-cast.mjs?v=r28';
 const bounds=Object.freeze({minX:-6.30,maxX:24.50,minZ:-4.98,maxZ:6.45});
 const spawn=Object.freeze({x:-2.45,z:-3.85});
 const register=Object.freeze({x:20.80,z:-1.55});
@@ -474,7 +474,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  }
  function act(p){
   const where=context(p).kind;
-  if(where==='exit'){phase='done';return {kind:'exit',caption:'«Finalmente. Adesso sì che può cominciare la giornata.»',finish:true};}
+  if(where==='exit'){phase='done';return {kind:'exit',caption:'«Finalmente. Adesso sì che può cominciare la giornata.»',speaker:{id:'ignazio',name:'Ignazio'},finish:true};}
   if(where==='order'){
    phase='ordered';collectAt=clock+.78;
    return {kind:'order',caption:'Ignazio: «Un caffè e un cornetto, per favore.»'};
@@ -483,7 +483,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
    phase='eating';finishAt=clock+1.50;trayModel.setEnabled(false);evacuate();
    return {kind:'collect',caption:'Il barista gli passa il vassoio. Alle sue spalle, le sedie strisciano.'};
   }
-  if(where==='wait')return {kind:'wait',caption:'Un attimo, il caffè sta salendo.'};
+  if(where==='wait')return {kind:'wait',caption:'«Un attimo, il caffè sta salendo.»',speaker:staff[0].art?.speaker};
   return null;
  }
  function attack(p,{move='kick',heading,actorId=p?.actorId??'p1'}={}){
@@ -516,7 +516,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
   let cue=null;
   if(phase==='ordered'&&clock>=collectAt){
    if(!trayModel.isEnabled(true))trayModel.setEnabled(true);
-   if(notice!=='tray'){notice='tray';cue={kind:'tray',caption:'«Ecco qui!» Il vassoio è pronto.'};}
+   if(notice!=='tray'){notice='tray';cue={kind:'tray',caption:'«Ecco qui! Il vassoio è pronto.»',speaker:staff[0].art?.speaker};}
   }
   if(phase==='eating'&&clock>=finishAt){phase='served';exitRing.setEnabled(true);cue={kind:'served',caption:'Colazione fatta. Torna alla porta a sinistra.'};}
   registerRing.setEnabled(phase==='queue'||phase==='ordered');
@@ -629,13 +629,13 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
    o.scaling.x=1-age*1.93;
   }
   if(cue){asideAt=Math.max(asideAt,clock+2.3);return cue;}
-  if(!asked&&phase==='queue'&&players[0]?.x>1.4){asked=true;asideAt=Math.max(asideAt,clock+2.7);return {kind:'ask',caption:'Ignazio: «Scusate… vorrei solo un caffè.» Alcuni si voltano; gli altri tengono il posto.'};}
+  if(!asked&&phase==='queue'&&players[0]?.x>1.4){asked=true;asideAt=Math.max(asideAt,clock+2.7);return {kind:'ask',caption:'Ignazio: «Scusate… vorrei solo un caffè.»'};}
   if(players.length&&clock>=asideAt&&(phase==='queue'||phase==='served')&&!atRegister(actPos)&&!atExit(actPos)){
-   const choices=[...crowd.filter(n=>n.phase!=='gone'&&n.turn<=0).map(n=>({id:n.id,pos:n.pos})),
-     ...tables.map(n=>({id:n.id,pos:n})),...staff.map(n=>({id:n.id,pos:n}))];
+   const choices=[...crowd.filter(n=>n.phase!=='gone'&&n.turn<=0).map(n=>({id:n.id,pos:n.pos,speaker:n.art?.speaker})),
+     ...tables.map(n=>({id:n.id,pos:n,speaker:n.art?.speaker})),...staff.map(n=>({id:n.id,pos:n,speaker:n.art?.speaker}))];
    const q=choices.filter(n=>!spoken.has(n.id)&&ASIDES[n.id]&&distance(actPos,n.pos)<2.06)
     .sort((a,b)=>distance(a.pos,actPos)-distance(b.pos,actPos))[0];
-   if(q){spoken.add(q.id);asideAt=clock+4.4;return {kind:'aside',speaker:q.id,caption:ASIDES[q.id]};}
+   if(q){spoken.add(q.id);asideAt=clock+4.4;return {kind:'aside',speaker:q.speaker,caption:ASIDES[q.id]};}
   }
   return null;
  }
