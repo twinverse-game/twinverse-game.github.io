@@ -54,27 +54,92 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  const {params,stretcher}=tools;
  // All street-only billboards inherit the neighborhood visibility.
  // Their local pose is unchanged because the neighborhood root is untransformed.
- const outdoors=sprite=>{sprite.mesh.parent=town.root;return sprite;};
+ const overheadRoot=new B.TransformNode('Pedoni e soccorsi dall’alto',scene);overheadRoot.parent=town.root;
+ const outdoors=sprite=>{sprite.mesh.parent=overheadRoot;return sprite;};
  params.forEach(outdoors);outdoors(stretcher);
  let dispatch=null,nextTry=0,clock=0,active=false,lastHit=null,delivered=0;
  const toRoute=([a,b,offset,speed])=>({a:{x:a[0],z:a[1]},b:{x:b[0],z:b[1]},offset,speed});
  const quiet=WALKS.map(toRoute),aftermath=aftermathPaths.map(toRoute);
  let spots=quiet,riot=false,grace=0,roles=[];
  const pronePool=[];
+ const maxCombatHP=100,combatDamage={punch:25,shot:50};
+ let profiles={quiet:[],aftermath:[]};
+ const profile=()=>riot?'aftermath':'quiet';
+ function releaseProne(p){
+  if(!p.knockoutSprite)return;
+  p.knockoutSprite.setEnabled(false);pronePool.push(p.knockoutSprite);p.knockoutSprite=null;
+ }
+ function snapshot(){
+  return walkers.slice(0,spots.length).flatMap(p=>p.combatHP===maxCombatHP||p.state==='down'?[]:
+   [{id:p.id,hp:p.combatHP,...(p.state==='collapsed'?{pos:{...p.pos},heading:{...p.heading}}:{})}]);
+ }
+ function collapse(p){
+  fights.remove(p);p.state='collapsed';p.combatPose='down';p.sprite.setEnabled(false);
+  p.knockoutSprite??=pronePool.pop()??outdoors(tools.createProne());
+  p.knockoutSprite.update(p.pos,p.heading,false,p.variant);p.knockoutSprite.setEnabled(true);
+ }
+ const cleanPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?{x:p.x,z:p.z}:null;
+ function cleanProfile(list){
+  if(!Array.isArray(list))return [];
+  const out=new Map();
+  for(const entry of list){
+   if(!entry||!Number.isInteger(entry.id)||entry.id<0||!Number.isFinite(entry.hp))continue;
+   const hp=clamp(entry.hp,0,maxCombatHP);
+   if(hp===maxCombatHP)continue;
+   out.set(entry.id,{id:entry.id,hp,...(hp===0?{pos:cleanPoint(entry.pos),heading:cleanPoint(entry.heading)}:{})});
+  }
+  return [...out.values()];
+ }
+ function applyCombat(list){
+  for(const entry of list){
+   if(entry.id>=spots.length)continue;
+   const p=walkers[entry.id];
+   if(p.state!=='walk')continue;
+   p.combatHP=entry.hp;
+   if(p.combatHP===0){
+    if(entry.pos)p.pos={...entry.pos};
+    if(entry.heading)p.heading={...entry.heading};
+    collapse(p);
+   }
+  }
+ }
+ function saveCombat(){
+  if(active)profiles[profile()]=snapshot();
+  return {quiet:cleanProfile(profiles.quiet),aftermath:cleanProfile(profiles.aftermath)};
+ }
+ function restoreCombat(data){
+  profiles={quiet:cleanProfile(data?.quiet),aftermath:cleanProfile(data?.aftermath)};
+  if(!active)return;
+  for(const p of walkers.slice(0,spots.length)){
+   fights.remove(p);p.engaged=false;p.combatHP=maxCombatHP;
+   if(p.state!=='collapsed')continue;
+   releaseProne(p);p.state='walk';p.combatPose='idle';p.sprite.update(p.pos,p.heading,false,p.variant);p.sprite.setEnabled(true);
+  }
+  applyCombat(profiles[profile()]);
+ }
  const fights=createStreetEncounters({walkable,rng:streetRandom,onHit:p=>onCounter?.(p)});
  function streetAction(kind,pos,heading){
   if(!active)return null;
   const who=fights.find(walkers.slice(0,spots.length),pos,heading,kind);
-  const event=fights.trigger(who,pos,kind,riot&&who?roles[who.id]:undefined);
-  if(riot&&who)who.engaged=true;
-  if(event)onStreetFeedback?.(event,who);
+  if(!who)return null;
+  let event;
+  if(Object.hasOwn(combatDamage,kind)){
+   who.combatHP=Math.max(0,who.combatHP-combatDamage[kind]);
+   if(who.combatHP===0){
+    collapse(who);
+    event={kind,response:'knockout',id:who.id,variant:who.variant};
+   }
+  }
+  event??=fights.trigger(who,pos,kind,riot?roles[who.id]:undefined);
+  if(riot)who.engaged=true;
+  if(event){event={...event,health:who.combatHP};onStreetFeedback?.(event,who);}
   return event;
  }
  function reset(){
   fights.reset();active=false;riot=false;spots=quiet;roles=[];grace=0;nextTry=0;clock=0;lastHit=null;delivered=0;dispatch=null;queue.length=0;
-  for(const p of walkers)p.sprite.setEnabled(false);
+  for(const p of walkers){p.sprite.setEnabled(false);releaseProne(p);}
   for(const p of wounded){p.sprite.setEnabled(false);pronePool.push(p.sprite);}
-  wounded.length=0;
+  wounded.length=0;profiles={quiet:[],aftermath:[]};
   for(const p of params)p.setEnabled(false);
   stretcher.setEnabled(false);stretcher.setPatient(false);
   amb?.setRearDoors?.(0);amb?.setEmergency?.(false);
@@ -83,17 +148,19 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  function setAftermath(on){
   if(!active){active=true;riot=null;}
   if(riot===on)return;
+  if(riot!==null)profiles[profile()]=snapshot();
   riot=on;spots=on?aftermath:quiet;roles=on?getAftermathRoles(spots.length,streetRandom??Math.random):[];grace=clock+1.35;
   fights.reset();placeWalkers();
  }
  function placeWalkers(){
-  for(const p of walkers)p.sprite.setEnabled(false);
+  for(const p of walkers){p.sprite.setEnabled(false);releaseProne(p);}
   for(const [i,r] of spots.entries()){
    let p=walkers[i];
    if(!p){p={sprite:outdoors(createDriverNpc(B,scene)),variant:i%4};walkers.push(p);}
-   Object.assign(p,{id:i,engaged:false,combatPose:'idle',route:r,frac:r.offset,sign:i%2? -1:1,health:1,state:'walk',stun:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset)});
+   Object.assign(p,{id:i,engaged:false,combatPose:'idle',route:r,frac:r.offset,sign:i%2? -1:1,health:1,combatHP:maxCombatHP,state:'walk',stun:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset)});
    p.sprite.update(p.pos,p.heading,true,p.variant);p.sprite.setEnabled(true);
   }
+  applyCombat(profiles[profile()]);
  }
  function updateWalkers(dt,player){
   const current=walkers.slice(0,spots.length);
@@ -110,7 +177,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
    }
   }
   for(const p of current){
-   if(p.state==='down')continue;
+   if(p.state!=='walk')continue;
    p.cooldown=Math.max(0,p.cooldown-dt);
    if(p.stun>0){p.stun-=dt;p.sprite.update(p.pos,p.heading,false,p.variant);continue;}
    const response=fights.step(p,dt,player);p.combatPose=response?.pose??'idle';
@@ -132,7 +199,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   }
  }
  function hitOne(p,from,to,severity,isDriver=false){
-  if((p.cooldown??0)>0||p.state==='down'||(!isDriver&&p.stun>0))return false;
+  if((p.cooldown??0)>0||(!isDriver&&(p.state!=='walk'||p.stun>0)))return false;
   if(!carTouchesPerson(from,to,p.pos))return false;
   if(!isDriver)fights.remove(p);
   const destination=bangInRoad(p.pos,from,to,severity,walkable);
@@ -293,9 +360,9 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  function state(){
   return {stage:dispatch?.stage??'idle',queued:queue.length,delivered,lastHit,
    ambulance:amb?{x:getVehicle(amb).x,z:getVehicle(amb).z,rear:amb.getRearDoors?.()??0}:null,
-   encounter:fights.state(),profile:riot?'aftermath':'quiet',aggression:riot?aftermathAggression:.30,pedestrians:walkers.slice(0,spots.length).map(p=>({id:p.id,x:p.pos.x,z:p.pos.z,state:p.state,role:riot?roles[p.id]:null,reaction:fights.mood(p),pose:p.combatPose??'idle'}))};
+   encounter:fights.state(),profile:riot?'aftermath':'quiet',aggression:riot?aftermathAggression:.30,pedestrians:walkers.slice(0,spots.length).map(p=>({id:p.id,x:p.pos.x,z:p.pos.z,state:p.state,health:p.combatHP,role:riot?roles[p.id]:null,reaction:fights.mood(p),pose:p.combatPose??'idle'}))};
  }
- return {start,setAftermath,reset,update,state,streetAction,
+ return {start,setAftermath,setStreetView(on){overheadRoot.setEnabled(!!on);},reset,update,state,streetAction,saveCombat,restoreCombat,
   hasNearby:(pos,heading)=>Boolean(fights.find(walkers.slice(0,spots.length),pos,heading,'voice')),
   activeWarnings:()=>walkers.filter(p=>fights.mood(p)==='windup').map(p=>({...p.pos,id:p.id}))};
 }

@@ -1,34 +1,35 @@
 import {createAuroraCast} from './aurora-cast.mjs?v=r28';
+const PLAYER_SEAT=Object.freeze({x:-.97,z:.56,y:.38,face:{x:0,z:1}});
 const TARGETS=Object.freeze({
- inbox:{label:'Leggi',tag:'Posta',x:-.97,z:.42,y:1.04,look:{x:-.97,y:1.14,z:1.63}},
- terminal:{label:'Usa il PC',tag:'Computer',x:.94,z:.42,y:1.04,look:{x:.94,y:1.12,z:1.63}},
+ inbox:{label:'Leggi',tag:'Posta',x:PLAYER_SEAT.x,z:PLAYER_SEAT.z,y:1.04,look:{x:-.97,y:1.14,z:1.63}},
  exit:{label:'Esci',tag:'Uscita',x:-3.65,z:-2.48,y:.29}
 });
-const titles={inbox:'Leggi la posta',terminal:'Usa il computer',working:'Al computer',exit:'Esci dall’ufficio',done:'Verso casa'};
+const titles={inbox:'Leggi la posta',reading:'Al computer',exit:'Esci dall’ufficio',done:'Verso casa'};
+const STRIKE_DELAY=1.45;
 export function createOfficeProgress(){
- let step='inbox',strikeAt=Infinity,panicAt=null;
+ let step='inbox',strikeAt=Infinity,flashAt=null,panicAt=null;
  function reset(saved,now=0){
-  step=saved?.step==='exit'?'exit':['terminal','working','phone','call'].includes(saved?.step)?'terminal':'inbox';
-  strikeAt=Infinity;panicAt=step==='exit'?now-4.1:null;
+  // A save resumes at the nearest playable checkpoint, never in the middle of the flash.
+  step=['exit','done'].includes(saved?.step)?'exit':'inbox';
+  strikeAt=Infinity;flashAt=null;panicAt=step==='exit'?now-4.1:null;
  }
- function state(now=0){return {step,objective:titles[step],target:TARGETS[step]??null,panic:panicAt==null?null:Math.max(0,now-panicAt)};}
- function interact(action){
+ function state(now=0){return {step,objective:titles[step],target:TARGETS[step]??null,
+   struck:flashAt!==null||step==='exit'||step==='done',
+   flash:flashAt==null?null:Math.max(0,now-flashAt),panic:panicAt==null?null:Math.max(0,now-panicAt)};}
+ function interact(action,now=0){
   if(action!==step)return null;
   switch(step){
-   case 'inbox':return 'open-inbox';
-   case 'terminal':return 'open-terminal';
+   case 'inbox':step='reading';strikeAt=now+STRIKE_DELAY;return 'open-inbox';
    case 'exit':step='done';return 'leave';
    default:return null;
   }
  }
- function close(detail,accepted,now){
-  if(!accepted||detail!==step)return false;
-  if(step==='inbox'){step='terminal';return true;}
-  if(step==='terminal'){step='working';strikeAt=now+1.15;return true;}
-  return false;
+ function close(detail,accepted,now=0){
+  if(!accepted||detail!=='inbox'||step!=='reading'||flashAt===null)return false;
+  step='exit';panicAt=now;return true;
  }
  function tick(now){
-  if(step==='working'&&now>=strikeAt){step='exit';panicAt=now;return 'strike';}
+  if(step==='reading'&&flashAt===null&&now>=strikeAt){flashAt=now;return 'strike';}
   return null;
  }
  return {state,interact,close,tick,reset};
@@ -112,7 +113,7 @@ export function createOffice(B,scene,atlas){
   for(let j=0;j<3;j++)for(let k=0;k<11;k++)box('Tasto',x-.247+k*.049,.893,z-.574+j*.049,.037,.014,.033,k%5===3?paper:keys);
   box('Mouse a filo',x+.409,.87,z-.52,.11,.058,.17,caseM);
  }
- desk(.95,1.55,5.25,1.40);monitor(-.97,1.72,'mail');monitor(.94,1.72,'register');
+ desk(.95,1.55,5.25,1.40);seat(PLAYER_SEAT.x,PLAYER_SEAT.z,-1);monitor(-.97,1.72,'mail');monitor(.94,1.72,'register');
  box('Centralino grigio',3.04,.890,1.57,.48,.115,.39,caseM);
  box('Cornetta con impugnatura',2.93,1.00,1.60,.135,.10,.465,dark);
  for(const z of [1.435,1.765])box('Testa della cornetta',2.93,1.017,z,.19,.09,.115,dark);
@@ -152,11 +153,37 @@ export function createOffice(B,scene,atlas){
   box('Archivio in lamiera',xi,.77,z,.93,1.53,.58,paint);obstacle(xi,z,.93,.58);
   for(let i=0;i<4;i++){const y=.28+i*.32;box('Fronte cassetto',xi,y,z-.298,.81,.274,.07,paint);box('Maniglia ricurva',xi,y-.046,z-.349,.25,.034,.057,caseM);box('Cartellino',xi,y+.048,z-.342,.19,.071,.02,paper);}
  }
- for(const x of [3.8,4.14,4.48,4.82,5.18]){
-  box('Raccoglitore ad anelli',x,1.16,4.04,.24,.52,.33,[dustBlue,wine,rust,paper][Math.abs(Math.round(x*11))%4]);
-  box('Etichetta raccoglitore',x,1.23,3.868,.16,.17,.011,paper);box('Foro raccoglitore',x,1.005,3.866,.035,.038,.011,dark);
+ // Freestanding archive shelves. The open lower door and loose sheets remain real geometry from side angles.
+ const backing=material('fondo archivio','#625747');
+ function bookcase(x,z,ajar=false){
+  const w=1.48,d=.41, front=z-d/2;
+  for(const a of [-1,1])box('Fianco scaffale classico',x+a*w/2,1.17,z,.075,2.24,d,wood);
+  box('Schiena scaffale',x,1.17,z+d/2,w,2.24,.055,backing);
+  for(const y of [.12,.66,1.16,1.66,2.27])box('Ripiano per faldoni',x,y,z,w,.066,d,wood);
+  const binders=[dustBlue,wine,stone,rust,stem];
+  for(let row=ajar?1:0;row<4;row++)for(let col=0;col<6;col++){
+   if((row*7+col*5+(ajar?2:0))%11===0)continue;
+   const bx=x-.59+col*.232,by=[.12,.66,1.16,1.66][row],h=.31+(row*23+col*17)%9*.012;
+   box('Dorso faldone',bx,by+.036+h/2,z-.025,.177,h,.297,binders[(row+col*2)%binders.length]);
+   box('Etichetta faldone',bx,by+.084+h*.66,z-.179,.12,.064,.012,paper);
+   box('Foro faldone',bx,by+.111,z-.18,.031,.033,.014,dark);
+  }
+  if(ajar){
+   box('Anta chiusa archivio',x-.35,.391,front-.023,.67,.462,.056,wood);
+   box('Impugnatura anta chiusa',x-.073,.405,front-.059,.044,.108,.028,stem);
+   const hinge=new B.TransformNode('Cerniera anta socchiusa',scene);hinge.parent=root;hinge.position.set(x+.71,.39,front);hinge.rotation.y=-.68;
+   const door=box('Anta archivio socchiusa',0,0,0,.68,.464,.056,wood,false);
+   door.parent=hinge;door.position.set(-.34,0,0);
+   const grab=box('Impugnatura anta socchiusa',0,0,0,.041,.108,.025,stem,false);
+   grab.parent=hinge;grab.position.set(-.585,.02,-.038);
+   for(let i=0;i<7;i++){
+    const q=box('Fogli che sporgono dall’archivio',x+.31+Math.sin(i*1.6)*.071,.188+i*.022,z-.183-(i%3)*.035,.345,.013,.37,paper);
+    q.rotation.y=Math.sin(i*2.7)*.30;q.rotation.x=(i%3)*-.039;
+   }
+  }
+  obstacle(x,z,w+.075,d);
  }
- box('Mensola archivio',4.49,.868,4.06,2.0,.07,.43,wood);
+ bookcase(-2.01,3.98);bookcase(2.05,3.98,true);
  // Exit is a cutaway jamb, never a wall between sprite and the indoor camera.
  for(const x of [-4.25,-3.04])box('Stipite uscita',x,.36,-2.62,.105,.73,.16,stem);
  box('Soglia d’ingresso',-3.65,.022,-2.69,1.29,.033,.24,caseM);
@@ -168,10 +195,19 @@ export function createOffice(B,scene,atlas){
  for(const [m,list] of batches){if(list.length<2)continue;const q=B.Mesh.MergeMeshes(list,true,true);if(q){q.parent=root;q.material=m;q.isPickable=false;}}
  const cast=createAuroraCast(B,scene,atlas);
  const people=[
-  {actor:cast.make('pendolare',3),seat:{x:-4.90,z:3.48},path:[[-5.58,3.54],[-5.62,-.54],[-3.73,-2.61],[-3.69,-3.22]],lag:.16},
-  {actor:cast.make('impiegato',4),seat:{x:5.17,z:3.41},path:[[5.66,3.50],[5.60,.07],[3.59,-.76],[-3.58,-2.57],[-3.60,-3.22]],lag:.31},
-  {actor:cast.make('artigiana',1),standing:{x:-2.47,z:2.88},path:[[-3.35,2.77],[-3.32,.56],[-3.59,-2.70],[-3.59,-3.22]],lag:.42}
+  {actor:cast.make('pendolare',3),seat:{x:-4.90,z:3.48},path:[[-5.65,3.54],[-5.67,1.34],[-4.67,.91],[-4.65,-.48],[-3.73,-2.61],[-3.69,-3.22]],lag:.32},
+  {actor:cast.make('impiegato',4),seat:{x:5.17,z:3.41},path:[[5.70,3.49],[5.70,.31],[4.29,-.74],[-3.58,-2.57],[-3.60,-3.22]],lag:.46},
+  {actor:cast.make('artigiana',1),route:[[-3.63,3.28],[-2.81,3.32],[-2.57,2.60],[-3.08,1.76],[-3.63,2.26],[-3.63,3.28]],offset:.33,pace:.82,gate:[-3.18,.49],lag:.19},
+  {actor:cast.make('giornale',1),route:[[-3.12,.42],[-2.24,.39],[-2.45,-1.34],[-3.32,-1.20],[-3.12,.42]],offset:1.55,pace:.50,gate:[-3.33,-1.58],lag:.10},
+  {actor:cast.make('pendolare',1),route:[[3.03,-1.4],[2.46,.36],[3.57,.48],[4.27,-1.25],[3.03,-1.4]],offset:2.48,pace:1.04,gate:[3.10,-1.92],lag:.26},
+  {actor:cast.make('impiegato',0),route:[[4.26,.71],[5.37,.98],[5.45,1.86],[4.62,1.91],[4.26,.71]],offset:3.15,pace:.95,gate:[4.55,-.37],lag:.61},
+  {actor:cast.make('artigiana',3),route:[[-.97,-1.92],[.27,-1.79],[.82,-.79],[-.44,-.58],[-.97,-1.92]],offset:1.75,pace:.72,gate:[-.79,-1.98],lag:.52},
+  {actor:cast.make('giornale',3),route:[[.48,2.63],[2.45,2.62],[3.57,3.37],[1.45,3.44],[.48,2.63]],offset:2.15,pace:1.03,gate:[3.83,2.49],lag:.55,back:true}
  ];
+ for(const p of people){
+  if(p.route)p.length=p.route.slice(1).reduce((sum,q,i)=>sum+Math.hypot(q[0]-p.route[i][0],q[1]-p.route[i][1]),0);
+  if(p.gate)p.path=[p.gate,...(p.back?[[4.08,1.93],[4.16,.41],[3.78,-1.28]]:[]),[-3.60,-2.58],[-3.60,-3.27]];
+ }
  people.forEach(a=>a.actor.mesh.parent=root);
  const violet=new B.PointLight('Bagliore dal vetro',new B.Vector3(.0,2.80,3.66),scene);
  violet.diffuse=C('#b58aff');violet.specular=C('#9b6fc5');violet.range=8.5;violet.intensity=0;violet.setEnabled(false);
@@ -185,22 +221,27 @@ export function createOffice(B,scene,atlas){
  }
  function employees(t,panic){
   for(const [i,p] of people.entries()){
-   const origin=p.seat??p.standing,age=panic==null?-1:panic-p.lag;
-   if(age<=0){p.actor.setEnabled(true);p.actor.update({...origin,seatSide:-1},{x:0,z:-1},false,p.seat?(panic!=null?'startle':(t+i)%5<1.12?'sip-seated':'sit'):'idle');}
-   else{
-    const f=follow([[origin.x,origin.z],...p.path],age*(i===1?4.7:4.35));
+   const age=panic==null?-1:panic-p.lag,clock=panic==null?t:Math.max(0,t-panic);
+   const shift=p.route?follow(p.route,(clock*p.pace+p.offset)%p.length):null;
+   const origin=p.seat??shift.point,heading=shift?.heading??{x:0,z:-1};
+   if(age<=0){
+    p.actor.setEnabled(true);
+    if(p.seat)p.actor.update({...origin,seatSide:-1},heading,false,panic==null&&(t+i)%7<1.12?'sip-seated':'sit');
+    else p.actor.update(origin,heading,panic==null,panic==null?'walk':'startle');
+   }else{
+    const f=follow([[origin.x,origin.z],...p.path],age*(3.92+(i%4)*.26));
     p.actor.setEnabled(!!f);if(f)p.actor.update(f.point,f.heading,true,'walk');
    }
   }
  }
- function updateVisual({panic},t,{minimal=false}={}){
-  const spark=panic!=null&&panic<.55&&!minimal;
-  violet.setEnabled(spark);violet.intensity=spark?Math.max(0,.66-panic*1.1):0;
-  const glow=panic==null?'#abb3a0':panic<.64?'#c198dc':'#6d7172';
+ function updateVisual({panic,flash,struck},t,{minimal=false}={}){
+  const spark=flash!=null&&flash<.55&&!minimal;
+  violet.setEnabled(spark);violet.intensity=spark?Math.max(0,.66-flash*1.1):0;
+  const glow=!struck?'#abb3a0':flash!=null&&flash<.64&&!minimal?'#c198dc':'#6d7172';
   for(const m of displays)m.emissiveColor.copyFrom(C(glow));
   bulb.material.emissiveColor.copyFrom(C('#431a19'));
   employees(t,panic);
  }
  function hide(){root.setEnabled(false);violet.setEnabled(false);}
- return {root,hide,solids,staffState:()=>people.map(p=>({active:p.actor.mesh.isEnabled(),pose:p.actor.mesh.metadata?.pose??null,x:p.actor.mesh.position.x,z:p.actor.mesh.position.z})),bounds:{minX:-5.86,maxX:5.86,minZ:-2.91,maxZ:4.03},spawn:{x:-3.62,z:-2.14},updateVisual,targets:TARGETS};
+ return {root,hide,solids,playerSeat:PLAYER_SEAT,staffState:()=>people.map(p=>({active:p.actor.mesh.isEnabled(),pose:p.actor.mesh.metadata?.pose??null,x:p.actor.mesh.position.x,z:p.actor.mesh.position.z})),bounds:{minX:-5.86,maxX:5.86,minZ:-2.91,maxZ:4.03},spawn:{x:-3.62,z:-2.14},updateVisual,targets:TARGETS};
 }

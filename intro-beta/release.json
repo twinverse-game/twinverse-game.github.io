@@ -1,7 +1,7 @@
 {
   "name": "TwinVerse · Introduzione beta",
-  "revision": "intro-beta-r33",
-  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto. Porta e Lettera 22 segnalate con l’anello giallo pulsante della Demo 6. Pulsanti A e B ingranditi per il touch, con A leggermente più grande. Cinque auto in circolazione, portiere animate, ingresso su veicoli vuoti e presa di auto con conducente che può fuggire o tentare di riprenderle. Pacchetto di avvio completo e recupero esplicito in caso di caricamento fallito. Pedoni con reazioni arcade agli urti, ambulanza con equipaggio e trasporto al Pronto Soccorso. Veicoli con curve ad arco e collisioni perimetrali; manovre dell’ambulanza in avanti e in retromarcia. Tocchi rapidi senza zoom involontario. Scocca continua senza linea tra schermo e plancia. Protezione viewport e annullamento del gesto nativo sulla croce per evitare zoom da tocchi rapidi. Esplorazione nella stanza di Ignazio con il profilo camera indoor della Demo 6; risveglio, Lettera 22 e strada invariati. Croce touch gestita dal gioco dal primo contatto, senza affidare il doppio tocco ai gesti nativi di Safari. Caffè Aurora: sei sprite originali con viste indoor e verticali e 48 nuove pose per seduta, passi, caduta e rialzata; cassa sul bordo destro, calca più intensa presso la colazione, contrattacchi e fuga dalla porta dopo il ritiro. Demo 6 e strada fuori dal caffè invariati. Arredi dell’Aurora con materiali pixel art tridimensionali, sedie arretrate, camminate frontali e posteriori originali e sprite del quartiere esclusi dall’interno. Guida: A accelera, B spara, sinistra/destra sterzano e giù frena con retromarcia distinta da fermo. Ambulanza in avanti come prima scelta. Uscita a sinistra dell’Aurora interamente inquadrata al ritorno. Maschera arcade con ritratto, salute persistente tra le scene, tre rombi-vite, freccia GO direzionale, dialoghi con ritratti e didascalie distinte; A fucsia, B grigio scuro, monogramma TV coordinato. Quartiere a piedi: croce per il movimento, A contestuale, B provoca a voce; pedoni passivi con risposta del 30% in contrattacco e del 70% in fuga. Tasti START e SELECT con foglio A4, mappatura contestuale, salvataggio locale e cronologia delle battute. Dopo il boato all’uscita dall’Aurora, nuovo tragitto top-down giocabile nella strada danneggiata fino alla soglia dell’ufficio. Dieci passanti, aggressività post-Aurora all’80%; il primo quartiere resta passivo con contrattacco al 30%. P01.07: un breve momento al computer, fulmine viola, evacuazione dell’ufficio e ritorno a casa senza salto alla sera.",
+  "revision": "intro-beta-r34",
+  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto. Porta e Lettera 22 segnalate con l’anello giallo pulsante della Demo 6. Pulsanti A e B ingranditi per il touch, con A leggermente più grande. Cinque auto in circolazione, portiere animate, ingresso su veicoli vuoti e presa di auto con conducente che può fuggire o tentare di riprenderle. Pacchetto di avvio completo e recupero esplicito in caso di caricamento fallito. Pedoni con reazioni arcade agli urti, ambulanza con equipaggio e trasporto al Pronto Soccorso. Veicoli con curve ad arco e collisioni perimetrali; manovre dell’ambulanza in avanti e in retromarcia. Tocchi rapidi senza zoom involontario. Scocca continua senza linea tra schermo e plancia. Protezione viewport e annullamento del gesto nativo sulla croce per evitare zoom da tocchi rapidi. Esplorazione nella stanza di Ignazio con il profilo camera indoor della Demo 6; risveglio, Lettera 22 e strada invariati. Croce touch gestita dal gioco dal primo contatto, senza affidare il doppio tocco ai gesti nativi di Safari. Caffè Aurora: sei sprite originali con viste indoor e verticali e 48 nuove pose per seduta, passi, caduta e rialzata; cassa sul bordo destro, calca più intensa presso la colazione, contrattacchi e fuga dalla porta dopo il ritiro. Demo 6 e strada fuori dal caffè invariati. Arredi dell’Aurora con materiali pixel art tridimensionali, sedie arretrate, camminate frontali e posteriori originali e sprite del quartiere esclusi dall’interno. Guida: A accelera, B spara, sinistra/destra sterzano e giù frena con retromarcia distinta da fermo. Ambulanza in avanti come prima scelta. Uscita a sinistra dell’Aurora interamente inquadrata al ritorno. Maschera arcade con ritratto, salute persistente tra le scene, tre rombi-vite, freccia GO direzionale, dialoghi con ritratti e didascalie distinte; A fucsia, B grigio scuro, monogramma TV coordinato. Quartiere a piedi: croce per il movimento, A contestuale, B provoca a voce; pedoni passivi con risposta del 30% in contrattacco e del 70% in fuga. Tasti START e SELECT con foglio A4, mappatura contestuale, salvataggio locale e cronologia delle battute. Dopo il boato all’uscita dall’Aurora, nuovo tragitto top-down giocabile nella strada danneggiata fino alla soglia dell’ufficio. Dieci passanti, aggressività post-Aurora all’80%; il primo quartiere resta passivo con contrattacco al 30%. P01.07: un breve momento al computer, fulmine viola, evacuazione dell’ufficio e ritorno a casa senza salto alla sera. Ufficio arredato e abitato, lettura da seduto e fuga al rialzo; scontro outdoor in Via Volta con due teppisti, rientro a piedi controllato dal giocatore e KO dei passanti persistenti.",
   "engine": "Babylon.js 9.38.0 (già incluso nella Demo 6)",
   "runtimeAssets": [
     "../demo-6/assets/index-CU2YU7Vm.js",
@@ -11,10 +11,10 @@
     "../demo-6/assets/dialogue-faces-r1.webp"
   ],
   "files": {
-    "index.html": "6435c647016508059479cacfe93e25218ff45194abd7eb21bee56ba7b52704b6",
-    "intro.css": "c3b1075cb23ea5a186ee0cdc5ecf7a52310fd8db2bf6bc8ba668756fa6ca8d78",
-    "engine.mjs": "7098f66b3befba26e84c3125e830b1601f891fd5b679e065889af024df6bdfc9",
-    "intro.mjs": "ef4a54feb181df6f5c05fb11b332345d54888d5235536975a416ca8d3ea5361e",
+    "index.html": "749a871523298f89680a0b9b600449bf02701cfa28588a92929cdc91abcef7f1",
+    "intro.css": "7776dc7f33dccd1b195bdfed51977f4b6adcabe642991194c5d057278a544b53",
+    "engine.mjs": "79a08d5daa24baee199f10e4cc3eb555020fd3b6b893fae1d57184e166e5079d",
+    "intro.mjs": "f05c5442befdd493d4ae378b34c971be90738672aa0640f896faffca511bf4e5",
     "apartment.mjs": "a69171c05b3c8d4af61b90db94b261f285b7c5937a34f0a7bc0a2502e6f6f0f6",
     "neighborhood.mjs": "a255e2f5daef121cff08b2f6199e792340930a8900ea7db28ae59e2d1038e92e",
     "neighborhood-art.mjs": "43d1cee941a596ca89f3a9956e2c5287ebcde7a4abbcf4ca6ebb853866030101",
@@ -24,12 +24,12 @@
     "vehicle-beats.mjs": "19c4d3f45791fb8c9bfd0ffbe61cca28c9bc346f2eeb9ca98b0481027ed11d7e",
     "ambulance-actors.mjs": "28ec25e643fbf51c3f895b8f033f382a6eb645f99246ded70c6c1b4560deb442",
     "ambulance-routing.mjs": "3476dcc3ff31f9f0d5ac591b10d4689d5f9b153b46bdb0087f7eb4444ffeb23d",
-    "pedestrian-rescue.mjs": "9874ba1e2d2752e8b29234afd82bc3af225d8cee419cf6ee58ea5544067d4f32",
+    "pedestrian-rescue.mjs": "9fa9a8a212de240001c0bc1412d2ae6ed93b475b77190e0e21264e8a0fdf6bf0",
     "aurora-cast.mjs": "de6e6dbb99e9851d680940a5ab102ccc8afa03cd53970e2bfe60039ac99d6800",
     "aurora-cliff.mjs": "921872bcc5618a515c220d32e88cf09e37dd3d328bff3a8bcaff478344d1bea4",
     "aurora.mjs": "a2b0dedc91718c33eaf7663c891b4d2cf4944c5c91028712a87eb85fcde7dea1",
     "arcade-scroll.mjs": "d4b7d3e7b0e77a258ff05e0e46bd3cf11fab01755795b19529296776c6f08b38",
-    "combattimento-arcade.md": "099e10bde280ef7bda57a5cdfaab10ebc426a4b36f93095808ecfb32b48747cf",
+    "combattimento-arcade.md": "e92a137145f52b436701de22e28ab3331100ea601e2ecb884cb72c920679e485",
     "aurora-sprite.mjs": "fcdf2753d3f247586c0d7edd7682de341dc3e89e828668598b1942892fdaad8a",
     "aurora-atlas.webp": "c4fc559a8c703f746b0102191deaf7e8c8b0631b17583bdad08710eae289f06f",
     "aurora-moves.webp": "60efa365841181c2de856e836bee6a18670075503a9ea9e0f5ffa9d8a33f31c2",
@@ -39,11 +39,12 @@
     "street-shots.mjs": "38e1cb7260f0cf40a277085a688a4416d801cdf0871dcea0190f2d5c2240fba5",
     "arcade-hud.mjs": "fc9f661450eef7301208cf75359344a1829a11b567798708f9c29a4d9a0f42e9",
     "street-encounters.mjs": "e0e8a2dd453e9c3d4e8dd3debf927a7b3645c1c1202df47716240f7588ecf476",
-    "console-paper.mjs": "680779d93bcbccb0d74201c3a8f24f2485bead4e0cba15f358be51c91ec22306",
+    "console-paper.mjs": "ef62318207753965506c822709646107ef2079e721a10095310f6bdb71166418",
     "lekton-license.txt": "3fa0ceff4b9a2d28dde43bc63cde3acfb5e6e92d13a53e484ca0e501e18c7e2e",
     "lekton-regular.woff": "e16474ddcb728d512c477da2a7aa54ba23b98b91c011c36a7bbc4531ded7295d",
     "after-aurora.mjs": "9c711d94a0268125622b00862340e61d8b9f68e755380f2d3a40743bacec1730",
-    "office.mjs": "1c0f09fa6f71bb2e32b73fb006aac59c3aaed8cfcc6c7b0422d1000520398465"
+    "office.mjs": "bf6a425bd4d527d13f2330270dbd105754bcbdfef1e1939f425559e574ef403b",
+    "street-duel.mjs": "5fdb5558403dc052c2d8754d7e3830043b9e7e2356b6df525abd689a166305ca"
   },
   "visualReference": "https://www.rockstargames.com/games/gta2"
 }

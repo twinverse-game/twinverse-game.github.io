@@ -1,6 +1,7 @@
-import {createOffice,createOfficeProgress} from './office.mjs?v=r33';
+import {alley,encounterX,alleyStart,goHomePoint,createAlleyEncounter} from './street-duel.mjs?v=r34';
+import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r31';
-import {createConsolePaper} from './console-paper.mjs?v=r33';
+import {createConsolePaper} from './console-paper.mjs?v=r34';
 import {streetAction} from './street-encounters.mjs?v=r31';
 import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r32';
 import {createVehicleInput} from './vehicle-input.mjs?v=r27';
@@ -9,11 +10,11 @@ import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r30';
 import {validateAuroraAtlas,validateAuroraPoses} from './aurora-sprite.mjs?v=r26';
 import {arcadeScrollX,laneAction,laneActionTiming} from './arcade-scroll.mjs?v=r23';
 import {createAuroraCliff} from './aurora-cliff.mjs?v=r22';
-import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r31';
+import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r34';
 import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
-import {loadEngine} from './engine.mjs?v=r13';
+import {loadEngine} from './engine.mjs?v=r34';
 import {createApartment} from './apartment.mjs?v=r13';
 import {createNeighborhood} from './neighborhood.mjs?v=r15';
 import {createDriveFleet,vehicleHull,vehicleFootprint,footprintContact,obstacleFootprint,pointInFootprint,footprintInside,applyCollisionImpact,impactApproach} from './driving.mjs?v=r30';
@@ -37,6 +38,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const dirMap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 let postAurora=false,afterScene=null,afterSolids=[],office=null,officeFocus=null,officeWorkDone=false,eveningHome=false,eveningLamp=null;
 const officeStory=createOfficeProgress();
+let officeReturn=0,alleyFight=null,brawlBeat=0,officeSitting=false;
+const fighting=()=>phase==='cafe'||phase==='brawl';
 let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow,interactionRing,streetRescue,aurora,auroraCliff,streetShots;
 let cafeGesture=null,cafeFacing=1,cafeCameraHeld=false,cafePending=null,cafeChordUntil=0,cafeCliffBeat=0,cafeSpeechUntil=0,cafeBackgroundSpeechUntil=0;
 let apartmentInteractions=[],vehicleBeat=null,lastVehicleEvent=null;
@@ -63,8 +66,8 @@ const paper=createConsolePaper({
  onClose(){paused=wasPausedForPaper;clearInput();}
 });
 function saveCheckpoint(){
- return {phase,pos:{...pos},heading:{...heading},health:vitals.state.health,lives:vitals.state.lives,
-  visited:cafeVisited,afterAurora:postAurora,officeProgress:phase==='office'?officeStory.state(phaseClock):null,cafeProgress:phase==='cafe'?aurora.state().phase:null,carIndex:fleet.entries.indexOf(activeCar),
+ return {phase:phase==='brawl'?'street':phase,pos:phase==='brawl'?{x:workDoor.x,z:workDoor.z+.39}:{...pos},heading:{...heading},health:vitals.state.health,lives:vitals.state.lives,
+  visited:cafeVisited,afterAurora:postAurora,officeReturn,alleyBodies:officeReturn===2?alleyFight.logic.actors.map(x=>({x:x.pos.x,z:x.pos.z})):null,streetCombat:streetRescue.saveCombat?.(),officeProgress:phase==='office'?officeStory.state(phaseClock):null,cafeProgress:phase==='cafe'?aurora.state().phase:null,carIndex:fleet.entries.indexOf(activeCar),
   cars:fleet.entries.map(e=>{
    const d=fleet.get(e);
    return {x:d.x,z:d.z,yaw:d.yaw,condition:d.condition,claimed:!!e.claimed,occupied:!!e.occupied};
@@ -73,8 +76,8 @@ function saveCheckpoint(){
 function restoreCheckpoint(data){
  if(!room||!town)return;
  ++serial;paused=false;defeated=false;crossing=false;runClock=0;cafeCliffBeat=0;clearInput();
- walking=false;cafeVisited=!!data.visited;postAurora=!!data.afterAurora&&['street','drive','office'].includes(data.phase);officeFocus=null;officeWorkDone=false;eveningHome=false;eveningLamp?.setEnabled(false);wakeSaid=true;streetReady=0;streetGesture=null;streetVoiceCue=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;
- game.classList.remove('unrest','blurry','office-evening','evening-home');lids.classList.remove('on');fade.classList.remove('on');$('modal').hidden=true;$('pause').textContent='Pausa';$('pause').setAttribute('aria-pressed','false');
+ walking=false;cafeVisited=!!data.visited;postAurora=!!data.afterAurora&&['street','drive','office'].includes(data.phase);officeFocus=null;officeWorkDone=false;officeReturn=[1,2].includes(data.officeReturn)?data.officeReturn:0;brawlBeat=0;alleyFight?.reset();officeSitting=false;eveningHome=false;eveningLamp?.setEnabled(false);wakeSaid=true;streetReady=0;streetGesture=null;streetVoiceCue=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;
+ game.classList.remove('unrest','blurry','office-evening','evening-home','office-reading');lids.classList.remove('on');fade.classList.remove('on');$('modal').hidden=true;$('pause').textContent='Pausa';$('pause').setAttribute('aria-pressed','false');
  resetFleet();auroraCliff.reset();afterScene.set(postAurora);if(postAurora){game.classList.add('unrest');auroraCliff.start();auroraCliff.update(3.65);}vitals.restore(data.health,data.lives);display.paint(vitals.state);
  if(Array.isArray(data.cars))for(const [i,e] of fleet.entries.entries()){
   const info=data.cars[i],d=fleet.get(e);
@@ -91,6 +94,8 @@ function restoreCheckpoint(data){
  cafeCameraHeld=false;cafeGesture=null;cafeFacing=data.heading.x<0?-1:1;
  if(atCafe)aurora.restoreProgress(data.cafeProgress);
  if(outdoors){if(postAurora)streetRescue.setAftermath(true);else streetRescue.start();}
+ streetRescue.restoreCombat?.(data.streetCombat);
+ if(outdoors&&officeReturn===2){for(const [i,a] of alleyFight.logic.actors.entries()){a.hp=0;a.pose='down';const q=data.alleyBodies?.[i];if(Number.isFinite(q?.x)&&Number.isFinite(q?.z)&&q.x>=alley.minX&&q.x<=alley.maxX&&q.z>=alley.minZ&&q.z<=alley.maxZ)a.pos={x:q.x,z:q.z};}alleyFight.overhead();}
  if(data.phase==='drive')checkpoint='street';
  heading={...data.heading};const {x,z}=data.pos;
  pos=home?(canStand(x,z,room)?{x,z}:{...room.spawn}):
@@ -101,32 +106,32 @@ function restoreCheckpoint(data){
 
 
 function setPhase(next){
- phase=next;phaseClock=0;modeTarget=null;briefUntil=0;clearInput();document.body.dataset.introState=next;document.body.dataset.afterAurora=String(postAurora);
+ phase=next;phaseClock=0;modeTarget=null;briefUntil=0;clearInput();document.body.dataset.introState=next;document.body.dataset.afterAurora=String(postAurora);if(scene)scene.clipPlane=next==='brawl'?new B.Plane(0,0,-1,-5.62):null;streetRescue?.setStreetView?.(next!=='brawl');for(const n of driverNpcs)n.sprite.mesh.visibility=next==='brawl'?0:1;
  $('start').hidden=next!=='title';$('finish').hidden=next!=='complete';
  if(next==='complete'){const done=$('finish');done.querySelector('h2').textContent=officeWorkDone?'Di nuovo a casa.':'Non era una mattina come le altre.';done.querySelector('p').textContent=officeWorkDone?'Il rientro è improvviso. La porta si chiude alle sue spalle.':'La scena successiva comincia qui.';}$('defeat').hidden=next!=='defeat';
  hud.hidden=next==='title'||next==='complete';
  display.show(!hud.hidden);display.hideGo();
  if(next!=='street'){streetGesture=null;streetVoiceCue=0;}
  if(next==='room'||next==='street'||next==='cafe'||next==='office')checkpoint=next;
- $('cafe-goal').hidden=next!=='cafe';$('office-goal').hidden=next!=='office';$('work-goal').hidden=!postAurora||!['street','drive'].includes(next);
- const contextual=['room','inspect','street','drive','cafe','office'].includes(next);
- const label=next==='drive'?'Accelera':next==='title'?'Inizia':next==='complete'?'Rigioca':next==='street'?'Pugno':'Interagisci';
+ $('cafe-goal').hidden=next!=='cafe';$('brawl-goal').hidden=next!=='brawl';$('office-goal').hidden=next!=='office';$('work-goal').hidden=!postAurora||!['street','drive'].includes(next);
+ const contextual=['room','inspect','street','drive','cafe','office','brawl'].includes(next);
+ const label=next==='drive'?'Accelera':next==='title'?'Inizia':next==='complete'?'Rigioca':(next==='street'||next==='brawl')?'Pugno':'Interagisci';
  $('a-label').textContent=label;
  act.setAttribute('aria-label','Tasto A: '+label);
- act.querySelector('small').textContent=next==='drive'?'SPAZIO':next==='cafe'?'E':'E / SPAZIO';
- $('console-phase').textContent=next==='drive'?'GUIDA':next==='cafe'?'CAFFÈ AURORA':next==='office'?'UFFICIO':next==='returning'?'RIENTRO':next==='unrest'?'IL MONDO GRIGIO':next==='wake'?'IL RISVEGLIO':next==='title'||next==='complete'?'TWINVERSE':'ESPLORAZIONE';
- $('b-label').textContent=next==='drive'?'Spara':next==='cafe'?'Calcio':next==='street'?'Provoca':next==='inspect'?'Chiudi':'Pausa';
- $('b-key').textContent=['drive','cafe','street'].includes(next)?'X':'P / ESC';
+ act.querySelector('small').textContent=next==='drive'?'SPAZIO':(next==='cafe'||next==='brawl')?'E':'E / SPAZIO';
+ $('console-phase').textContent=next==='drive'?'GUIDA':next==='cafe'?'CAFFÈ AURORA':next==='brawl'?'VIA VOLTA':next==='office'?'UFFICIO':next==='returning'?'RIENTRO':next==='unrest'?'IL MONDO GRIGIO':next==='wake'?'IL RISVEGLIO':next==='title'||next==='complete'?'TWINVERSE':'ESPLORAZIONE';
+ $('b-label').textContent=next==='drive'?'Spara':(next==='cafe'||next==='brawl')?'Calcio':next==='street'?'Provoca':next==='inspect'?'Chiudi':'Pausa';
+ $('b-key').textContent=['drive','cafe','street','brawl'].includes(next)?'X':'P / ESC';
  brake.setAttribute('aria-label','Tasto B: '+$('b-label').textContent.toLowerCase());
  brake.setAttribute('aria-disabled',String(!contextual));
  act.setAttribute('aria-disabled',String(next==='wake'||next==='unrest'||next==='returning'||(next==='title'&&btn.disabled)));
- dpad.setAttribute('aria-disabled',String(!['room','street','drive','cafe','office'].includes(next)));
+ dpad.setAttribute('aria-disabled',String(!['room','street','drive','cafe','office','brawl'].includes(next)));
  dpad.setAttribute('aria-label',next==='drive'?'Freccia sinistra e destra per sterzare. Giù per frenare. Su per scendere da fermo.':'Croce direzionale analogica. Tocca e trascina per muoverti. Su PC usa le frecce o WASD.');
  controls.hidden=false;
  mini.hidden=next!=='street'&&next!=='drive';
  hint.hidden=true;caption.hidden=true;captionUntil=0;
- chapter.textContent=next==='room'||next==='inspect'?'01 / CASA DI IGNAZIO':next==='street'?(postAurora?'04 / DOPO L’AURORA':'02 / IL QUARTIERE'):next==='drive'?(postAurora?'04 / VERSO L’UFFICIO':'02 / VERSO IL LAVORO'):next==='cafe'?'03 / AURORA':next==='office'?'05 / UFFICIO':next==='returning'?'06 / RIENTRO':next==='unrest'?'04 / IL BOATO':'INTRO / BETA';
- keys.textContent=next==='drive'?'← → sterza · ↓ frena · ↑ scendi':next==='cafe'?'E: A · X: B · E + X: presa':next==='street'?'Frecce/WASD · E: azione · X: provoca':next==='wake'||next==='unrest'||next==='returning'?'':'Frecce / WASD · E o Spazio interagisce';
+ chapter.textContent=next==='room'||next==='inspect'?'01 / CASA DI IGNAZIO':next==='street'?(officeReturn?'06 / VERSO CASA':postAurora?'04 / DOPO L’AURORA':'02 / IL QUARTIERE'):next==='drive'?(postAurora?'04 / VERSO L’UFFICIO':'02 / VERSO IL LAVORO'):next==='cafe'?'03 / AURORA':next==='brawl'?'06 / VIA VOLTA':next==='office'?'05 / UFFICIO':next==='returning'?'06 / RIENTRO':next==='unrest'?'04 / IL BOATO':'INTRO / BETA';
+ keys.textContent=next==='drive'?'← → sterza · ↓ frena · ↑ scendi':(next==='cafe'||next==='brawl')?'E: A · X: B · E + X: presa':next==='street'?'Frecce/WASD · E: azione · X: provoca':next==='wake'||next==='unrest'||next==='returning'?'':'Frecce / WASD · E o Spazio interagisce';
 }
 function say(text,seconds=3.0,speaker=null){
  if(text.startsWith('Ignazio: ')){speaker=playerSpeaker;text=text.slice('Ignazio: '.length)}
@@ -142,7 +147,10 @@ function recoverAtCheckpoint(fresh){
  }else if(checkpoint==='office'){
   pos={...office.spawn};heading={x:.3,z:.95};officeFocus=null;setPhase('office');insideAvatar.plane.setEnabled(true);
  }else if(checkpoint==='street'){
-  driver.stop();pos={...(postAurora?afterAuroraSpawn:town.spawn)};if(postAurora){streetRescue.setAftermath(false);streetRescue.setAftermath(true);}heading={x:0,z:1};setPhase('street');icon.setEnabled(true);
+  driver.stop();
+  pos=officeReturn?{x:workDoor.x,z:workDoor.z+.39}:{...(postAurora?afterAuroraSpawn:town.spawn)};
+  if(officeReturn===1)alleyFight.reset();insideAvatar.plane.setEnabled(false);shadow.setEnabled(false);
+  heading={x:officeReturn?1:0,z:officeReturn?0:1};setPhase('street');icon.setEnabled(true);
  }else{
   pos={...room.spawn};setPhase('room');insideAvatar.plane.setEnabled(true);
  }
@@ -170,8 +178,8 @@ function guideDirection(){
  }
  if(!['room','street','drive'].includes(phase)){display.hideGo();return;}
  const from=phase==='drive'?driver:pos;
- let to=phase==='room'?room.door:postAurora?approachGuide(from):phase==='drive'?parkTarget():cafeVisited?town.destination:fleet.get(town.ownCar);
- if(postAurora&&distance(from,phase==='drive'?parkTarget():workDoor)<(phase==='drive'?4:1.75)){display.hideGo();return;}
+ let to=phase==='room'?room.door:phase==='street'&&officeReturn===2?goHomePoint:phase==='street'&&officeReturn===1?{x:encounterX+.34,z:-4.50}:postAurora?approachGuide(from):phase==='drive'?parkTarget():cafeVisited?town.destination:fleet.get(town.ownCar);
+ if(postAurora&&!officeReturn&&distance(from,phase==='drive'?parkTarget():workDoor)<(phase==='drive'?4:1.75)){display.hideGo();return;}
  if(postAurora&&phase==='drive'&&to===workDoor)to=parkTarget();
  if(phase==='street'&&(!to||to.immobilized))to=town.destination;
  if(!to||distance(from,to)<(postAurora?.28:phase==='drive'?4:1.55)){display.hideGo();return;}
@@ -201,7 +209,7 @@ function wakeSound(){
  if(sound.c?.state==='suspended')sound.c.resume().catch(()=>{});
 }
 function startGame(){
- if(!room||paper.opened)return;postAurora=false;afterScene?.set(false);office?.hide();$('office-flash').setAttribute('hidden','');officeStory.reset();officeWorkDone=false;eveningHome=false;eveningLamp?.setEnabled(false);officeFocus=null;game.classList.remove('office-evening','evening-home');paper.resetLog();streetReady=0;streetGesture=null;streetVoiceCue=0;vitals.reset();display.paint(vitals.state);runClock=0;defeated=false;checkpoint='room';serial++;paused=false;crossing=false;cafeVisited=false;wakeSaid=false;closeKind='';cafeGesture=null;cafeCliffBeat=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;aurora?.root.setEnabled(false);auroraCliff?.reset();game.classList.remove('unrest');$('modal').hidden=true;$('pause').textContent='Pausa';
+ if(!room||paper.opened)return;postAurora=false;afterScene?.set(false);office?.hide();$('office-flash').setAttribute('hidden','');officeStory.reset();officeWorkDone=false;officeReturn=0;officeSitting=false;alleyFight?.reset();eveningHome=false;eveningLamp?.setEnabled(false);officeFocus=null;game.classList.remove('office-evening','evening-home','office-reading');paper.resetLog();streetReady=0;streetGesture=null;streetVoiceCue=0;vitals.reset();display.paint(vitals.state);runClock=0;defeated=false;checkpoint='room';serial++;paused=false;crossing=false;cafeVisited=false;wakeSaid=false;closeKind='';cafeGesture=null;cafeCliffBeat=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;aurora?.root.setEnabled(false);auroraCliff?.reset();game.classList.remove('unrest');$('modal').hidden=true;$('pause').textContent='Pausa';
  wakeSound();room.root.setEnabled(true);town.root.setEnabled(false);room.setDoor?.(false);
  room.ceiling?.(true);insideAvatar.plane.setEnabled(false);icon.setEnabled(false);shadow.setEnabled(false);
  pos={...room.spawn};heading={x:.4,z:.92};resetFleet();
@@ -263,7 +271,7 @@ async function run(){
  eveningLamp.diffuse=B.Color3.FromHexString('#f0b666');eveningLamp.range=3.7;eveningLamp.intensity=1.16;eveningLamp.setEnabled(false);
  town=createNeighborhood(B,scene);town.root.setEnabled(false);room.ceiling?.(false);
  const [idle,walk,action]=await textures;insideAvatar=createCharacter(idle,walk,action);
- cafeAtlas=await cafeArt;aurora=createAurora(B,scene,{atlas:cafeAtlas});office=createOffice(B,scene,cafeAtlas);
+ cafeAtlas=await cafeArt;aurora=createAurora(B,scene,{atlas:cafeAtlas});office=createOffice(B,scene,cafeAtlas);alleyFight=createAlleyEncounter(B,scene,town,cafeAtlas);
  auroraCliff=createAuroraCliff(B,scene,town,{minimal});afterScene=createAfterAurora(B,scene,town,{minimal});
  afterSolids=streetDamage.map(q=>({id:q.id,kind:q.kind,shape:obstacleFootprint(q)}));insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
  icon=createOverhead();icon.setEnabled(false);
@@ -309,19 +317,25 @@ function createCharacter(idle,walk,action){
   const along=dx*heading.x+dz*heading.z;const right=-dz*heading.x+dx*heading.z;
   const index=(Math.round(Math.atan2(right,-along)/(Math.PI/4))+8)%8;
   const move=laneActionTiming[gesture?.type],flinch=gesture?.type==='flinch';
-  const swing=Boolean(move)||flinch,dining=gesture?.type==='sip';
+  const swing=Boolean(move)||flinch,dining=gesture?.type==='sip',seated=gesture?.type==='office-sit';
   const food=gesture?.progress<.54?'sip':'croissant',foodProgress=food==='sip'?(gesture?.progress??0)/.54:((gesture?.progress??0)-.54)/.46;
   const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):swing?(flinch?0:(gesture.progress<.18?0:gesture.progress<(move.active/move.end)?1:gesture.progress<.72?2:3)):dining?Math.min(3,Math.floor(foodProgress*4)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,rise>=0,swing,gesture?.type,gesture?.face,dining,dining?food:0].join(':');
   if(key!==lastKey){
    const ctx=tex.getContext();ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=false;
-   if(rise>=0)ctx.drawImage(action,frame*350,8*350,350,350,0,0,w,h);
+   if(seated){
+    const src=index*215;
+    ctx.drawImage(idle,src,0,215,221,0,55,w,226);
+    ctx.drawImage(idle,src+43,216,130,54,75,224,205,42);
+    ctx.drawImage(idle,src+41,260,134,79,72,264,218,58);
+   }
+   else if(rise>=0)ctx.drawImage(action,frame*350,8*350,350,350,0,0,w,h);
    else if(swing){ctx.save();if((gesture.face??cafeFacing)<0){ctx.translate(w,0);ctx.scale(-1,1)}ctx.drawImage(action,frame*350,(move?.row??7)*350,350,350,0,0,w,h);ctx.restore();}
    else if(dining)drawIgnazioCafeBreakfastSide(ctx,action,index,food,foodProgress,w,h);
    else ctx.drawImage(moving?walk:idle,frame*215,moving?index*350:0,215,350,0,0,w,h);
    tex.update(true);lastKey=key;
   }
   plane.scaling.x=rise>=0||swing||dining?1.53:1;
-  plane.position.set(pos.x,.81,pos.z);plane.rotation.y=Math.atan2(dx,dz)+Math.PI;
+  plane.position.set(pos.x,phase==='brawl'?.94:.81,pos.z);plane.rotation.y=Math.atan2(dx,dz)+Math.PI;
  }};
 }
 function createOverhead(){
@@ -414,12 +428,18 @@ function cameraAim(dt){
    const ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight),x=-.65;
    aim.eye=new B.Vector3(x,4.78,-10.65);aim.target=new B.Vector3(x,1.10,1.30);
    aim.fov=Math.max(.90,2*Math.atan(5.35/(11.8*Math.max(.45,ratio))));
+  }else if(officeSitting){
+   const o=office.playerSeat;aim.eye=new B.Vector3(o.x-3.30,2.46,o.z-2.65);aim.target=new B.Vector3(o.x+.04,.88,o.z+.44);aim.fov=.73;
   }else if(officeFocus){
    const o=officeFocus;aim.eye=new B.Vector3(o.x+.54,o.y+.74,o.z-2.05);aim.target=new B.Vector3(o.x,o.y,o.z);aim.fov=.65;
   }else{
    const q=roomCameraCenter(pos,canvas.clientWidth/Math.max(1,canvas.clientHeight));aim.eye=new B.Vector3(q.x,r.height,q.z-r.setback);aim.target=new B.Vector3(q.x,r.targetY,q.z);aim.fov=r.fov;
   }
   aim.ortho=false;freeze(dt);return;
+ }
+ if(phase==='brawl'){
+  const r=INDOOR_EXPLORE,ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight),x=arcadeScrollX(pos.x,{minX:-15.95,maxX:-10.30},ratio),z=-3.70;
+  aim.eye=new B.Vector3(x,r.height,z-r.setback);aim.target=new B.Vector3(x,r.targetY,z);aim.ortho=false;aim.fov=r.fov;freeze(dt);return;
  }
  if(phase==='cafe'){
   const {eye,target,fov}=auroraCamera;
@@ -476,13 +496,13 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,postAurora,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
+  get state(){return {phase,postAurora,officeReturn,brawl:phase==='brawl'?{beat:brawlBeat,enemies:alleyFight.logic.actors.map(x=>({id:x.id,x:x.pos.x,z:x.pos.z,hp:x.hp,pose:x.pose}))}:null,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
   get stageSprites(){
   const outside=scene.meshes.filter(m=>/^(Conducente dall’alto|Soccorritore|Barella da trasporto|Persona a terra)/.test(m.name));
   const inside=scene.meshes.filter(m=>m.metadata?.art&&m.isEnabled());
   return {streetVisible:outside.filter(m=>m.isEnabled()).length,streetTotal:outside.length,cafe:inside.map(m=>({name:m.name,...m.metadata}))};
  },
- get config(){return {cafe:aurora?{spawn:aurora.spawn,register:aurora.register,exit:aurora.exit,bounds:aurora.bounds,solids:aurora.solids}:null,room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},office:{spawn:office.spawn,bounds:office.bounds,solids:office.solids,targets:office.targets},aftermath:{office:workDoor,spawn:afterAuroraSpawn,blocks:streetDamage},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds}}}
+ get config(){return {cafe:aurora?{spawn:aurora.spawn,register:aurora.register,exit:aurora.exit,bounds:aurora.bounds,solids:aurora.solids}:null,room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},homeDoor:goHomePoint,alley,office:{spawn:office.spawn,bounds:office.bounds,solids:office.solids,targets:office.targets},aftermath:{office:workDoor,spawn:afterAuroraSpawn,blocks:streetDamage},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds}}}
  };
 }
 function loop(){
@@ -500,6 +520,7 @@ function loop(){
   if(phase==='room'||phase==='street')walkStep(dt);
   if(phase==='street'&&!crossing)updateStreetAction();
   if(phase==='cafe')cafeStep(dt);
+  if(phase==='brawl')brawlFrame(dt);
   if(phase==='unrest')unrestStep(dt);
   if(phase==='office')officeFrame(dt);
   if(phase==='returning')eveningFrame(dt);
@@ -507,7 +528,7 @@ function loop(){
   const preDrive=phase==='drive'&&!crossing?{x:driver.x,z:driver.z,speed:driver.speed}:null;
   if(phase==='drive')driveStep(dt);
   if(phase==='drive'||phase==='street')streetShots.update(dt);
-  if(phase==='street'||phase==='drive')streetRescue.update(dt,preDrive&&phase==='drive'?driver:null,preDrive,driverNpcs,phase==='street'&&!crossing&&$('modal').hidden?pos:null);
+  if(phase==='street'||phase==='drive')streetRescue.update(dt,preDrive&&phase==='drive'?driver:null,preDrive,driverNpcs,phase==='street'&&!crossing&&officeReturn!==1&&$('modal').hidden?pos:null);
   if(['street','drive'].includes(phase))updateAmbientTraffic(dt,phase==='drive'?driver:pos);
   if(phase==='drive'&&driver.lastImpact&&seenStreetImpacts.get(driver)!==driver.lastImpact){
    const impact=driver.lastImpact;seenStreetImpacts.set(driver,impact);
@@ -575,6 +596,10 @@ function walkStep(dt){
   if(interaction?.kind==='leave')setContext('Esci','A / E · Apri la porta');
   else if(interaction?.kind==='typewriter')setContext('Osserva','A / E · Osserva la Lettera 22');
   else setContext('Interagisci','Raggiungi la porta. Puoi fermarti al tavolino.');
+ }else if(officeReturn){
+  if(officeReturn===1&&pos.x>encounterX){beginBrawl();return;}
+  if(officeReturn===2&&distance(pos,goHomePoint)<1.20){modeTarget={kind:'home-door'};setContext('Entra','A / E · Torna a casa');}
+  else {modeTarget=null;setContext('Pugno',officeReturn===2?'Vai a casa.':'Prosegui a piedi verso casa.');}
  }else if(postAurora&&distance(pos,workDoor)<1.34){
   modeTarget={kind:'work-door'};setContext('Entra','A / E · Entra in ufficio');
  }else if(!postAurora&&distance(pos,town.destination)<1.50){modeTarget={kind:'cafe-door'};setContext('Entra','A / E · Entra al Caffè Aurora')}
@@ -713,11 +738,11 @@ function miniFrame(){
  if(postAurora){
   g.fillStyle='#774a50';for(const s of streetDamage){g.fillRect(cx(s.minX),cz(s.maxZ),Math.max(1,cx(s.maxX)-cx(s.minX)),Math.max(1,cz(s.minZ)-cz(s.maxZ)));}
  }
- const q=phase==='drive'?driver:pos,t=phase==='drive'?parkTarget():postAurora?workDoor:phase==='street'&&cafeVisited?town.destination:fleet.get(town.ownCar);
+ const q=phase==='drive'?driver:pos,t=phase==='drive'?parkTarget():officeReturn?goHomePoint:postAurora?workDoor:phase==='street'&&cafeVisited?town.destination:fleet.get(town.ownCar);
  g.strokeStyle='#c4aa6d';g.lineWidth=1.2;g.setLineDash([3.2,2.2]);
  g.beginPath();g.moveTo(cx(q.x),cz(q.z));
  const direct=Math.abs(q.z-t.z)<11;
- if(postAurora){const next=approachGuide(q);if(next!==workDoor)g.lineTo(cx(next.x),cz(next.z));}
+ if(postAurora&&!officeReturn){const next=approachGuide(q);if(next!==workDoor)g.lineTo(cx(next.x),cz(next.z));}
  else if(!direct){
   g.lineTo(cx(q.x),cz(0));g.lineTo(cx(t.x),cz(0));
  }
@@ -729,10 +754,10 @@ function miniFrame(){
  if(emergency?.ambulance&&emergency.stage!=='idle'){
   const p=emergency.ambulance;g.fillStyle='#7ed6fa';g.fillRect(cx(p.x)-2.5,cz(p.z)-2.5,5,5);
  }
- $('distance').textContent=(postAurora?'Ufficio':phase==='drive'?'Caffè':cafeVisited?'Caffè':'Auto')+' · '+Math.max(0,Math.round(distance(q,t)))+' m';
+ $('distance').textContent=(officeReturn?'Casa':postAurora?'Ufficio':phase==='drive'?'Caffè':cafeVisited?'Caffè':'Auto')+' · '+Math.max(0,Math.round(distance(q,t)))+' m';
 }
 function showModal(title,text,kind){
- closeKind=kind;$('modal').dataset.place=kind.startsWith('office-')?'office':'ordinary';
+ closeKind=kind;$('modalClose').disabled=false;$('modal').classList.remove('office-interference');$('modal').dataset.place=kind.startsWith('office-')?'office':'ordinary';
  $('modalTag').textContent=kind==='typewriter'?'CASA / DETTAGLIO':kind.startsWith('office-')?'UFFICIO / POSTAZIONE':'QUARTIERE / DETTAGLIO';
  $('modalClose').textContent=kind==='office-terminal'?'Accedi al computer':kind==='office-inbox'?'Chiudi la posta':'Torna';
  $('modalCancel').hidden=kind!=='office-terminal';
@@ -742,12 +767,11 @@ function dismiss(accepted=true){
  if($('modal').hidden)return;
  $('modal').hidden=true;const back=closeKind;closeKind='';
  if(back==='typewriter'){setPhase('room');insideAvatar.plane.setEnabled(true);}
- if(back.startsWith('office-')){
-  officeFocus=null;
-  if(officeStory.close(back.slice(7),accepted,phaseClock)&&back==='office-terminal'){
-   crossing=true;officeFocus=office.targets.terminal.look;prompt('');$('a-label').textContent='Attendi';fxCafe('cassa');
-  }
-  officeFrame(0);
+ if(back==='office-inbox'){
+  if(!officeStory.state(phaseClock).struck){$('modal').hidden=false;closeKind=back;return;}
+  game.classList.remove('office-reading');officeStory.close('inbox',true,phaseClock);officeFocus=null;officeSitting=false;crossing=false;camSwitch=true;
+  pos={x:office.playerSeat.x-.29,z:office.playerSeat.z-.48};heading={x:-.55,z:-.83};
+  say('Le sedie strisciano. Tutti corrono verso l’uscita.',3.1);officeFrame(0);
  }
  clearInput();
 }
@@ -916,7 +940,7 @@ function updateStreetAction(){
   if(age>=.31)streetGesture=null;
  }
  if(streetVoiceCue&&runClock>=streetVoiceCue.at){
-  flashHint(streetVoiceCue.response==='counter'?'Il passante reagisce! Schiva il contrattacco.':'Il passante scappa.');
+  flashHint(streetVoiceCue.response==='counter'?'Il passante reagisce! Schiva il contrattacco.':streetVoiceCue.response==='knockout'?'Il passante è a terra.':'Il passante scappa.');
   streetVoiceCue=0;
  }
 }
@@ -928,7 +952,7 @@ function action(){
  if(phase==='complete'){startGame();return}
  if(phase==='defeat'){recoverAtCheckpoint(true);return;}
  if(paused||crossing||phase==='unrest')return;
- if(phase==='cafe'){queueCafeInput('a');return}
+ if(fighting()){queueCafeInput('a');return}
  if(phase==='office'){officeAction();return}
  const kind=modeTarget?.kind;
  if(phase==='street'&&!kind){streetFoot(streetAction(false,streetLoadout));return;}
@@ -938,6 +962,7 @@ function action(){
  }else if(kind==='enter')enterCar(modeTarget.entry);
  else if(kind==='cafe-door')enterCafe();
  else if(kind==='work-door')enterOffice();
+ else if(kind==='home-door')enterReturnHome();
  else if(kind==='parked'){
   const o=modeTarget.nearby;
   showModal(o.label??'Auto parcheggiata',o.inspect??'Non è la mia.',kind);
@@ -1035,7 +1060,7 @@ function cancelCafeInput(){
  cafeChordUntil=0;
 }
 function queueCafeInput(key){
- if(phase!=='cafe'||paused||crossing||!$('modal').hidden)return;
+ if(!fighting()||paused||crossing||!$('modal').hidden)return;
  wakeSound();
  const now=performance.now();
  if(key==='ab'){
@@ -1051,7 +1076,15 @@ function queueCafeInput(key){
  cafePending=pending;
 }
 function runCafeInput(key){
- if(phase!=='cafe'||paused||crossing||!$('modal').hidden)return;
+ if(!fighting()||paused||crossing||!$('modal').hidden)return;
+ if(phase==='brawl'){
+  if(brawlBeat!==3||cafeGesture)return;
+  const type=laneAction[key],move=laneActionTiming[type];if(!move)return;
+  const a=axes(),v=Math.hypot(a.x,a.y);
+  if(v>.2){heading={x:a.x/v,z:a.y/v};if(Math.abs(heading.x)>.25)cafeFacing=Math.sign(heading.x);}
+  cafeGesture={type,at:phaseClock,duration:move.end,heading:{...heading},face:cafeFacing,resolved:false};
+  fxCafe('whoosh');return;
+ }
  const target=aurora.context(pos);
  if(key==='a'&&['order','collect','wait','exit'].includes(target?.kind)){
   consumeCafeCue(aurora.act(pos));return;
@@ -1087,7 +1120,7 @@ async function enterOffice(){
  crossing=true;clearInput();heading={x:0,z:-1};fade.classList.add('on');
  const token=++serial;await wait(minimal?140:300);if(token!==serial)return;
  town.root.setEnabled(false);afterScene.set(false);icon.setEnabled(false);streetShots.reset();
- game.classList.remove('unrest');office.root.setEnabled(true);officeStory.reset();officeFocus=null;
+ game.classList.remove('unrest');office.root.setEnabled(true);officeStory.reset();officeFocus=null;officeSitting=false;
  pos={...office.spawn};heading={x:.30,z:.95};walking=false;crossing=false;setPhase('office');
  insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);officeFrame(0);camSwitch=true;cameraAim(.1);fade.classList.remove('on');
  say('Fuori il quartiere è sottosopra. Dentro, il turno comincia come sempre.',3.1);
@@ -1103,16 +1136,14 @@ function officeFrame(dt){
    walking=distance(pos,before)>.001;if(walking)heading={x:dx,z:dz};
   }
  }
- if($('modal').hidden){
-  const cue=officeStory.tick(phaseClock);
-  if(cue==='strike'){
-   officeFocus=null;crossing=false;clearInput();prompt('');camSwitch=true;
-   $('office-flash').removeAttribute('hidden');fxCafe('rumble');
-   say('Un fulmine viola attraversa i vetri. Le sedie strisciano: tutti corrono verso l’uscita.',3.1);
-  }
+ const cue=officeStory.tick(phaseClock);
+ if(cue==='strike'){
+  $('office-flash').removeAttribute('hidden');$('modal').classList.add('office-interference');fxCafe('rumble');
+  $('modalText').textContent+='\n\n[ INTERFERENZA ]';
+  $('modalClose').disabled=false;$('modalClose').textContent='Alzati';
  }
  const now=officeStory.state(phaseClock),t=now.target;
- if(now.panic==null||now.panic>.77)$('office-flash').setAttribute('hidden','');
+ if(now.flash==null||now.flash>.77)$('office-flash').setAttribute('hidden','');
  if(!crossing&&$('modal').hidden){
   const available=t&&distance(pos,t)<(now.step==='exit'?1.0:1.04);
   modeTarget=available?{kind:'office-'+now.step,interaction:{ground:t,object:t}}:null;
@@ -1120,7 +1151,7 @@ function officeFrame(dt){
   if(act.getAttribute('aria-label')!=='Tasto A: '+label)act.setAttribute('aria-label','Tasto A: '+label);
  }else modeTarget=null;
  $('office-goal').lastElementChild.textContent=now.objective;
- office.updateVisual(now,phaseClock,{minimal});insideAvatar.plane.setEnabled(true);insideAvatar.draw(0,walking);shadow.position.set(pos.x,.02,pos.z);
+ office.updateVisual(now,phaseClock,{minimal});insideAvatar.plane.setEnabled(true);insideAvatar.draw(0,walking,-1,officeSitting?{type:'office-sit'}:null);shadow.position.set(pos.x,.02,pos.z);
 }
 function officeAction(){
  const now=officeStory.state();
@@ -1129,7 +1160,11 @@ function officeAction(){
  if(!event)return;
  const t=now.target;officeFocus=t.look??null;
  if(officeFocus){const dx=t.look.x-pos.x,dz=t.look.z-pos.z,d=Math.hypot(dx,dz)||1;heading={x:dx/d,z:dz/d};}
- if(event==='open-inbox')showModal('Posta interna','Oggetto: R: R: Stampante\n\n«La stampante al momento non stampa. Non serve mandare un’altra e-mail.»','office-inbox');
+ if(event==='open-inbox'){
+  const chair=office.playerSeat;pos={x:chair.x,z:chair.z};heading=chair.face;officeSitting=true;walking=false;
+  game.classList.add('office-reading');showModal('Posta interna','Oggetto: R: R: Stampante\n\n«La stampante al momento non stampa. Non serve mandare un’altra e-mail.»','office-inbox');
+  $('modal').classList.remove('office-interference');$('modalClose').disabled=true;$('modalClose').textContent='Leggendo…';
+ }
  if(event==='open-terminal')showModal('Computer','Il solito registro. Confermi e torni alla schermata di lavoro.','office-terminal');
  if(event==='leave')leaveOffice();
 }
@@ -1138,25 +1173,71 @@ async function leaveOffice(){
  crossing=true;clearInput();fade.classList.add('on');const token=++serial;
  await wait(minimal?160:450);if(token!==serial)return;
  office.hide();$('office-flash').setAttribute('hidden','');insideAvatar.plane.setEnabled(false);shadow.setEnabled(false);town.root.setEnabled(true);
- afterScene.set(false);auroraCliff.reset();officeFocus=null;officeWorkDone=true;eveningHome=false;
- pos={x:workDoor.x,z:workDoor.z+.20};heading={x:1,z:0};walking=true;icon.setEnabled(true);
- setPhase('returning');camSwitch=true;cameraAim(.1);fade.classList.remove('on');
- say('Ignazio lascia l’ufficio e torna verso casa.',2.1);
+ afterScene.set(true);auroraCliff.start();streetRescue.setAftermath(true);officeFocus=null;officeSitting=false;officeReturn=1;officeWorkDone=false;eveningHome=false;
+ pos={x:workDoor.x,z:workDoor.z+.39};heading={x:1,z:0};walking=false;icon.setEnabled(true);
+ crossing=false;setPhase('street');camSwitch=true;cameraAim(.1);fade.classList.remove('on');
+ flashHint('Segui il marciapiede verso casa.');
+}
+function canBrawlStand(x,z){
+ return x>alley.minX+.19&&x<alley.maxX-.19&&z>alley.minZ+.19&&z<alley.maxZ-.19
+  &&!(town.solids??[]).some(o=>overlap(x,z,o,.10))
+  &&!streetDamage.some(o=>overlap(x,z,o,.12))
+  &&!parkedBoxes().some(o=>pointInFootprint(x,z,o,.13));
+}
+function beginBrawl(){
+ if(officeReturn!==1||phase!=='street')return;
+ pos={x:Math.max(alleyStart.x,Math.min(-14.97,pos.x)),z:Math.max(alleyStart.z-.1,Math.min(alleyStart.z+.32,pos.z))};heading={x:1,z:0};
+ walking=false;brawlBeat=1;cafeGesture=null;cafeFacing=1;alleyFight.reset();icon.setEnabled(false);
+ insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);setPhase('brawl');camSwitch=true;cameraAim(.1);
+ say('«Ehi, è proprio lui.»',1.33,alleyFight.art[0].speaker);
+}
+function brawlFrame(dt){
+ if(brawlBeat===1&&phaseClock>=1.36){brawlBeat=2;say('«Sì, è proprio lui. Attacchiamolo. Anzi no, facciamogli il culo.»',2.50,alleyFight.art[1].speaker);}
+ if(brawlBeat===2&&phaseClock>3.90){brawlBeat=3;clearInput();}
+ walking=false;
+ if(brawlBeat===3){
+  if(cafeGesture&&phaseClock-cafeGesture.at>=cafeGesture.duration)cafeGesture=null;
+  const gesture=cafeGesture,move=laneActionTiming[gesture?.type],a=axes(),v=Math.hypot(a.x,a.y);
+  if(move&&!gesture.resolved&&phaseClock-gesture.at>=move.active){
+   gesture.resolved=true;if(alleyFight.logic.strike(pos,gesture.heading,gesture.type).length)fxCafe('impact');
+  }
+  if(v>.01&&gesture?.type!=='flinch'){
+   const u=(move?2.45:3.40)*Math.min(1,v)*dt,dx=a.x/v,dz=a.y/v;
+   const before={...pos},nx=pos.x+dx*u,nz=pos.z+dz*u;
+   if(canBrawlStand(nx,pos.z))pos.x=nx;if(canBrawlStand(pos.x,nz))pos.z=nz;
+   walking=distance(pos,before)>.001;if(!move){heading={x:dx,z:dz};if(Math.abs(dx)>.22)cafeFacing=Math.sign(dx);}
+  }
+  if(alleyFight.logic.update(dt,pos,canBrawlStand)){
+   if(hurt(9)==='hit'){cafeGesture={type:'flinch',at:phaseClock,duration:.24,face:cafeFacing};fxCafe('impact');}
+   if(phase!=='brawl')return;
+  }
+  if(alleyFight.logic.cleared){brawlBeat=4;clearInput();cafeGesture=null;briefUntil=phaseClock+.64;prompt('Vai a casa.');}
+ }else if(brawlBeat===4){
+  alleyFight.logic.update(dt,pos,canBrawlStand);
+  if(phaseClock>briefUntil){
+   officeReturn=2;alleyFight.overhead();insideAvatar.plane.setEnabled(false);shadow.setEnabled(false);icon.setEnabled(true);
+   setPhase('street');camSwitch=true;cameraAim(.1);say('Via libera. Vai a casa.',2.3);return;
+  }
+ }
+ if(brawlBeat===3)setContext('Pugno','A · Pugno | B · Calcio | A+B · Presa');
+ else if(brawlBeat<3)setContext('Pugno','');
+ for(const [i,n] of alleyFight.logic.actors.entries())$('thug-'+i).textContent=n.hp+' / 42';
+ alleyFight.draw();
+ const gesture=cafeGesture;
+ insideAvatar.draw(0,walking,-1,gesture?{...gesture,progress:clamp((phaseClock-gesture.at)/gesture.duration,0,1)}:null);
+ shadow.setEnabled(true);shadow.position.set(pos.x,.15,pos.z);
+}
+function enterReturnHome(){
+ if(phase!=='street'||officeReturn!==2||crossing)return;
+ crossing=true;clearInput();officeWorkDone=true;eveningHome=true;town.root.setEnabled(false);
+ icon.setEnabled(false);room.root.setEnabled(true);room.ceiling?.(false);
+ walking=false;eveningLamp.setEnabled(true);
+ pos={x:room.letter.x-1.42,z:room.letter.z-.93};heading={x:.87,z:.49};
+ shadow.setEnabled(true);setPhase('returning');roomFrame();camSwitch=true;cameraAim(.1);
+ say('È di nuovo a casa.',1.8);
 }
 function eveningFrame(){
- const span=minimal?.85:1.90;
- if(!eveningHome&&phaseClock<span){
-  const u=ease(phaseClock/span);pos={x:lerp(workDoor.x,town.spawn.x,u),z:lerp(workDoor.z+.20,town.spawn.z,u)};
-  walking=true;
- }
- if(!eveningHome&&phaseClock>=span){
-  eveningHome=true;town.root.setEnabled(false);icon.setEnabled(false);room.root.setEnabled(true);room.ceiling?.(false);
-  walking=false;eveningLamp.setEnabled(true);
-  pos={x:room.letter.x-1.42,z:room.letter.z-.93};heading={x:.87,z:.49};
-  shadow.setEnabled(true);roomFrame();camSwitch=true;cameraAim(.1);
-  say('È di nuovo a casa.',1.8);
- }
- if(phaseClock<(minimal?1.85:3.4))return;
+ if(phaseClock<(minimal?1.30:2.55))return;
  crossing=false;setPhase('complete');$('restart').focus({preventScroll:true});
 }
 function updateSpots(){
@@ -1170,13 +1251,18 @@ function updateSpots(){
    }
   }else if(phase==='office'){
    const t=officeStory.state().target;if(t&&modeTarget?.interaction)all.push([modeTarget.kind,t.tag,t.x,t.y,t.z]);
-  }else if(phase==='street'){
+  }else if(phase==='street'&&!officeReturn){
    const own=fleet.get(town.ownCar);
    all.push(['enter','Auto di Ignazio',own.x,.6,own.z,town.ownCar]);
    for(const car of fleet.entries){if(car===town.ownCar)continue;const d=vehiclePosition(car);if(distance(pos,d)<(car.traffic?3.5:7))all.push(['enter',car.name??(car.traffic?'Auto in transito':'Auto'),d.x,.5,d.z,car]);}
    if(postAurora)all.push(['work-door','Ingresso · Ufficio',workDoor.x,.32,workDoor.z]);
    else all.push(['cafe-door','Ingresso · Caffè Aurora',town.destination.x,.28,town.destination.z]);
    for(const p of streetRescue.activeWarnings())all.push(['counter','!',p.x,.28,p.z+.65,null,p.id]);
+   for(const p of streetRescue.state().pedestrians)if(p.health>0&&p.health<100&&distance(pos,p)<5){
+    all.push(['street-health',String(p.health),p.x,.27,p.z+.72,null,p.id]);
+   }
+  }else if(phase==='street'&&officeReturn===2){
+   all.push(['home-door','Ingresso · Casa',goHomePoint.x,.29,goHomePoint.z]);
   }else if(phase==='cafe'){
    const leaving=aurora.state().phase==='served',o=leaving?aurora.exit:aurora.register;
    const kind=modeTarget?.interaction?modeTarget.kind:'goal-cafe';
@@ -1188,11 +1274,12 @@ function updateSpots(){
   if(phase==='street'&&entry&&entry!==town.ownCar&&distance(pos,vehiclePosition(entry))>3.9)continue;
   const v=B.Vector3.TransformCoordinates(new B.Vector3(x,y,z),scene.getTransformMatrix());
   if(!Number.isFinite(v.x)||v.z< -1.001||v.z>1.001||Math.abs(v.x)>.94||Math.abs(v.y)>.93)continue;
-  const key=suffix===undefined?label:label+suffix;
+  const key=kind==='street-health'?'street-health'+suffix:suffix===undefined?label:label+suffix;
   let e=spots.get(key);
-  if(!e){e=document.createElement('span');e.className='hotspot'+(kind==='counter'?' counter':'');e.innerHTML='<b>A</b><span></span>';e.lastChild.textContent=label;$('spots').append(e);spots.set(key,e);}
+  if(!e){e=document.createElement('span');e.className='hotspot'+(kind==='counter'?' counter':kind==='street-health'?' street-health':'');e.innerHTML='<b>A</b><span></span>';e.lastChild.textContent=label;$('spots').append(e);spots.set(key,e);}
   const live=kind!=='goal-cafe'&&modeTarget?.kind===kind&&(!entry||modeTarget.entry===entry);
-  e.style.left=kind==='counter'?((v.x+1)*50)+'%':'clamp(73px,'+((v.x+1)*50)+'%,calc(100% - 73px))';e.style.top=((1-v.y)*50)+'%';
+  if(kind==='street-health'){e.lastChild.textContent='';e.style.setProperty('--npc-life',label+'%');}
+  e.style.left=(kind==='counter'||kind==='street-health')?((v.x+1)*50)+'%':'clamp(73px,'+((v.x+1)*50)+'%,calc(100% - 73px))';e.style.top=((1-v.y)*50)+'%';
   e.firstChild.textContent=phase==='drive'?'↑':'A';e.firstChild.hidden=!live;e.classList.toggle('live',live);e.hidden=false;
  }
 }
@@ -1259,12 +1346,12 @@ brake.addEventListener('pointerdown',e=>{
 });
 const recentCafeTap=new Map();
 for(const [el,key] of [[act,'a'],[brake,'b']])el.addEventListener('pointerdown',e=>{
- if(phase!=='cafe'||paused||crossing||!$('modal').hidden||(e.pointerType==='mouse'&&e.button!==0))return;
+ if(!fighting()||paused||crossing||!$('modal').hidden||(e.pointerType==='mouse'&&e.button!==0))return;
  if(e.cancelable)e.preventDefault();
  recentCafeTap.set(key,performance.now());queueCafeInput(key);
 });
-brake.addEventListener('click',e=>{if(!$('modal').hidden)dismiss(false);else if(phase==='drive'){if(!e.detail)driveFire();}else if(phase==='street'){streetFoot('voice');}else if(phase==='cafe'){if(!e.detail||performance.now()-(recentCafeTap.get('b')??-Infinity)>850)queueCafeInput('b');}else if(phase!=='drive')togglePause()});
-act.addEventListener('click',e=>{if(phase==='drive'){if(!e.detail&&!paused&&!crossing)gasPulse=.14;return;}if(phase!=='cafe'||!e.detail||performance.now()-(recentCafeTap.get('a')??-Infinity)>850)action();});btn.addEventListener('click',startGame);$('restart').addEventListener('click',startGame);$('retry-checkpoint').addEventListener('click',()=>recoverAtCheckpoint(true));
+brake.addEventListener('click',e=>{if(!$('modal').hidden)dismiss(false);else if(phase==='drive'){if(!e.detail)driveFire();}else if(phase==='street'){streetFoot('voice');}else if(fighting()){if(!e.detail||performance.now()-(recentCafeTap.get('b')??-Infinity)>850)queueCafeInput('b');}else if(phase!=='drive')togglePause()});
+act.addEventListener('click',e=>{if(phase==='drive'){if(!e.detail&&!paused&&!crossing)gasPulse=.14;return;}if(!fighting()||!e.detail||performance.now()-(recentCafeTap.get('a')??-Infinity)>850)action();});btn.addEventListener('click',startGame);$('restart').addEventListener('click',startGame);$('retry-checkpoint').addEventListener('click',()=>recoverAtCheckpoint(true));
 $('modalClose').addEventListener('click',()=>dismiss(true));$('modalCancel').addEventListener('click',()=>dismiss(false));$('sound').addEventListener('click',toggleMute);$('pause').addEventListener('click',togglePause);
 window.addEventListener('keydown',e=>{
  if(paper.opened){
@@ -1279,7 +1366,7 @@ window.addEventListener('keydown',e=>{
  }
  if((e.target===$('console-start')||e.target===$('console-select')||e.target===$('resume-saved')||e.target===$('modalClose')||e.target===$('modalCancel'))&&['Enter','Space'].includes(e.code))return;
 
- if(!e.repeat&&phase==='cafe'&&['KeyX','AltLeft','AltRight','KeyE','Enter','Space'].includes(e.code)){e.preventDefault();queueCafeInput(['KeyX','AltLeft','AltRight'].includes(e.code)?'b':'a');return}
+ if(!e.repeat&&fighting()&&['KeyX','AltLeft','AltRight','KeyE','Enter','Space'].includes(e.code)){e.preventDefault();queueCafeInput(['KeyX','AltLeft','AltRight'].includes(e.code)?'b':'a');return}
  if((e.ctrlKey&&!e.code.startsWith('Control'))||e.metaKey||e.altKey)return;
  const k=e.code;
  if(phase==='drive'&&!e.repeat&&!paused&&!crossing&&dirMap[k]==='up')exitIntent=true;

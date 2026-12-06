@@ -8,7 +8,7 @@ export async function loadEngine(){
  let s=await r.text();
  const mount='(0,f.createRoot)(document.getElementById(`root`)).render((0,$$.jsx)(het,{}));';
  if(!s.includes(mount)||s.indexOf(mount)!==s.lastIndexOf(mount))throw Error('Versione del motore non riconosciuta');
- s=s.replace(mount,'export const IntroBabylon={Engine:_0,Scene:Fc,FreeCamera:q1,Vector3:M,Matrix:N,Color3:F,Color4:Ue,Mesh:G,VertexData:ql,MeshBuilder:W_,TransformNode:xl,StandardMaterial:U0,Texture:K,DynamicTexture:q0,HemisphericLight:Xy,DirectionalLight:_8,PointLight:PT};');
+ s=s.replace(mount,'export const IntroBabylon={Engine:_0,Scene:Fc,FreeCamera:q1,Plane:Os,Vector3:M,Matrix:N,Color3:F,Color4:Ue,Mesh:G,VertexData:ql,MeshBuilder:W_,TransformNode:xl,StandardMaterial:U0,Texture:K,DynamicTexture:q0,HemisphericLight:Xy,DirectionalLight:_8,PointLight:PT};');
  s=s.replace('from"./rolldown-runtime-BLXQ4ufn.js"','from'+JSON.stringify(asset('./rolldown-runtime-BLXQ4ufn.js')));
  s=s.replace(/import\((["'`])(\.\/[^\s"'`]+)\1\)/g,(_,q,p)=>'import('+JSON.stringify(asset(p))+')');
  s=s.replaceAll('import.meta.url',JSON.stringify(origin.href));

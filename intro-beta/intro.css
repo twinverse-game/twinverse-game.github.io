@@ -237,3 +237,19 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 #office-flash path{fill:none;stroke-linecap:square;stroke-linejoin:miter}.violet-halo{stroke:#7040b2;stroke-width:11;opacity:.62}.violet-core{stroke:#e2c7ff;stroke-width:3.3;filter:drop-shadow(0 0 4px #a663ff)}
 @keyframes office-strike{0%{opacity:.80}19%{opacity:.65}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){#office-flash{animation:none;background:none;opacity:.56}.violet-halo{opacity:.36}}
+#brawl-goal{position:absolute;z-index:8;top:64px;left:8px;display:grid;grid-template-columns:auto auto;gap:.22rem .45rem;align-items:baseline;color:#fff4ec;background:#261b20ed;border-left:2px solid #d88cb4;padding:5px 8px;pointer-events:none}
+#brawl-goal span{font-size:.52rem;letter-spacing:.08em;color:#e5a5c1}#brawl-goal strong{font-size:.71rem}#brawl-goal small{grid-column:1/-1;font:600 .64rem monospace;color:#f4cce6}
+#game.office-reading #office-flash{z-index:24}
+#game.office-reading #modal{align-items:end;justify-items:center;padding:12px;background:linear-gradient(transparent 46%,#14141954 69%,#141419b0)}
+#game.office-reading #modal .panel{max-width:385px;padding:12px 15px}
+#game.office-reading #modal .panel h2{margin:.25rem 0;font-size:clamp(1rem,4.7vw,1.42rem)}
+#game.office-reading #modalText{margin:.45rem 0;font-size:clamp(.72rem,3.55vw,.9rem)}
+#game.office-reading #modalClose{padding:7px 12px;min-height:38px}
+#game.office-reading #modal.office-interference .panel{border-color:#c591ee;box-shadow:0 0 11px #8f4eb64a}
+.hotspot.street-health{width:26px;height:7px;padding:1px;border-radius:1px;background:#1a1720;border-color:#e098c9}
+.hotspot.street-health span{height:100%;width:var(--npc-life,100%);background:#d36cae;display:block}
+#game.office-reading #modal .panel{padding:7px 12px}
+#game.office-reading #modal .eyebrow{display:none}
+#game.office-reading #modal .panel h2{margin:.16rem 0;font-size:clamp(.97rem,4.2vw,1.22rem)}
+#game.office-reading #modalText{margin:.3rem 0;font-size:clamp(.70rem,3.3vw,.84rem);line-height:1.13}
+#game.office-reading #modalClose{padding:4px 10px;min-height:32px}
