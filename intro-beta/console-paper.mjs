@@ -1,6 +1,6 @@
 const KEY='twinverse.intro.checkpoint.v1';
 export const allowedSavePhases=['room','street','drive','cafe','office'];
-const stories={wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',office:'L’ufficio',evening:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
+const stories={wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',office:'L’ufficio',returning:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
 export function mapping(phase,aLabel){
  const row=(k,v)=>[k,v];
  if(phase==='street')return [row('Croce','Muoviti · frecce o WASD'),row('A',aLabel==='Pugno'?'Pugno · E / Spazio':aLabel==='Spara'?'Sparo · E / Spazio':aLabel+' · E / Spazio'),row('B','Provoca a voce · X')];

@@ -233,3 +233,7 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 #game.office-evening #view{filter:brightness(.53) saturate(.68) sepia(.12) hue-rotate(165deg)}
 #game.office-evening #grain{background:radial-gradient(ellipse at 42% 42%,#bd926d1b,transparent 58%),radial-gradient(ellipse at center,transparent 40%,#080b19a4 100%)}
 #game.office-evening.evening-home #view{filter:brightness(.72) saturate(.80)}
+#office-flash{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;color:#c092f4;background:radial-gradient(ellipse at 63% 36%,#9a56d474,transparent 58%);animation:office-strike .76s linear both}
+#office-flash path{fill:none;stroke-linecap:square;stroke-linejoin:miter}.violet-halo{stroke:#7040b2;stroke-width:11;opacity:.62}.violet-core{stroke:#e2c7ff;stroke-width:3.3;filter:drop-shadow(0 0 4px #a663ff)}
+@keyframes office-strike{0%{opacity:.80}19%{opacity:.65}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#office-flash{animation:none;background:none;opacity:.56}.violet-halo{opacity:.36}}

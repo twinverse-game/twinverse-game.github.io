@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r32">
+<link rel="stylesheet" href="./intro.css?v=r33">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -14,6 +14,7 @@
   <div id="diegetic-frame">
    <div id="game-window">
     <canvas id="view" aria-label="Scena di TwinVerse"></canvas>
+    <svg id="office-flash" viewBox="0 0 360 480" preserveAspectRatio="none" hidden aria-hidden="true"><path class="violet-halo" d="M259 95l-35 42 17 11-68 34 19 13-38 34m38-48-46-5-21 17m65 6 22 17-11 20"/><path class="violet-core" d="M259 95l-35 42 17 11-68 34 19 13-38 34m38-48-46-5-21 17m65 6 22 17-11 20"/></svg>
     <div id="grain" aria-hidden="true"></div>
     <div id="fade" aria-hidden="true"></div>
     <div id="lids" aria-hidden="true"><div></div><div></div></div>
@@ -136,7 +137,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r32').catch(blocked);
+import('./intro.mjs?v=r33').catch(blocked);
 </script>
 </body>
 </html>

@@ -1,25 +1,22 @@
 import {createAuroraCast} from './aurora-cast.mjs?v=r28';
 const TARGETS=Object.freeze({
  inbox:{label:'Leggi',tag:'Posta',x:-.97,z:.42,y:1.04,look:{x:-.97,y:1.14,z:1.63}},
- terminal:{label:'Conferma',tag:'Terminale',x:.94,z:.42,y:1.04,look:{x:.94,y:1.12,z:1.63}},
- phone:{label:'Rispondi',tag:'Telefono',x:3.05,z:.40,y:.94,look:{x:3.05,y:.85,z:1.69}},
+ terminal:{label:'Usa il PC',tag:'Computer',x:.94,z:.42,y:1.04,look:{x:.94,y:1.12,z:1.63}},
  exit:{label:'Esci',tag:'Uscita',x:-3.65,z:-2.48,y:.29}
 });
-const titles={inbox:'Leggi la posta',terminal:'Registra la presenza',phone:'Rispondi al telefono',call:'Al telefono',exit:'Torna a casa',done:'Fine del turno'};
+const titles={inbox:'Leggi la posta',terminal:'Usa il computer',working:'Al computer',exit:'Esci dall’ufficio',done:'Verso casa'};
 export function createOfficeProgress(){
- let step='inbox',ringAt=0,answeredAt=0,replySent=false;
+ let step='inbox',strikeAt=Infinity,panicAt=null;
  function reset(saved,now=0){
-  step=['inbox','terminal','phone','exit'].includes(saved?.step)?saved.step:saved?.step==='call'?'phone':'inbox';
-  ringAt=now;answeredAt=0;replySent=false;
+  step=saved?.step==='exit'?'exit':['terminal','working','phone','call'].includes(saved?.step)?'terminal':'inbox';
+  strikeAt=Infinity;panicAt=step==='exit'?now-4.1:null;
  }
- function state(){return {step,objective:titles[step],target:TARGETS[step]??null};}
- function interact(action,now){
+ function state(now=0){return {step,objective:titles[step],target:TARGETS[step]??null,panic:panicAt==null?null:Math.max(0,now-panicAt)};}
+ function interact(action){
   if(action!==step)return null;
   switch(step){
    case 'inbox':return 'open-inbox';
    case 'terminal':return 'open-terminal';
-   case 'phone':
-    step='call';answeredAt=now;replySent=false;return 'answer';
    case 'exit':step='done';return 'leave';
    default:return null;
   }
@@ -27,16 +24,11 @@ export function createOfficeProgress(){
  function close(detail,accepted,now){
   if(!accepted||detail!==step)return false;
   if(step==='inbox'){step='terminal';return true;}
-  if(step==='terminal'){step='phone';ringAt=now+.25;return true;}
+  if(step==='terminal'){step='working';strikeAt=now+1.15;return true;}
   return false;
  }
  function tick(now){
-  if(step==='phone'&&now>=ringAt){ringAt=now+3.1;return 'ring';}
-  if(step==='call'){
-   const t=now-answeredAt;
-   if(t>=2.65&&!replySent){replySent=true;return 'reply';}
-   if(t>=4.75){step='exit';return 'shift-over';}
-  }
+  if(step==='working'&&now>=strikeAt){step='exit';panicAt=now;return 'strike';}
   return null;
  }
  return {state,interact,close,tick,reset};
@@ -44,7 +36,7 @@ export function createOfficeProgress(){
 
 export function createOffice(B,scene,atlas){
  const root=new B.TransformNode('Via Volta 8 · ufficio',scene);root.setEnabled(false);
- const M=B.MeshBuilder,C=v=>B.Color3.FromHexString(v), batches=new Map(),solids=[];
+ const M=B.MeshBuilder,C=v=>B.Color3.FromHexString(v), batches=new Map(),solids=[],displays=[];
  const rng=seed=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32;};
  const f=(c,x,y,w,h,t)=>{c.fillStyle=t;c.fillRect(x,y,w,h);};
  const fixed=(mesh,mat,x,y,z,merge=true)=>{mesh.parent=root;mesh.material=mat;mesh.position.set(x,y,z);mesh.isPickable=false;
@@ -115,7 +107,7 @@ export function createOffice(B,scene,atlas){
    }else for(let i=0;i<7;i++)f(c,13,17+i*7,53-i%3*10,1,'#869b86');
    for(let y=3;y<h;y+=2)f(c,2,y,w-4,1,'#0e201e22');
   },124,83,{screen:true});
-  plane('Schermo '+mode,x,1.184,z-.281,.565,.405,m);
+  plane('Schermo '+mode,x,1.184,z-.281,.565,.405,m);displays.push(m);
   box('Tastiera',x,.866,z-.51,.57,.046,.20,caseM);
   for(let j=0;j<3;j++)for(let k=0;k<11;k++)box('Tasto',x-.247+k*.049,.893,z-.574+j*.049,.037,.014,.033,k%5===3?paper:keys);
   box('Mouse a filo',x+.409,.87,z-.52,.11,.058,.17,caseM);
@@ -174,15 +166,41 @@ export function createOffice(B,scene,atlas){
   const q=box('Lampada fluorescente',x,3.22,3.10,1.65,.055,.14,soft,false);q.material.emissiveColor=C('#756d5c');
  }
  for(const [m,list] of batches){if(list.length<2)continue;const q=B.Mesh.MergeMeshes(list,true,true);if(q){q.parent=root;q.material=m;q.isPickable=false;}}
- const cast=createAuroraCast(B,scene,atlas),people=[cast.make('pendolare',3),cast.make('impiegato',4)];
- people.forEach(a=>a.mesh.parent=root);
- function employees(t){
-  for(const [i,p] of people.entries()){p.setEnabled(true);p.update({x:i?5.17:-4.90,z:i?3.41:3.48,seatSide:-1},{x:0,z:-1},false,(t+i)%5<1.12?'sip-seated':'sit');}
+ const cast=createAuroraCast(B,scene,atlas);
+ const people=[
+  {actor:cast.make('pendolare',3),seat:{x:-4.90,z:3.48},path:[[-5.58,3.54],[-5.62,-.54],[-3.73,-2.61],[-3.69,-3.22]],lag:.16},
+  {actor:cast.make('impiegato',4),seat:{x:5.17,z:3.41},path:[[5.66,3.50],[5.60,.07],[3.59,-.76],[-3.58,-2.57],[-3.60,-3.22]],lag:.31},
+  {actor:cast.make('artigiana',1),standing:{x:-2.47,z:2.88},path:[[-3.35,2.77],[-3.32,.56],[-3.59,-2.70],[-3.59,-3.22]],lag:.42}
+ ];
+ people.forEach(a=>a.actor.mesh.parent=root);
+ const violet=new B.PointLight('Bagliore dal vetro',new B.Vector3(.0,2.80,3.66),scene);
+ violet.diffuse=C('#b58aff');violet.specular=C('#9b6fc5');violet.range=8.5;violet.intensity=0;violet.setEnabled(false);
+ function follow(path,s){
+  for(let i=1;i<path.length;i++){
+   const [x,z]=path[i-1],[a,b]=path[i],d=Math.hypot(a-x,b-z)||1;
+   if(s<=d)return {point:{x:x+(a-x)*s/d,z:z+(b-z)*s/d},heading:{x:(a-x)/d,z:(b-z)/d}};
+   s-=d;
+  }
+  return null;
  }
- function updateVisual({step},t){
-  const flash=step==='phone'&&(t%1.12)<.50;
-  bulb.material.emissiveColor=C(flash?'#f88868':'#431a19');
-  employees(t);
+ function employees(t,panic){
+  for(const [i,p] of people.entries()){
+   const origin=p.seat??p.standing,age=panic==null?-1:panic-p.lag;
+   if(age<=0){p.actor.setEnabled(true);p.actor.update({...origin,seatSide:-1},{x:0,z:-1},false,p.seat?(panic!=null?'startle':(t+i)%5<1.12?'sip-seated':'sit'):'idle');}
+   else{
+    const f=follow([[origin.x,origin.z],...p.path],age*(i===1?4.7:4.35));
+    p.actor.setEnabled(!!f);if(f)p.actor.update(f.point,f.heading,true,'walk');
+   }
+  }
  }
- return {root,solids,bounds:{minX:-5.86,maxX:5.86,minZ:-2.91,maxZ:4.03},spawn:{x:-3.62,z:-2.14},updateVisual,targets:TARGETS};
+ function updateVisual({panic},t,{minimal=false}={}){
+  const spark=panic!=null&&panic<.55&&!minimal;
+  violet.setEnabled(spark);violet.intensity=spark?Math.max(0,.66-panic*1.1):0;
+  const glow=panic==null?'#abb3a0':panic<.64?'#c198dc':'#6d7172';
+  for(const m of displays)m.emissiveColor.copyFrom(C(glow));
+  bulb.material.emissiveColor.copyFrom(C('#431a19'));
+  employees(t,panic);
+ }
+ function hide(){root.setEnabled(false);violet.setEnabled(false);}
+ return {root,hide,solids,staffState:()=>people.map(p=>({active:p.actor.mesh.isEnabled(),pose:p.actor.mesh.metadata?.pose??null,x:p.actor.mesh.position.x,z:p.actor.mesh.position.z})),bounds:{minX:-5.86,maxX:5.86,minZ:-2.91,maxZ:4.03},spawn:{x:-3.62,z:-2.14},updateVisual,targets:TARGETS};
 }
