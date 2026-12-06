@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r22">
+<link rel="stylesheet" href="./intro.css?v=r23">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -25,6 +25,7 @@
     <aside id="mini" hidden aria-label="Mappa del quartiere">
      <canvas id="map" width="160" height="128"></canvas><p id="distance"></p>
     </aside>
+    <div id="cafe-goal" hidden><span>OBIETTIVO</span><strong>Raggiungi la cassa →</strong></div>
     <div id="caption" role="status" hidden></div>
     <div id="hint" role="status" hidden></div>
     <div id="spots" aria-hidden="true"></div>
@@ -106,7 +107,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r22').catch(blocked);
+import('./intro.mjs?v=r23').catch(blocked);
 </script>
 </body>
 </html>

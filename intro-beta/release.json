@@ -1,7 +1,7 @@
 {
   "name": "TwinVerse · Introduzione beta",
-  "revision": "intro-beta-r22",
-  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto. Porta e Lettera 22 segnalate con l’anello giallo pulsante della Demo 6. Pulsanti A e B ingranditi per il touch, con A leggermente più grande. Cinque auto in circolazione, portiere animate, ingresso su veicoli vuoti e presa di auto con conducente che può fuggire o tentare di riprenderle. Pacchetto di avvio completo e recupero esplicito in caso di caricamento fallito. Pedoni con reazioni arcade agli urti, ambulanza con equipaggio e trasporto al Pronto Soccorso. Veicoli con curve ad arco e collisioni perimetrali; manovre dell’ambulanza in avanti e in retromarcia. Tocchi rapidi senza zoom involontario. Scocca continua senza linea tra schermo e plancia. Protezione viewport e annullamento del gesto nativo sulla croce per evitare zoom da tocchi rapidi. Esplorazione nella stanza di Ignazio con il profilo camera indoor della Demo 6; risveglio, Lettera 22 e strada invariati. Croce touch gestita dal gioco dal primo contatto, senza affidare il doppio tocco ai gesti nativi di Safari. Caffè Aurora giocabile: camera indoor fissa, coda dinamica, cast con 16 sprite distinti, colazione e primo segnale della scena successiva.",
+  "revision": "intro-beta-r23",
+  "scope": "Dal risveglio di Ignazio alla soglia del Caffè Aurora, raggiungibile in auto o a piedi. Ingresso direttamente in vista dall’alto; appartamento con contrasti più leggibili, plancia arcade per smartphone in verticale, danni ai veicoli persistenti nella partita. Cornice fissa attorno al gioco, distinta dalla plancia e visibile anche durante il nero. Croce analogica a trascinamento e scocca/plancia coordinate in grigio chiaro. Rendering ad alta densità con limite adattivo e texture più fini nell’appartamento. Scocca e comandi restano fissi e visibili anche in menu e sequenze non interattive. Ignazio ha una tavola originale in otto direzioni per la visuale dall’alto, con camminata sincronizzata al movimento. Testa di Ignazio dall’alto allineata con le spalle, senza volto. Porta e Lettera 22 segnalate con l’anello giallo pulsante della Demo 6. Pulsanti A e B ingranditi per il touch, con A leggermente più grande. Cinque auto in circolazione, portiere animate, ingresso su veicoli vuoti e presa di auto con conducente che può fuggire o tentare di riprenderle. Pacchetto di avvio completo e recupero esplicito in caso di caricamento fallito. Pedoni con reazioni arcade agli urti, ambulanza con equipaggio e trasporto al Pronto Soccorso. Veicoli con curve ad arco e collisioni perimetrali; manovre dell’ambulanza in avanti e in retromarcia. Tocchi rapidi senza zoom involontario. Scocca continua senza linea tra schermo e plancia. Protezione viewport e annullamento del gesto nativo sulla croce per evitare zoom da tocchi rapidi. Esplorazione nella stanza di Ignazio con il profilo camera indoor della Demo 6; risveglio, Lettera 22 e strada invariati. Croce touch gestita dal gioco dal primo contatto, senza affidare il doppio tocco ai gesti nativi di Safari. Caffè Aurora: arena con camera indoor a scorrimento orizzontale verso la cassa; sei famiglie di sprite umani in sedici varianti, pressione simultanea di più comparse, pugno, calcio e presa; colazione e primo segnale della scena successiva. Co-op 2P contro CPU predisposto nel modello di combattimento, non disponibile nel gioco.",
   "engine": "Babylon.js 9.38.0 (già incluso nella Demo 6)",
   "runtimeAssets": [
     "../demo-6/assets/index-CU2YU7Vm.js",
@@ -10,10 +10,10 @@
     "../demo-6/assets/ignazio-arcade-r1-action.webp"
   ],
   "files": {
-    "index.html": "9a2a9ce861f8779e9f45c6ce5ccc6918b711171859235cead67c367a978244d6",
-    "intro.css": "a950d34fceba18ab9e1521b7bdf3db09ab4c04f14c649ab0c48a15762b294410",
+    "index.html": "e7d4b9261ce92d18d55c9207f72f254fe767962b47fc94990d6314176ef78b51",
+    "intro.css": "afa17f7c58c9467032a67c8ac74befd10193a79afaa1b68d35f2fa3347eb186e",
     "engine.mjs": "7098f66b3befba26e84c3125e830b1601f891fd5b679e065889af024df6bdfc9",
-    "intro.mjs": "5aeecf15af154bf8d0a81bcf2734c399710897a06fba62f2faca6d7321aa8091",
+    "intro.mjs": "96f9a362cf9c47a60f4923b346566b611644937367c5342ddd8ee980615988bd",
     "apartment.mjs": "a69171c05b3c8d4af61b90db94b261f285b7c5937a34f0a7bc0a2502e6f6f0f6",
     "neighborhood.mjs": "a255e2f5daef121cff08b2f6199e792340930a8900ea7db28ae59e2d1038e92e",
     "neighborhood-art.mjs": "43d1cee941a596ca89f3a9956e2c5287ebcde7a4abbcf4ca6ebb853866030101",
@@ -24,9 +24,11 @@
     "ambulance-actors.mjs": "28ec25e643fbf51c3f895b8f033f382a6eb645f99246ded70c6c1b4560deb442",
     "ambulance-routing.mjs": "da8a5be610860781053380c8e4e141e670e85270ba4fbe6cd0efc862ebf1f5fa",
     "pedestrian-rescue.mjs": "10911401f0fafb78755c0fe72bad9379e12d69d8633af4eeeee606fa3991215c",
-    "aurora-cast.mjs": "22f907344c8d0b8cfcff7adf45cbddf2ab2d69f88f5fb7b2bdfdf90ba080c1f2",
+    "aurora-cast.mjs": "533a2d702fa20d68e1b16b0cfe45518018caf5c33778a8aa672fc57442553a86",
     "aurora-cliff.mjs": "921872bcc5618a515c220d32e88cf09e37dd3d328bff3a8bcaff478344d1bea4",
-    "aurora.mjs": "551ec952d3e42c7992394786678cfc278fc87fbaab4c47678db66f409145afaa"
+    "aurora.mjs": "05eb6546b0b7753f8dbb1cbd5c33a080944968e1832c077ed901c87cbc9bd3d1",
+    "arcade-scroll.mjs": "d4b7d3e7b0e77a258ff05e0e46bd3cf11fab01755795b19529296776c6f08b38",
+    "combattimento-arcade.md": "187f491bb37c518de9d3d2591296bbe0f3e2ad6cee25bb385114122dfb4ba49a"
   },
   "visualReference": "https://www.rockstargames.com/games/gta2"
 }

@@ -126,3 +126,10 @@ html,body,#game,#modal,#modal .panel,button,a{touch-action:manipulation}
 #game.unrest #grain{background:radial-gradient(ellipse at 63% 74%,#b0522b27,transparent 58%),radial-gradient(ellipse at 50% 43%,transparent 38%,#17141985 100%)}
 body[data-intro-state=cafe] #chapter{color:#ead6a7}
 body[data-intro-state=cafe] #caption{border-left-color:#c49c64}
+
+/* The stage objective stays readable even when its interaction is off screen. */
+#cafe-goal{position:absolute;z-index:8;top:48px;left:8px;display:grid;grid-template-columns:auto auto;gap:.45rem;align-items:baseline;color:#fff4d8;background:#241c13e8;border-left:2px solid #d5ab61;padding:5px 8px;box-shadow:0 2px 6px #0006;pointer-events:none}
+#cafe-goal[hidden]{display:none}
+#cafe-goal span{font-size:.52rem;letter-spacing:.1em;color:#e3c28a}
+#cafe-goal strong{font-size:.70rem;font-weight:650}
+@media(min-width:700px){#cafe-goal{top:54px;left:12px;padding:6px 12px}}
