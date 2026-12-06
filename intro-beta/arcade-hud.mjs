@@ -50,10 +50,10 @@ export function createArcadeHud(root){
   },
   say(text,speaker,atlas){
    const face=portrait(speaker,atlas),ignazio=speaker?.id==='ignazio';
-   const hasFace=Boolean(ignazio||face);
+   const phone=speaker?.symbol==='phone',hasFace=Boolean(ignazio||face||phone);
    caption.classList.toggle('spoken',hasFace);speech.hidden=!hasFace;speechName.hidden=!hasFace;
    speechName.textContent=hasFace?(speaker.name??'Ignazio'):'';
-   speech.className='arcade-face'+(ignazio?' ignazio-face':'');
+   speech.className='arcade-face'+(ignazio?' ignazio-face':phone?' phone-face':'');
    speech.style.backgroundImage=face?'url("'+face+'")':'';
    if(ignazio){speech.classList.remove('talking');void speech.offsetWidth;speech.classList.add('talking')}
    words.textContent=text;caption.hidden=false;

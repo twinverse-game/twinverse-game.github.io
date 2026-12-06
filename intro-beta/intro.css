@@ -225,3 +225,11 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 }
 #work-goal{position:absolute;z-index:8;top:64px;left:8px;display:grid;grid-template-columns:auto auto;gap:.45rem;align-items:baseline;color:#fff4ec;background:#261b20e8;border-left:2px solid #d88cb4;padding:5px 8px;box-shadow:0 2px 6px #0006;pointer-events:none}
 #work-goal span{font-size:.52rem;letter-spacing:.1em;color:#e5a5c1}#work-goal strong{font-size:.70rem;font-weight:650}
+#office-goal{position:absolute;z-index:8;top:64px;left:8px;display:grid;grid-template-columns:auto auto;gap:.45rem;align-items:baseline;color:#f1efdf;background:#262b24ea;border-left:2px solid #b6c09a;padding:5px 8px;box-shadow:0 2px 6px #0006;pointer-events:none}
+#office-goal span{font-size:.52rem;letter-spacing:.1em;color:#d4cb9c}#office-goal strong{font-size:.70rem;font-weight:650}
+#modal[data-place=office] .panel{border-color:#9f9e79}
+#modalText{white-space:pre-line}.detail-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.arcade-face.phone-face{background:#282633 center/76% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23ddbdac' d='M4 3h3v3H6v2h1v1h1v1h2V9h3v3h-1v1H9v-1H7v-1H6v-1H5V9H4V7H3V4h1z'/%3E%3C/svg%3E")}
+#game.office-evening #view{filter:brightness(.53) saturate(.68) sepia(.12) hue-rotate(165deg)}
+#game.office-evening #grain{background:radial-gradient(ellipse at 42% 42%,#bd926d1b,transparent 58%),radial-gradient(ellipse at center,transparent 40%,#080b19a4 100%)}
+#game.office-evening.evening-home #view{filter:brightness(.72) saturate(.80)}

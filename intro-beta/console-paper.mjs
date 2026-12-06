@@ -1,12 +1,12 @@
 const KEY='twinverse.intro.checkpoint.v1';
-export const allowedSavePhases=['room','street','drive','cafe'];
-const stories={wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
+export const allowedSavePhases=['room','street','drive','cafe','office'];
+const stories={wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',office:'L’ufficio',evening:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
 export function mapping(phase,aLabel){
  const row=(k,v)=>[k,v];
  if(phase==='street')return [row('Croce','Muoviti · frecce o WASD'),row('A',aLabel==='Pugno'?'Pugno · E / Spazio':aLabel==='Spara'?'Sparo · E / Spazio':aLabel+' · E / Spazio'),row('B','Provoca a voce · X')];
  if(phase==='drive')return [row('← / →','Sterza'),row('↓','Frena; da fermo rilascia e ripremi per la retro'),row('↑','Scendi da fermo · ↑ / E'),row('A','Accelera · Spazio'),row('B','Spara · X')];
  if(phase==='cafe')return [row('Croce','Muoviti e cambia corsia'),row('A',aLabel==='Pugno'?'Pugno · E':aLabel+' · E'),row('B','Calcio · X'),row('A + B','Presa, durante lo scontro · E + X')];
- if(phase==='room')return [row('Croce','Muoviti · frecce o WASD'),row('A',(aLabel||'Interagisci')+' · E / Spazio'),row('B','Pausa · P / Esc')];
+ if(phase==='room'||phase==='office')return [row('Croce','Muoviti · frecce o WASD'),row('A',(aLabel||'Interagisci')+' · E / Spazio'),row('B','Pausa · P / Esc')];
  if(phase==='inspect')return [row('A / B','Chiudi il dettaglio')];
  return [row('A',phase==='title'?'Inizia':phase==='complete'?'Rigioca':phase==='defeat'?'Riprova':'Comandi di gioco non attivi')];
 }

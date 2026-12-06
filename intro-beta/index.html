@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r31">
+<link rel="stylesheet" href="./intro.css?v=r32">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -31,6 +31,7 @@
     <aside id="mini" hidden aria-label="Mappa del quartiere">
      <canvas id="map" width="160" height="128"></canvas><p id="distance"></p>
     </aside>
+    <div id="office-goal" hidden><span>OBIETTIVO</span><strong>Leggi la posta</strong></div>
     <div id="work-goal" hidden><span>OBIETTIVO</span><strong>Raggiungi l’ufficio</strong></div>
     <div id="cafe-goal" hidden><span>OBIETTIVO</span><strong>Raggiungi la cassa →</strong></div>
     <div id="arcade-go" hidden aria-hidden="true"><b>GO!</b><svg viewBox="0 0 30 24" aria-hidden="true"><path d="M1 7h15V1h5v4h4v4h4v6h-4v4h-4v4h-5v-6H1z"/></svg></div>
@@ -50,7 +51,7 @@
      </div>
     </section>
     <section id="modal" class="screen compact" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
-     <div class="panel"><div id="modalTag" class="eyebrow">DETTAGLIO</div><h2 id="modalTitle"></h2><p id="modalText"></p><button id="modalClose" class="primary" type="button">Torna</button></div>
+     <div class="panel"><div id="modalTag" class="eyebrow">DETTAGLIO</div><h2 id="modalTitle"></h2><p id="modalText"></p><div class="detail-actions"><button id="modalClose" class="primary" type="button">Torna</button><button id="modalCancel" type="button" class="quiet" hidden>Annulla</button></div></div>
     </section>
     <section id="console-paper" class="screen" role="dialog" aria-modal="true" aria-labelledby="paper-title" hidden>
      <article class="paper-sheet">
@@ -135,7 +136,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r31').catch(blocked);
+import('./intro.mjs?v=r32').catch(blocked);
 </script>
 </body>
 </html>
