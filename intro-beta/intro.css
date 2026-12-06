@@ -178,3 +178,4 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 #frame-mark span:first-child{color:#3f4047;text-shadow:0 1px 0 #e1e1dc}
 #frame-mark span+span{color:#ce3199;text-shadow:0 1px 0 #fbc0e9}
 #controls #action:focus-visible,#controls #actionB:focus-visible{outline-color:#ab267f}
+.hotspot.counter{padding:0 6px;border-color:#f298e6;color:#ffddfb;background:#32152eea;font:bold 16px/1.1 monospace;opacity:1;box-shadow:0 0 0 1px #0e0a14}

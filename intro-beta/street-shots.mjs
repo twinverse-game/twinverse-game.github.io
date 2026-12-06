@@ -11,11 +11,11 @@ export function createStreetShots(B,scene,root,findContact){
  });
  let cooldown=0,serial=0,lastHit=null;
  function reset(){cooldown=0;serial=0;lastHit=null;for(const p of pool){p.age=p.flash=0;p.mesh.setEnabled(false);}}
- function fire(pos,depth){
+ function fire(pos,depth,source='vehicle'){
   if(cooldown>0)return false;
   const p=pool.find(q=>q.age<=0&&q.flash<=0)??pool[0];
   const {yaw}=pos,dx=Math.sin(yaw),dz=Math.cos(yaw);
-  Object.assign(p,{x:pos.x+dx*depth,z:pos.z+dz*depth,dx,dz,age:.53,flash:0});
+  Object.assign(p,{x:pos.x+dx*depth,z:pos.z+dz*depth,dx,dz,source,age:.53,flash:0});
   p.mesh.position.set(p.x,.60,p.z);p.mesh.rotation.y=yaw;p.mesh.scaling.set(1,1,1);p.mesh.setEnabled(true);
   cooldown=.22;serial++;return true;
  }
@@ -34,7 +34,7 @@ export function createStreetShots(B,scene,root,findContact){
    const range=22*dt,n=Math.max(1,Math.ceil(range/.18));
    for(let i=0;i<n;i++){
     p.x+=p.dx*range/n;p.z+=p.dz*range/n;
-    const touch=findContact(p.x,p.z);
+    const touch=findContact(p.x,p.z,p.source,{x:p.dx,z:p.dz});
     if(touch){p.age=0;p.flash=.095;lastHit=touch;break;}
    }
    p.mesh.position.set(p.x,.60,p.z);

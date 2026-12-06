@@ -81,6 +81,22 @@ export function makeIgnazioOverheadAtlas(){
  }
  return atlas;
 }
+// Two authored overhead strike cels, keeping the approved head and plaid silhouette.
+export function makeIgnazioOverheadPunch(){
+ const out=Object.assign(document.createElement('canvas'),{width:TILE*2,height:TILE*8});
+ const g=out.getContext('2d');
+ for(let dir=0;dir<8;dir++)for(let frame=0;frame<2;frame++){
+  const t=canvas(),c=t.getContext('2d');pose(c,-1);
+  const x=frame?45:50,y=frame?8:27;
+  line(c,[[47,38],[51,29],[x,y]],'#171315',9);
+  line(c,[[47,38],[51,29],[x,y]],'#947258',6.5);
+  line(c,[[50,34],[51,29],[x,y]],'#c39773',2.4);
+  line(c,[[x,y+3],[x,y]],'#bf855d',7);
+  line(c,[[x-1.6,y-2],[x+1.6,y-2]],'#efb68b',1.8);
+  g.save();g.translate(HALF+frame*TILE,HALF+dir*TILE);g.rotate(dir*Math.PI/4);g.drawImage(t,-HALF,-HALF);g.restore();
+ }
+ return out;
+}
 export function overheadDirection(heading){return (Math.round(Math.atan2(heading.x,heading.z)*4/Math.PI)+8)%8;}
 export function selectIgnazioOverhead(heading,travel,moving){
  const dir=overheadDirection(heading),frame=moving?1+Math.floor(travel*WALK/1.82)%WALK:0;

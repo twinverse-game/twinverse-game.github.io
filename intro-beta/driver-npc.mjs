@@ -75,14 +75,16 @@ export function createDriverNpc(B,scene){
  mesh.rotation.x=Math.PI/2;mesh.material=m;mesh.isPickable=false;
  let last=null,travel=0,dir=0,key='';
  function setEnabled(on){mesh.setEnabled(!!on);if(!on){last=null;travel=0;}}
- function update(pos,heading,moving,variant=0){
+ function update(pos,heading,moving,variant=0,pose='idle'){
   if(last){const delta=Math.hypot(pos.x-last.x,pos.z-last.z);if(moving&&delta<.9)travel+=delta;}
   last={x:pos.x,z:pos.z};
   if(heading&&Math.hypot(heading.x,heading.z)>1e-4)dir=(Math.round(Math.atan2(heading.x,heading.z)*4/Math.PI)+8)%8;
   const frame=moving?1+Math.floor(travel*8/1.82)%8:0,index=palette(variant);
   const next=dir+'|'+frame+'|'+index;
   if(next!==key){const g=tex.getContext();g.clearRect(0,0,SIZE,SIZE);g.imageSmoothingEnabled=false;drawPose(g,P[index],frame,dir,index);tex.update(true);key=next;}
-  mesh.position.set(pos.x,pos.y??.24,pos.z);mesh.metadata={heading:dir,frame,variant:index};
+  const stretch=pose==='strike'?1.13:pose==='windup'?.91:1;
+  mesh.scaling.set(1/stretch,stretch,1);
+  mesh.position.set(pos.x,pos.y??.24,pos.z);mesh.metadata={heading:dir,frame,variant:index,pose};
  }
  update({x:0,z:0},{x:0,z:1},false);setEnabled(false);
  return {mesh,update,setEnabled};

@@ -1,4 +1,5 @@
-import {createDriverNpc} from './driver-npc.mjs?v=r13';
+import {createStreetEncounters} from './street-encounters.mjs?v=r29';
+import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {createAmbulanceActors} from './ambulance-actors.mjs?v=r14';
 import {createAmbulanceRouter,createRouteFollower} from './ambulance-routing.mjs?v=r27';
 import {localPoint} from './vehicle-beats.mjs?v=r13';
@@ -44,7 +45,7 @@ function bangInRoad(p,from,to,who,walkable){
 }
 function bestSide(p,d){return (p.x-d.x)*Math.cos(d.yaw)-(p.z-d.z)*Math.sin(d.yaw)<0?-1:1;}
 
-export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption,carPose,obstacles,canMoveAmbulance}){
+export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption,carPose,obstacles,canMoveAmbulance,onCounter,onStreetFeedback,streetRandom}){
  const amb=town.ambulance??town.parked?.find(e=>e.name==='Ambulanza');
  const hospital=town.hospital;
  const tools=createAmbulanceActors(B,scene),walkers=[],wounded=[],queue=[];
@@ -57,8 +58,16 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  let dispatch=null,nextTry=0,clock=0,active=false,lastHit=null,delivered=0;
  const spots=WALKS.map(([a,b,offset,speed])=>({a:{x:a[0],z:a[1]},b:{x:b[0],z:b[1]},offset,speed}));
  const pronePool=[];
+ const fights=createStreetEncounters({walkable,rng:streetRandom,onHit:p=>onCounter?.(p)});
+ function streetAction(kind,pos,heading){
+  if(!active)return null;
+  const who=fights.find(walkers,pos,heading,kind);
+  const event=fights.trigger(who,pos,kind);
+  if(event)onStreetFeedback?.(event,who);
+  return event;
+ }
  function reset(){
-  active=false;nextTry=0;clock=0;lastHit=null;delivered=0;dispatch=null;queue.length=0;
+  fights.reset();active=false;nextTry=0;clock=0;lastHit=null;delivered=0;dispatch=null;queue.length=0;
   for(const p of walkers)p.sprite.setEnabled(false);
   for(const p of wounded){p.sprite.setEnabled(false);pronePool.push(p.sprite);}
   wounded.length=0;
@@ -71,15 +80,17 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   for(const [i,r] of spots.entries()){
    let p=walkers[i];
    if(!p){p={sprite:outdoors(createDriverNpc(B,scene)),variant:i%4};walkers.push(p);}
-   Object.assign(p,{route:r,frac:r.offset,sign:i%2? -1:1,health:1,state:'walk',stun:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset)});
+   Object.assign(p,{id:i,route:r,frac:r.offset,sign:i%2? -1:1,health:1,state:'walk',stun:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset)});
    p.sprite.update(p.pos,p.heading,true,p.variant);p.sprite.setEnabled(true);
   }
  }
- function updateWalkers(dt){
+ function updateWalkers(dt,player){
   for(const p of walkers){
    if(p.state==='down')continue;
    p.cooldown=Math.max(0,p.cooldown-dt);
    if(p.stun>0){p.stun-=dt;p.sprite.update(p.pos,p.heading,false,p.variant);continue;}
+   const response=fights.step(p,dt,player);p.combatPose=response?.pose??'idle';
+   if(response){p.sprite.update(p.pos,p.heading,response.moving,p.variant,p.combatPose);continue;}
    const q=p.route,len=dist(q.a,q.b);
    const target=mix(q.a,q.b,clamp(p.frac,0,1));
    const on=dist(p.pos,target);
@@ -99,6 +110,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  function hitOne(p,from,to,severity,isDriver=false){
   if((p.cooldown??0)>0||p.state==='down'||(!isDriver&&p.stun>0))return false;
   if(!carTouchesPerson(from,to,p.pos))return false;
+  if(!isDriver)fights.remove(p);
   const destination=bangInRoad(p.pos,from,to,severity,walkable);
   p.pos=destination;p.cooldown=.90;
   let result=severity;
@@ -250,14 +262,16 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
     }
   }
  }
- function update(dt,car,from,drivers=[]){
+ function update(dt,car,from,drivers=[],player=null){
   if(!active)return;
-  clock+=dt;updateWalkers(dt);tryHit(car,from,drivers);advance(dt);
+  clock+=dt;updateWalkers(dt,player);tryHit(car,from,drivers);advance(dt);
  }
  function state(){
   return {stage:dispatch?.stage??'idle',queued:queue.length,delivered,lastHit,
    ambulance:amb?{x:getVehicle(amb).x,z:getVehicle(amb).z,rear:amb.getRearDoors?.()??0}:null,
-   pedestrians:walkers.map(p=>({x:p.pos.x,z:p.pos.z,state:p.state}))};
+   encounter:fights.state(),pedestrians:walkers.map(p=>({id:p.id,x:p.pos.x,z:p.pos.z,state:p.state,reaction:fights.mood(p),pose:p.combatPose??'idle'}))};
  }
- return {start,reset,update,state};
+ return {start,reset,update,state,streetAction,
+  hasNearby:(pos,heading)=>Boolean(fights.find(walkers,pos,heading,'voice')),
+  activeWarnings:()=>walkers.filter(p=>fights.mood(p)==='windup').map(p=>({...p.pos,id:p.id}))};
 }
