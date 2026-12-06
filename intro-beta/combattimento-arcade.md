@@ -39,3 +39,8 @@ Sulla via d’uscita dall’Aurora la camera conserva la stessa altezza e inclin
 
 ## Comandi a piedi nel quartiere (R29)
 La croce muove Ignazio. **A / E / Spazio** dà precedenza alle interazioni valide (auto e porte); fuori da un’interazione usa il pugno, o lo sparo in una scena con arma equipaggiata. In questo primo quartiere Ignazio parte disarmato. **B / X** provoca a voce un passante vicino; Audio/Pausa e P/Esc restano disponibili. Nessun pedone attacca prima di essere provocato o colpito. Al primo stimolo di un incontro, il 30% contrattacca con preavviso e il 70% scappa. Spostarsi fuori portata evita il contrattacco. La regola della strada non cambia Aurora, la guida o le reazioni dei conducenti alle auto sottratte.
+
+## Tasti funzione (R30)
+I tasti fisici **SELECT** e **START** sono al centro della console. SELECT apre la mappatura del contesto corrente; START apre il foglio A4 con il salvataggio e le ultime battute effettivamente pronunciate dai personaggi. Il menu mette in pausa senza spostare la console. Il singolo salvataggio locale conserva scena, posizione, salute, vite, avanzamento della colazione, condizioni dei veicoli del giocatore e cronologia dei dialoghi. Le azioni momentanee, come un inseguimento o uno scontro in corso, non ripartono. La scrittura di sfondo riprende un passaggio dettato per il risveglio, senza anticipazioni narrative.
+
+Il carattere temporaneo del foglio è **Lekton**, basato sul tipo Olivetti *Notizia* e distribuito con SIL OFL 1.1; vedere `lekton-license.txt`. Non è il carattere Pica/Elite originale specifico della Lettera 22.

@@ -1,8 +1,9 @@
+import {createConsolePaper} from './console-paper.mjs?v=r30';
 import {streetAction} from './street-encounters.mjs?v=r29';
-import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r28';
+import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r30';
 import {createVehicleInput} from './vehicle-input.mjs?v=r27';
 import {createStreetShots} from './street-shots.mjs?v=r29';
-import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r28';
+import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r30';
 import {validateAuroraAtlas,validateAuroraPoses} from './aurora-sprite.mjs?v=r26';
 import {arcadeScrollX,laneAction,laneActionTiming} from './arcade-scroll.mjs?v=r23';
 import {createAuroraCliff} from './aurora-cliff.mjs?v=r22';
@@ -13,7 +14,7 @@ import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,
 import {loadEngine} from './engine.mjs?v=r13';
 import {createApartment} from './apartment.mjs?v=r13';
 import {createNeighborhood} from './neighborhood.mjs?v=r15';
-import {createDriveFleet,vehicleHull,vehicleFootprint,footprintContact,obstacleFootprint,pointInFootprint,footprintInside,applyCollisionImpact,impactApproach} from './driving.mjs?v=r27';
+import {createDriveFleet,vehicleHull,vehicleFootprint,footprintContact,obstacleFootprint,pointInFootprint,footprintInside,applyCollisionImpact,impactApproach} from './driving.mjs?v=r30';
 
 const $=id=>document.getElementById(id);
 const canvas=$('view'),game=$('game'),fade=$('fade'),lids=$('lids');
@@ -46,6 +47,54 @@ const aim={eye:null,target:null,fov:.75,ortho:false,width:14,snap:false};
 let camSwitch=false, oldMode=null;
 const wakeDuration=minimal?3.9:6.25;
 const riseTime=minimal?3.05:5.21;
+let wasPausedForPaper=false;
+const paper=createConsolePaper({
+ getPhase:()=>phase,getALabel:()=>$('a-label').textContent,snapshot:saveCheckpoint,restore:restoreCheckpoint,
+ onOpen(){
+  if(!room||crossing||!$('modal').hidden)return false;
+  $('console-paper').style.setProperty('--paper-height',$('game-window').clientHeight+'px');
+  wasPausedForPaper=paused;paused=true;clearInput();sound.run(false);
+  return true;
+ },
+ onClose(){paused=wasPausedForPaper;clearInput();}
+});
+function saveCheckpoint(){
+ return {phase,pos:{...pos},heading:{...heading},health:vitals.state.health,lives:vitals.state.lives,
+  visited:cafeVisited,cafeProgress:phase==='cafe'?aurora.state().phase:null,carIndex:fleet.entries.indexOf(activeCar),
+  cars:fleet.entries.map(e=>{
+   const d=fleet.get(e);
+   return {x:d.x,z:d.z,yaw:d.yaw,condition:d.condition,claimed:!!e.claimed,occupied:!!e.occupied};
+  })};
+}
+function restoreCheckpoint(data){
+ if(!room||!town)return;
+ ++serial;paused=false;defeated=false;crossing=false;runClock=0;cafeCliffBeat=0;clearInput();
+ walking=false;cafeVisited=!!data.visited;wakeSaid=true;streetReady=0;streetGesture=null;streetVoiceCue=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;
+ game.classList.remove('unrest','blurry');lids.classList.remove('on');fade.classList.remove('on');$('modal').hidden=true;$('pause').textContent='Pausa';$('pause').setAttribute('aria-pressed','false');
+ resetFleet();auroraCliff.reset();vitals.restore(data.health,data.lives);display.paint(vitals.state);
+ if(Array.isArray(data.cars))for(const [i,e] of fleet.entries.entries()){
+  const info=data.cars[i],d=fleet.get(e);
+  if(!info||e===town.ambulance||!Number.isFinite(info.x)||!Number.isFinite(info.z)||!Number.isFinite(info.yaw)||!Number.isFinite(info.condition))continue;
+  if(e.traffic&&!info.claimed){d.restoreCondition(info.condition);continue;}
+  if(!footprintInside(vehicleFootprint(info,d.hull),town.bounds))continue;
+  e.claimed=e.traffic&&info.claimed===true;e.occupied=info.occupied===true;
+  d.x=info.x;d.z=info.z;d.yaw=info.yaw;d.restoreCondition(info.condition);
+ }
+ activeCar=fleet.entries[data.carIndex]??town.ownCar;driver=fleet.get(activeCar);carPose();
+ const home=data.phase==='room',atCafe=data.phase==='cafe',outdoors=!home&&!atCafe;
+ room.root.setEnabled(home);room.ceiling?.(false);room.setDoor?.(false);
+ town.root.setEnabled(outdoors);aurora.root.setEnabled(atCafe);insideAvatar.plane.setEnabled(!outdoors);shadow.setEnabled(!outdoors);icon.setEnabled(data.phase==='street');
+ cafeCameraHeld=false;cafeGesture=null;cafeFacing=data.heading.x<0?-1:1;
+ if(atCafe)aurora.restoreProgress(data.cafeProgress);
+ if(outdoors)streetRescue.start();
+ if(data.phase==='drive')checkpoint='street';
+ heading={...data.heading};const {x,z}=data.pos;
+ pos=home?(canStand(x,z,room)?{x,z}:{...room.spawn}):
+     atCafe?(aurora.canStand(x,z)?{x,z}:{...aurora.spawn}):
+     canStand(x,z,town)?{x,z}:{...town.spawn};
+ setPhase(data.phase);camSwitch=true;cameraAim(.1);wakeSound();
+}
+
 
 function setPhase(next){
  phase=next;phaseClock=0;modeTarget=null;briefUntil=0;clearInput();document.body.dataset.introState=next;
@@ -76,6 +125,7 @@ function setPhase(next){
 }
 function say(text,seconds=3.0,speaker=null){
  if(text.startsWith('Ignazio: ')){speaker=playerSpeaker;text=text.slice('Ignazio: '.length)}
+ if(speaker)paper.append(speaker.name??'Ignazio',text);
  display.say(text,speaker,cafeAtlas);captionUntil=phaseClock+seconds;
 }
 function recoverAtCheckpoint(fresh){
@@ -138,7 +188,7 @@ function wakeSound(){
  if(sound.c?.state==='suspended')sound.c.resume().catch(()=>{});
 }
 function startGame(){
- if(!room)return;streetReady=0;streetGesture=null;streetVoiceCue=0;vitals.reset();display.paint(vitals.state);runClock=0;defeated=false;checkpoint='room';serial++;paused=false;crossing=false;cafeVisited=false;wakeSaid=false;closeKind='';cafeGesture=null;cafeCliffBeat=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;aurora?.root.setEnabled(false);auroraCliff?.reset();game.classList.remove('unrest');$('modal').hidden=true;$('pause').textContent='Pausa';
+ if(!room||paper.opened)return;paper.resetLog();streetReady=0;streetGesture=null;streetVoiceCue=0;vitals.reset();display.paint(vitals.state);runClock=0;defeated=false;checkpoint='room';serial++;paused=false;crossing=false;cafeVisited=false;wakeSaid=false;closeKind='';cafeGesture=null;cafeCliffBeat=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;aurora?.root.setEnabled(false);auroraCliff?.reset();game.classList.remove('unrest');$('modal').hidden=true;$('pause').textContent='Pausa';
  wakeSound();room.root.setEnabled(true);town.root.setEnabled(false);room.setDoor?.(false);
  room.ceiling?.(true);insideAvatar.plane.setEnabled(false);icon.setEnabled(false);shadow.setEnabled(false);
  pos={...room.spawn};heading={x:.4,z:.92};resetFleet();
@@ -146,7 +196,7 @@ function startGame(){
  camSwitch=true;
 }
 function togglePause(){
- if(['title','complete','wake','inspect','unrest','defeat'].includes(phase)||crossing)return;
+ if(paper.opened||['title','complete','wake','inspect','unrest','defeat'].includes(phase)||crossing)return;
  paused=!paused;clearInput();$('pause').textContent=paused?'Riprendi':'Pausa';$('pause').setAttribute('aria-pressed',String(paused));
  if(paused){hint.textContent='In pausa · premi P per riprendere';hint.hidden=false;sound.run(false)}
  else wakeSound();
@@ -224,7 +274,7 @@ async function run(){
  setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
  last=performance.now();engine.runRenderLoop(loop);
- btn.disabled=false;btn.textContent='Inizia';act.setAttribute('aria-disabled','false');window.dispatchEvent(new Event('twinverse-ready'));
+ btn.disabled=false;btn.textContent='Inizia';paper.ready();act.setAttribute('aria-disabled','false');window.dispatchEvent(new Event('twinverse-ready'));
 }
 function grabMat(name,img,width,height){
  const tex=new B.DynamicTexture(name,{width,height},scene,false,B.Texture.NEAREST_SAMPLINGMODE);tex.hasAlpha=true;
@@ -814,7 +864,7 @@ function updateStreetAction(){
  }
 }
 function action(){
- if(!room)return;
+ if(!room||paper.opened)return;
  wakeSound();
  if(!$('modal').hidden){dismiss();return}
  if(phase==='title'){if(!btn.disabled)startGame();return}
@@ -1076,6 +1126,18 @@ brake.addEventListener('click',e=>{if(!$('modal').hidden)dismiss();else if(phase
 act.addEventListener('click',e=>{if(phase==='drive'){if(!e.detail&&!paused&&!crossing)gasPulse=.14;return;}if(phase!=='cafe'||!e.detail||performance.now()-(recentCafeTap.get('a')??-Infinity)>850)action();});btn.addEventListener('click',startGame);$('restart').addEventListener('click',startGame);$('retry-checkpoint').addEventListener('click',()=>recoverAtCheckpoint(true));
 $('modalClose').addEventListener('click',dismiss);$('sound').addEventListener('click',toggleMute);$('pause').addEventListener('click',togglePause);
 window.addEventListener('keydown',e=>{
+ if(paper.opened){
+  if(e.code==='Escape'&&!e.repeat){e.preventDefault();paper.close();}
+  if(e.code==='Tab'){
+   const buttons=[...$('console-paper').querySelectorAll('button:not(:disabled)')].filter(el=>el.offsetParent);
+   const first=buttons[0],last=buttons.at(-1),focus=document.activeElement;
+   if(e.shiftKey&&focus===first){e.preventDefault();last?.focus();}
+   else if(!e.shiftKey&&focus===last){e.preventDefault();first?.focus();}
+  }
+  return;
+ }
+ if((e.target===$('console-start')||e.target===$('console-select')||e.target===$('resume-saved'))&&['Enter','Space'].includes(e.code))return;
+
  if(!e.repeat&&phase==='cafe'&&['KeyX','AltLeft','AltRight','KeyE','Enter','Space'].includes(e.code)){e.preventDefault();queueCafeInput(['KeyX','AltLeft','AltRight'].includes(e.code)?'b':'a');return}
  if((e.ctrlKey&&!e.code.startsWith('Control'))||e.metaKey||e.altKey)return;
  const k=e.code;

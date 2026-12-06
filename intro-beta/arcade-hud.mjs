@@ -5,6 +5,7 @@ export function createRunVitals(){
  return {
   get state(){return {health,lives,invulnerableUntil}},
   reset(){health=100;lives=3;invulnerableUntil=0},
+  restore(hp,n){health=hp;lives=n;invulnerableUntil=0},
   retry(now){health=100;lives=3;invulnerableUntil=now+3},
   hit(points,now){
    if(!lives||now<invulnerableUntil||!Number.isFinite(points)||points<=0)return null;

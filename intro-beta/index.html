@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r29">
+<link rel="stylesheet" href="./intro.css?v=r30">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -43,12 +43,27 @@
       <p class="subtitle">Il mondo grigio di Ignazio</p>
       <p class="pitch">Una mattina come le altre. Almeno per Ignazio.</p>
       <button id="startButton" class="primary" type="button" disabled>Caricamento…</button>
+      <button id="resume-saved" class="quiet" type="button" hidden>Continua la partita salvata</button>
       <p class="footnote">Console touch su smartphone · Tastiera su desktop.</p>
       <a class="quiet" href="../demo-6/">Vai alla Demo 6 ↗</a>
      </div>
     </section>
     <section id="modal" class="screen compact" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
      <div class="panel"><div id="modalTag" class="eyebrow">DETTAGLIO</div><h2 id="modalTitle"></h2><p id="modalText"></p><button id="modalClose" class="primary" type="button">Torna</button></div>
+    </section>
+    <section id="console-paper" class="screen" role="dialog" aria-modal="true" aria-labelledby="paper-title" hidden>
+     <article class="paper-sheet">
+      <div class="paper-watermark" aria-hidden="true">Vede il soffitto. Soffitto bianco.<br>Si gira. Vede la stanza.<br><br>Con la luce ancora accesa.<br>Dimenticata dalla notte prima.<br><br>Vede il soffitto. Soffitto bianco.<br>Si gira. Vede la stanza.</div>
+      <div class="paper-contents">
+       <header class="paper-header"><div><div class="paper-kicker">TWINVERSE / <span id="paper-context"></span></div><h2 id="paper-title">Foglio di Ignazio</h2></div><button id="paper-close" type="button" aria-label="Chiudi il foglio">×</button></header>
+       <div id="paper-main">
+        <nav class="paper-tabs" aria-label="Pagine del foglio"><button id="paper-tab-save" type="button" aria-pressed="true">Partita</button><button id="paper-tab-log" type="button" aria-pressed="false">Ultime battute</button></nav>
+        <section id="paper-save"><p id="paper-save-info"></p><div class="paper-actions"><button id="paper-save-button" type="button">Salva partita</button><button id="paper-load-button" type="button">Carica salvataggio</button></div><p class="paper-note">Un salvataggio locale. Le azioni in corso si interrompono.</p><p id="paper-status" role="status"></p></section>
+        <section id="paper-log" hidden><p id="paper-empty">Nessuna battuta, per ora.</p><ol id="paper-lines"></ol></section>
+       </div>
+       <section id="paper-controls" hidden><dl id="paper-map"></dl><p class="paper-note">START · Partita e battute<br>SELECT · Questo promemoria</p></section>
+      </div>
+     </article>
     </section>
     <section id="defeat" class="screen compact" aria-label="Partita terminata" hidden><div class="panel"><div class="eyebrow">TWINVERSE / 0 VITE</div><h2>Game over</h2><button id="retry-checkpoint" class="primary" type="button">Riprova dal checkpoint</button></div></section>
     <section id="finish" class="screen compact" aria-label="Fine della sequenza" hidden>
@@ -69,6 +84,10 @@
      <path class="arm left" d="M19 60 31 52V68Z"/><path class="arm right" d="M101 60 89 52V68Z"/>
     </svg>
    </div>
+  </div>
+  <div class="console-center" aria-label="Menu della console">
+   <button id="console-select" type="button" aria-controls="console-paper" aria-expanded="false">SELECT</button>
+   <button id="console-start" type="button" aria-controls="console-paper" aria-expanded="false">START</button>
   </div>
   <div class="console-info"><strong id="console-phase">ESPLORAZIONE</strong><p id="keys">Frecce / WASD · E o Spazio interagisce</p></div>
   <div class="console-buttons">
@@ -115,7 +134,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r29').catch(blocked);
+import('./intro.mjs?v=r30').catch(blocked);
 </script>
 </body>
 </html>

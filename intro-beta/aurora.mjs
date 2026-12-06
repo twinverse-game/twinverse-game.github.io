@@ -641,6 +641,15 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  }
  function state(){return {phase,asked,served,madeRoom,seated:tables.length,staff:staff.length,rivalHits,retaliationStarts,fleeing:Number.isFinite(fleeAt),escaped:served,attackSlots:pressure(players[0]?.x??0)<.24?1:pressure(players[0]?.x??0)<.52?2:pressure(players[0]?.x??0)<.77?3:4,art:crowd[0]?.art?.mesh?.metadata?.art??'unknown',cooldown:Math.max(0,(actors.get('p1')?.readyAt??0)-clock),tray:phase==='ordered'&&clock>=collectAt,queue:crowd.filter(n=>n.phase!=='gone').map(n=>({x:n.pos.x,z:n.pos.z,pose:n.knock?(clock-n.knock.at<(n.knock.move==='grapple'?.29:.34)?'fall':clock-n.knock.at<(n.knock.move==='grapple'?.73:.78)?'down':'recover'):n.intent==='tell'?'tell':n.retaliate?'retaliate':n.turn?'startle':n.phase}))};}
  reset();
- return {root,spawn,bounds,solids,register,exit,update,canStand,context,act,attack,kungFu,reset,state};
+ function restoreProgress(progress){
+  reset();
+  if(progress==='ordered'){phase='ordered';collectAt=0;notice='tray';trayModel.setEnabled(true);}
+  if(progress==='served'||progress==='eating'){
+   phase='served';asked=true;fleeAt=0;served=crowd.length+tables.length;
+   for(const n of [...crowd,...tables]){n.phase='gone';n.art?.setEnabled(false);}
+   registerRing.setEnabled(false);exitRing.setEnabled(true);
+  }
+ }
+ return {root,spawn,bounds,solids,register,exit,update,restoreProgress,canStand,context,act,attack,kungFu,reset,state};
 }
 

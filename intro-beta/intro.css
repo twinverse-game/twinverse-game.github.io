@@ -179,3 +179,47 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 #frame-mark span+span{color:#ce3199;text-shadow:0 1px 0 #fbc0e9}
 #controls #action:focus-visible,#controls #actionB:focus-visible{outline-color:#ab267f}
 .hotspot.counter{padding:0 6px;border-color:#f298e6;color:#ffddfb;background:#32152eea;font:bold 16px/1.1 monospace;opacity:1;box-shadow:0 0 0 1px #0e0a14}
+
+/* Document inside the TV glass, and two physical function keys on the deck. */
+@font-face{font-family:Lekton;src:url('./lekton-regular.woff') format('woff');font-style:normal;font-weight:400;font-display:swap}
+#controls .console-info{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);height:auto;padding:3px 7px;max-width:38%;text-align:center;pointer-events:none}
+#controls .console-info strong,#controls #keys{text-align:center}
+.console-center{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);display:flex;gap:8px;z-index:2}
+.console-center button{appearance:none;display:grid;place-items:center;min-height:44px;min-width:49px;position:relative;padding:0 6px;border:0;background:none;color:#34323a;font:800 9px/1 monospace;letter-spacing:.03em;cursor:pointer}
+.console-center button::before{content:'';position:absolute;inset:calc(50% - 7px) 2px;background:#46454d;border:1px solid #25242a;border-radius:20px;box-shadow:0 2px 0 #0005,inset 0 1px 0 #ffffff31;z-index:-1}
+.console-center button{color:#f4eef5;text-shadow:0 1px #17131b}
+.console-center button[aria-expanded=true]::before{background:#a82d84;border-color:#782560}
+.console-center button:active::before{transform:translateY(1px);box-shadow:none}
+@media (max-width:570px){#controls .console-info{display:none}.console-center{left:47%;top:54%;display:grid;gap:0;transform:translate(-50%,-50%)}.console-center button{min-width:45px;padding:0 2px;font-size:8px}}
+@media (max-width:355px){.console-center{left:45.7%}.console-center button{min-width:40px}}
+#console-paper{z-index:25;background:#17141ad1;padding:8px;touch-action:pan-y;color:#2d2423}
+.paper-sheet{position:relative;isolation:isolate;width:min(100%,390px,calc((var(--paper-height, 68dvh) - 6px)*0.70707));aspect-ratio:210/297;background:#f4ead3;border:1px solid #bdab86;box-shadow:0 9px 28px #060509b5,8px 8px 0 #17101a90;overflow:hidden;font:400 clamp(15px,3.8vw,20px)/1.18 Lekton,'Courier New',monospace}
+.paper-watermark{position:absolute;inset:18% 8% 5%;font-size:clamp(16px,5vw,25px);line-height:1.55;letter-spacing:.10em;color:#573a33;opacity:.105;pointer-events:none;transform:rotate(-5deg);z-index:-1;overflow:hidden}
+.paper-contents{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:clamp(12px,4.6%,23px)}
+.paper-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:.65em;border-bottom:1px dashed #946c61}
+.paper-header h2{color:#3f2428;margin:.2em 0 .45em;font-size:1.5em;line-height:1}
+.paper-kicker{color:#72524d;font-weight:bold;font-size:.73em;letter-spacing:.07em;text-transform:uppercase}
+.paper-contents button{background:#fffaf0a0;border:1px solid #8a665d;color:#432a2a;border-radius:2px;min-height:38px;padding:4px 8px;font:inherit;font-weight:bold;cursor:pointer;touch-action:manipulation}
+.paper-contents button:disabled{opacity:.52;cursor:default}
+.paper-contents button:focus-visible{outline:2px solid #92366c;outline-offset:2px}
+.paper-header #paper-close{font-size:1.4em;min-width:38px;line-height:1}
+.paper-tabs,.paper-actions{display:flex;gap:7px;flex-wrap:wrap}
+.paper-tabs [aria-pressed=true]{background:#e2c9b0;border-color:#784a45}
+.paper-note,#paper-status{font-size:.84em;color:#684a44}
+#paper-map{margin:0}
+#paper-map>div{display:grid;grid-template-columns:4.4ch 1fr;gap:.45em;padding:.35em 0;border-bottom:1px dotted #b09782}
+#paper-map dt{font-weight:bold;color:#6b324d}
+#paper-map dd{margin:0}
+#paper-lines{margin:.65em 0 0;padding-left:1.35em}
+#paper-lines li{margin-bottom:.55em;padding-bottom:.25em;border-bottom:1px dotted #b09782}
+#paper-lines strong{display:block;color:#6b324d;font-size:.87em;text-transform:uppercase}
+#resume-saved{display:block;margin:.5rem auto 0}
+@media(orientation:landscape) and (max-height:520px){.paper-sheet{width:min(360px,100%);height:95%;aspect-ratio:auto}.paper-contents{padding:10px 16px}.console-center{top:36%}}
+@media(orientation:landscape) and (max-height:520px){.paper-sheet{height:auto;aspect-ratio:210/297;width:min(100%,390px,calc((var(--paper-height, 68dvh) - 8px)*0.70707))}}
+@media (max-width:570px){
+ #controls{display:grid;grid-template-columns:minmax(0,1fr) 44px auto;gap:6px}
+ #controls .directions{min-width:0}
+ #controls .analog-cross{width:min(100%,37vw,142px)}
+ .console-center{position:relative;inset:auto;transform:none;width:44px}
+ .console-center button{min-width:44px}
+}

@@ -1,0 +1,98 @@
+const KEY='twinverse.intro.checkpoint.v1';
+export const allowedSavePhases=['room','street','drive','cafe'];
+const stories={wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
+export function mapping(phase,aLabel){
+ const row=(k,v)=>[k,v];
+ if(phase==='street')return [row('Croce','Muoviti · frecce o WASD'),row('A',aLabel==='Pugno'?'Pugno · E / Spazio':aLabel==='Spara'?'Sparo · E / Spazio':aLabel+' · E / Spazio'),row('B','Provoca a voce · X')];
+ if(phase==='drive')return [row('← / →','Sterza'),row('↓','Frena; da fermo rilascia e ripremi per la retro'),row('↑','Scendi da fermo · ↑ / E'),row('A','Accelera · Spazio'),row('B','Spara · X')];
+ if(phase==='cafe')return [row('Croce','Muoviti e cambia corsia'),row('A',aLabel==='Pugno'?'Pugno · E':aLabel+' · E'),row('B','Calcio · X'),row('A + B','Presa, durante lo scontro · E + X')];
+ if(phase==='room')return [row('Croce','Muoviti · frecce o WASD'),row('A',(aLabel||'Interagisci')+' · E / Spazio'),row('B','Pausa · P / Esc')];
+ if(phase==='inspect')return [row('A / B','Chiudi il dettaglio')];
+ return [row('A',phase==='title'?'Inizia':phase==='complete'?'Rigioca':phase==='defeat'?'Riprova':'Comandi di gioco non attivi')];
+}
+export function normalizeSave(d){
+ if(!d||d.v!==1||!allowedSavePhases.includes(d.phase)||!Number.isFinite(d.at))return null;
+ const okPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
+ if(!okPoint(d.pos)||!okPoint(d.heading)||!Number.isInteger(d.health)||d.health<1||d.health>100||!Number.isInteger(d.lives)||d.lives<1||d.lives>3)return null;
+ return {...d,log:Array.isArray(d.log)?d.log.slice(-20).filter(x=>typeof x?.name==='string'&&typeof x?.text==='string').map(x=>({name:x.name.slice(0,70),text:x.text.slice(0,400)})):[]};
+}
+export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,onClose}){
+ const get=id=>document.getElementById(id);
+ const dialog=get('console-paper'),main=get('paper-main'),controls=get('paper-controls'),saveView=get('paper-save'),logView=get('paper-log'),saveButton=get('paper-save-button'),loadButton=get('paper-load-button'),status=get('paper-status'),loadTitle=get('resume-saved');
+ const recent=[];
+ let current=null,lastFocus=null;
+ function read(){
+  try{return normalizeSave(JSON.parse(localStorage.getItem(KEY)));}catch{return null;}
+ }
+ function refresh(){
+  const data=read();loadTitle.hidden=!data;loadButton.disabled=!data;
+  get('paper-save-info').textContent=data?'Salvataggio: '+stories[data.phase]+' · '+new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(data.at):'Nessun salvataggio su questo dispositivo.';
+ }
+ function append(name,text){
+  if(!name||!text)return;
+  if(recent.at(-1)?.name===name&&recent.at(-1)?.text===text)return;
+  recent.push({name,text});if(recent.length>20)recent.shift();
+ }
+ function render(){
+  const phase=getPhase(),canSave=allowedSavePhases.includes(phase);
+  get('paper-context').textContent=stories[phase]??'TwinVerse';
+  get('paper-title').textContent=current==='select'?'Comandi':'Foglio di Ignazio';
+  main.hidden=current!=='start';controls.hidden=current!=='select';
+  if(current==='start'){saveButton.disabled=!canSave;switchTab(false);}
+  if(current==='select'){
+   const rows=get('paper-map');rows.replaceChildren();
+   for(const [key,value] of mapping(phase,getALabel())){
+    const line=document.createElement('div'),label=document.createElement('dt'),meaning=document.createElement('dd');
+    label.textContent=key;meaning.textContent=value;line.append(label,meaning);rows.append(line);
+   }
+  }
+  status.textContent='';
+ }
+ function close(){
+  if(!current)return;
+  current=null;dialog.hidden=true;get('console-start').setAttribute('aria-expanded','false');get('console-select').setAttribute('aria-expanded','false');onClose();
+  if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true});
+ }
+ function toggle(which){
+  if(current===which){close();return;}
+  if(!current){
+   if(onOpen()===false)return;
+   lastFocus=document.activeElement;
+  }
+  current=which;render();dialog.hidden=false;
+  get('console-start').setAttribute('aria-expanded',String(which==='start'));
+  get('console-select').setAttribute('aria-expanded',String(which==='select'));
+  get('paper-close').focus({preventScroll:true});
+ }
+ function switchTab(log){
+  saveView.hidden=log;logView.hidden=!log;
+  get('paper-tab-save').setAttribute('aria-pressed',String(!log));get('paper-tab-log').setAttribute('aria-pressed',String(log));
+  if(!log){refresh();return;}
+  const rows=get('paper-lines');rows.replaceChildren();get('paper-empty').hidden=recent.length>0;
+  for(const item of recent.slice().reverse()){
+   const li=document.createElement('li'),speaker=document.createElement('strong');
+   speaker.textContent=item.name;li.append(speaker,document.createTextNode(item.text));rows.append(li);
+  }
+ }
+ function resume(){
+  const data=read();if(!data)return;
+  close();
+  recent.splice(0,recent.length,...data.log);restore(data);
+ }
+ saveButton.addEventListener('click',()=>{
+  try{
+   const data=normalizeSave({v:1,at:Date.now(),...snapshot(),log:recent});
+   if(!data)throw Error('invalid checkpoint');
+   localStorage.setItem(KEY,JSON.stringify(data));refresh();
+   status.textContent='Partita salvata su questo dispositivo.';
+  }catch{status.textContent='Non è stato possibile salvare in questo browser.';}
+ });
+ loadButton.addEventListener('click',resume);loadTitle.addEventListener('click',resume);
+ get('console-start').addEventListener('click',()=>toggle('start'));
+ get('console-select').addEventListener('click',()=>toggle('select'));
+ get('paper-close').addEventListener('click',close);
+ get('paper-tab-save').addEventListener('click',()=>switchTab(false));
+ get('paper-tab-log').addEventListener('click',()=>switchTab(true));
+ refresh();
+ return {get opened(){return current!==null},toggle,close,append,ready:refresh,resetLog(){recent.length=0;}};
+}

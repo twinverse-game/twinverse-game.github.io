@@ -113,6 +113,8 @@ export function createDrive(spawn={},options={}){
  const car={
   owned:spawn.owned,usable:spawn.usable===true,hull:vehicleHull(spawn),
   get damageStage(){return state.hp<=0?3:state.hp<=40?2:state.hp<76?1:0;},
+  get condition(){return state.hp;},
+  restoreCondition(hp){state.hp=Math.round(Math.max(0,Math.min(100,finite(hp,100))));this.stop();},
   get smoke(){return state.hp<=40;},
   get immobilized(){return state.hp<=0;},
   get lastImpact(){return state.last;},
