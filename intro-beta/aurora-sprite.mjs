@@ -1,7 +1,7 @@
 export const AURORA_FAMILIES=Object.freeze(['suit','dress','student','pigtails','casual','tracksuit']);
 export const AURORA_GRID=Object.freeze({w:192,h:240,columns:16,rows:6,footX:96,footY:222});
 const {w,h,columns,rows,footX,footY}=AURORA_GRID;
-export const auroraAtlasVersion='r24';
+export const auroraAtlasVersion='r25';
 const poseSheets=Object.freeze({walk:'walk',guard:'guard',windup:'guard',ready:'guard',attack:'strike',punch:'strike',kick:'strike',shove:'strike',down:'down',fall:'down',ground:'down',ko:'down',recover:'recover',recoil:'recoil',hit:'recoil',startle:'recoil',surprise:'recoil',stagger:'recoil',sit:'sit',seated:'sit','sip-seated':'sit',work:'work',serve:'work',talk:'talk',jump:'jump'});
 export function validateAuroraAtlas(image){
  return !!image&&(image.naturalWidth??image.width)===w*columns&&(image.naturalHeight??image.height)===h*rows;
@@ -41,22 +41,51 @@ export function atlasCellCanvas(image,cell,variant){
  }
  return memo.get(key);
 }
-export function drawAuroraSprite(ctx,bundle,archetype,dir,pose,frame,variant,{view='indoor',width=w,height=h}={}){
+export const AURORA_POSE_COLUMNS=8;
+export function validateAuroraPoses(image){
+ return !!image&&(image.naturalWidth??image.width)===w*AURORA_POSE_COLUMNS&&(image.naturalHeight??image.height)===h*rows;
+}
+function drawDepthStride(ctx,source,width,height,frame){
+ // The front/rear view stays on its own art. Move the two actual boots
+ // and trouser legs on alternating support/lift phases, not the whole sprite.
+ const splitY=136,sx=width/w,sy=height/h;
+ const phase=(frame-1)/8*Math.PI*2;
+ const foot=Math.sin(phase),lift=Math.abs(foot),bob=lift*1.6*sy;
+ const x=-width*.5,y=-footY*sy;
+ ctx.drawImage(source,0,0,w,splitY+3,x,y-bob,width,(splitY+3)*sy);
+ const z=[-foot,foot];
+ for(const i of [+(foot>0),+(foot<=0)]){
+  const shift=z[i],liftPx=Math.max(0,shift)*11;
+  const swing=shift*3.1*(i?1:-1);
+  ctx.drawImage(source,i*footX,splitY,footX,h-splitY,x+i*footX*sx+swing*sx,y+splitY*sy-bob,footX*sx,(h-splitY-liftPx)*sy+bob);
+ }
+}
+export function drawAuroraSprite(ctx,bundle,archetype,dir,pose,frame,variant,{view='indoor',width=w,height=h,progress=0}={}){
  const cell=spriteCell(archetype,dir,{view,pose,frame});
  const side=(dir%8+8)%8,sweep=side>4?-1:1;
- const moveCol={walk:0,walkReverse:0,strike:pose==='kick'?2:1,recoil:3}[cell.state];
+ const walk=cell.state==='walk'&&frame>0;
+ const depthStride=walk&&[0,1,4,7].includes(side)&&view==='indoor';
+ const authored={
+  sit:side<=1||side===7?1:0,
+  walk:depthStride?null:[2,3,4,3][Math.floor(((frame+7)%8)/2)],
+  down:pose==='fall'&&progress<.21?null:pose==='fall'&&progress<.82?5:6,
+  recover:progress<.79?7:null
+ }[cell.state];
+ const usePose=view==='indoor'&&authored!=null&&validateAuroraPoses(bundle.poses);
+ const moveCol=pose==='fall'&&progress<.21?3:{strike:pose==='kick'?2:1,recoil:3}[cell.state];
  const moves=bundle.moves;
- const useMove=view==='indoor'&&[2,3,5,6].includes(side)&&moveCol!=null&&moves
+ const useMove=!usePose&&view==='indoor'&&[2,3,5,6].includes(side)&&moveCol!=null&&moves
    &&(moves.naturalWidth??moves.width)===w*4&&(moves.naturalHeight??moves.height)===h*rows;
- const actual=useMove?moves:bundle[cell.state]??bundle.idle;
- if(!useMove&&!validateAuroraAtlas(actual))return false;
- const rect=useMove?{...cell,col:moveCol,x:moveCol*w}:cell;
+ const actual=usePose?bundle.poses:useMove?moves:bundle[cell.state]??bundle.idle;
+ if(!usePose&&!useMove&&!validateAuroraAtlas(actual))return false;
+ const rect=usePose?{...cell,col:authored,x:authored*w}:useMove?{...cell,col:moveCol,x:moveCol*w}:cell;
  const source=atlasCellCanvas(actual,rect,variant);
  ctx.imageSmoothingEnabled=false;
  const hasCel=actual!==bundle.idle;
  ctx.save();
  const k=height/h;
  ctx.translate(width*.5,height*(cell.footY/h));
+ if(depthStride){drawDepthStride(ctx,source,width,height,frame);ctx.restore();return true;}
  if(!hasCel&&view==='indoor'){
   const stride=frame?Math.sin(frame*Math.PI/4):0;
   if(cell.state==='walk'){ctx.translate(stride*1.6*k,-Math.abs(stride)*2.8*k);ctx.rotate(stride*.035*sweep);}
@@ -64,11 +93,13 @@ export function drawAuroraSprite(ctx,bundle,archetype,dir,pose,frame,variant,{vi
   else if(cell.state==='guard'){ctx.translate(0,3*k);ctx.rotate(-.08*sweep);}
   else if(cell.state==='strike'){ctx.translate(10*k*sweep,0);ctx.rotate(.16*sweep);}
   else if(cell.state==='recoil'){ctx.rotate(-.19*sweep);}
-  else if(cell.state==='down'||cell.state==='recover'){ctx.translate(-28*k*sweep,0);ctx.rotate((cell.state==='down'?1.36:.7)*sweep);}
+  else if(cell.state==='down'||cell.state==='recover'){if(pose!=='recover'||progress<.79){ctx.translate(-28*k*sweep,0);ctx.rotate((cell.state==='down'?1.36:.7)*sweep);}}
   else if(cell.state==='sit')ctx.scale(1,.70);
   else if(cell.state==='talk'||cell.state==='work')ctx.rotate((frame%2?1:-1)*.025);
  }
- if(useMove&&sweep<0)ctx.scale(-1,1);
+ if((useMove||usePose)&&sweep<0)ctx.scale(-1,1);
+ if(usePose&&cell.state==='sit')ctx.translate(19*k,0);
+ if(usePose&&walk)ctx.translate(0,-Math.abs(Math.sin(frame*Math.PI/4))*1.6*k);
  ctx.drawImage(source,-width*.5,-cell.footY*k,width,height);
  ctx.restore();return true;
 }

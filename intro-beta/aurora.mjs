@@ -1,5 +1,5 @@
 /** Caffè Aurora, a horizontal arcade interior and non-injurious crowd encounter. */
-import {createAuroraCast} from './aurora-cast.mjs?v=r24';
+import {createAuroraCast} from './aurora-cast.mjs?v=r25';
 const bounds=Object.freeze({minX:-6.30,maxX:24.50,minZ:-4.98,maxZ:6.45});
 const spawn=Object.freeze({x:-2.45,z:-3.85});
 const register=Object.freeze({x:20.80,z:-1.55});
@@ -16,9 +16,9 @@ const ROWS=[
  {x: 4.10,z:-1.62},{x: 6.35,z:.16},{x:8.55,z:-.81},{x:10.10,z:1.04},
  {x:13.05,z:-.93},{x:14.05,z:.96},{x:14.78,z:-1.72},
  {x:15.38,z:-.25},{x:15.86,z:1.31},{x:16.10,z:-2.18},{x:16.58,z:.55},
- {x:16.95,z:2.17},{x:17.18,z:-1.20},{x:17.48,z:.02},{x:17.85,z:1.25},
- {x:18.06,z:-2.10},{x:18.50,z:-.80},{x:18.55,z:2.36},{x:18.95,z:.37},
- {x:19.21,z:1.53},{x:19.43,z:-1.57},{x:19.95,z:-.50},{x:20.10,z:1.00},{x:20.45,z:2.08}
+ {x:17.16,z:1.57},{x:17.83,z:-1.34},{x:18.02,z:.05},{x:18.31,z:.91},
+ {x:18.53,z:-2.23},{x:18.70,z:-.94},{x:18.99,z:1.50},{x:19.11,z:.10},
+ {x:19.22,z:-2.84},{x:19.43,z:-1.57},{x:19.95,z:-.50},{x:19.99,z:-2.30},{x:20.32,z:.43}
 ];
 const SURGE_X=14.85;
 const MOVES=Object.freeze({
@@ -268,7 +268,8 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  const staff=[{id:'barista',art:handle('barista'),x:22.98,z:-1.55},{id:'cameriera',art:handle('cameriera'),x:23.15,z:2.27}];
  let clock=0,phase='queue',asked=false,collectAt=Infinity,finishAt=Infinity,burst=null,served=0,notice=null,asideAt=2.2,madeRoom=false,attackAt=0;
  const spoken=new Set(),actors=new Map();
- let players=[],rivalAt=0,rivals=null,rivalHits=0;
+ let players=[],rivalAt=0,rivals=null,rivalHits=0,retaliationStarts=0,fleeAt=Infinity;
+ const pressure=x=>clamp((x-5)/(register.x-5),0,1);
  function crowdRivalry(focus,activeEnd){
   if(!activeEnd){rivals=null;return;}
   if(rivals){
@@ -299,17 +300,17 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  const normalize=h=>{const d=Math.hypot(h?.x||0,h?.z||0);return d>.001?{x:h.x/d,z:h.z/d}:{x:1,z:0};};
  const actorList=p=>(Array.isArray(p)?p:[p]).filter(q=>q&&Number.isFinite(q.x)&&Number.isFinite(q.z));
  const closest=(n,arr=players)=>arr.reduce((a,b)=>distance(a,n.pos)<=distance(b,n.pos)?a:b,null);
- const active=n=>n.phase==='queue'&&n.rejoin<=0;
- const hittable=n=>active(n)||(n.phase==='queue'&&n.turn<.26&&n.hold>.01);
+ const active=n=>n.phase==='queue'&&!n.knock&&n.rejoin<=0;
+ const hittable=n=>active(n);
  function move(n,q,dt,speed,player,{contact=false}={}){
   const v=toward(n.pos,q),d=distance(n.pos,q);
   if(d<.045)return false;
   const amount=Math.min(speed*dt,d),before=n.pos;
   const axes=[[before.x+v.x*amount,before.z+v.z*amount],[before.x+v.x*amount,before.z],[before.x,before.z+v.z*amount]];
   for(const [x,z] of axes){
-   if(Math.hypot(x-before.x,z-before.z)<.0001||!staticClear(x,z,.13))continue;
+   if(Math.hypot(x-before.x,z-before.z)<.0001||!staticClear(x,z,.13)&&!(contact&&n.seated&&x>bounds.minX+.13&&x<bounds.maxX-.13&&z>bounds.minZ+.13&&z<bounds.maxZ-.13&&!solids.some(b=>overlap(x,z,b,.13)&&!(b.label==='Sedia occupata'&&overlap(n.x,n.z,b,.03)))))continue;
    if(!contact&&[player,...players].some(p=>distance({x,z},p)<.49&&distance({x,z},p)<distance(before,p)))continue;
-   if(crowd.some(o=>o!==n&&o.phase!=='gone'&&distance({x,z},o.pos)<WIDTH*.93&&distance({x,z},o.pos)<distance(before,o.pos)))continue;
+   if(!contact&&crowd.some(o=>o!==n&&o.phase!=='gone'&&!o.knock&&distance({x,z},o.pos)<WIDTH*.93&&distance({x,z},o.pos)<distance(before,o.pos)))continue;
    n.pos={x,z};n.heading=v;return true;
   }
   return false;
@@ -330,20 +331,56 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
   n.heading=toward(n.pos,player);
   return true;
  }
+ function knockDown(n,p,move,power,actorId){
+  // If there's no safe knockback at the edge, the fall still takes place in situ.
+  startle(n,p,power);
+  n.knock={at:clock,move,actorId,from:{...n.pos}};
+  n.hitMove=move;n.intent='recover';n.rejoin=0;
+  n.heading=toward(n.pos,p);
+  n.retaliate=null;
+ }
+ function escaped(n){n.phase='gone';n.art?.setEnabled(false);served++;}
+ function runToExit(n,dt,target){
+  if(clock<n.fleeAt)return {moving:false,pose:'windup'};
+  // Run along the clear foreground lane, never through the left table or counter.
+  const path=n.escape??[];
+  const q=path[n.exitLeg];
+  if(!q){escaped(n);return null;}
+  let moving=move(n,q,dt,4.35+(n.i%4)*.26,target,{contact:true});
+  if(distance(n.pos,q)<.23){n.exitLeg++;n.stuck=0;}
+  else if(moving)n.stuck=0;
+  else if((n.stuck+=dt)>.5){n.exitLeg++;n.stuck=0;}
+  if(n.exitLeg>=path.length&&distance(n.pos,exit)<.48){escaped(n);return null;}
+  // Very rare final tie against a static collision: keep the exit as the destination.
+  if(n.exitLeg>=path.length)n.exitLeg=path.length-1;
+  return {moving,pose:'leave'};
+ }
+ function evacuate(){
+  fleeAt=clock;rivals=null;
+  for(const n of [...crowd,...tables]){
+   if(n.phase==='gone')continue;
+   n.phase='flee';n.fleeAt=clock+(n.i%6)*.09;n.intent='ambient';n.knock=null;
+   n.nudge=null;n.rejoin=n.turn=n.hold=0;n.retaliate=null;n.exitLeg=0;n.stuck=0;
+   // At the left table, circle its outside edge before heading to the door.
+   n.escape=n.seated&&n.z>1
+     ?[{x:n.x,z:1.48},{x:-3.22,z:1.48},{x:-3.22,z:-3.86},{x:-2.50,z:-4.48}]
+     :[{x:n.pos.x,z:-3.86},{x:-2.50,z:-3.86},{x:-2.50,z:-4.48}];
+  }
+ }
  function reset(){
-  clock=0;phase='queue';asked=false;collectAt=Infinity;finishAt=Infinity;burst=null;served=0;notice=null;asideAt=2.2;madeRoom=false;attackAt=0;spoken.clear();actors.clear();players=[];rivalAt=0;rivals=null;rivalHits=0;
+  clock=0;phase='queue';asked=false;collectAt=Infinity;finishAt=Infinity;burst=null;served=0;notice=null;asideAt=2.2;madeRoom=false;attackAt=0;spoken.clear();actors.clear();players=[];rivalAt=0;rivals=null;rivalHits=0;retaliationStarts=0;fleeAt=Infinity;
   for(const n of crowd){
    n.pos={...n.spawn};n.heading=AXIS;n.hold=n.turn=0;n.phase='queue';n.nudge=null;n.wait=6+n.i*1.72;n.rejoin=0;
-   n.intent='ambient';n.hitMove=null;n.until=0;n.nextAttack=2.9+n.i*.41;n.anchorX=n.spawn.x;n.exitLeg=0;
+   n.intent='ambient';n.hitMove=null;n.knock=null;n.retaliate=null;n.until=0;n.nextAttack=1.6+n.i*.23;n.anchorX=n.spawn.x;n.exitLeg=0;
    n.art?.setEnabled(true);n.art?.update(n.pos,n.heading,false,n.i%3===0?'talk':'idle');
   }
-  for(const n of tables){n.art?.setEnabled(true);n.art?.update({x:n.x,z:n.z},{x:-n.side,z:-.17},false,'sit');}
+  for(const [i,n] of tables.entries()){n.phase='seated';n.seated=true;n.i=i+crowd.length;n.pos={x:n.x,z:n.z};n.heading={x:-n.side,z:-.17};n.art?.setEnabled(true);n.art?.update({x:n.x,z:n.z},{x:-n.side,z:-.17},false,'sit');}
   for(const n of staff){n.art?.setEnabled(true);n.art?.update(n,{x:0,z:-1},false,'work');}
   trayModel.setEnabled(false);registerRing.setEnabled(true);exitRing.setEnabled(false);
   for(const accent of accents)accent.setEnabled(false);
  }
  function canStand(x,z){
-  return staticClear(x,z)&&(phase!=='queue'||!crowd.some(n=>n.phase!=='gone'&&n.rejoin<=0&&distance(n.pos,{x,z})<WIDTH));
+  return staticClear(x,z)&&(phase!=='queue'||!crowd.some(n=>n.phase==='queue'&&!n.knock&&n.rejoin<=0&&distance(n.pos,{x,z})<WIDTH));
  }
  const atRegister=p=>p&&p.x>=register.x-1.10&&p.x<=register.x+.55&&Math.abs(p.z-register.z)<1.14;
  const atExit=p=>p&&distance(p,exit)<.96;
@@ -365,12 +402,11 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
   if(where==='exit'){phase='done';return {kind:'exit',caption:'«Finalmente. Adesso sì che può cominciare la giornata.»',finish:true};}
   if(where==='order'){
    phase='ordered';collectAt=clock+.78;
-   for(const n of crowd)if(n.phase==='queue'&&distance(n.pos,p)<3)startle(n,p,1.2);
    return {kind:'order',caption:'Ignazio: «Un caffè e un cornetto, per favore.»'};
   }
   if(where==='collect'){
-   phase='eating';finishAt=clock+1.50;trayModel.setEnabled(false);
-   return {kind:'collect',caption:'Il barista gli passa il vassoio. Un sorso, un morso.'};
+   phase='eating';finishAt=clock+1.50;trayModel.setEnabled(false);evacuate();
+   return {kind:'collect',caption:'Il barista gli passa il vassoio. Alle sue spalle, le sedie strisciano.'};
   }
   if(where==='wait')return {kind:'wait',caption:'Un attimo, il caffè sta salendo.'};
   return null;
@@ -388,7 +424,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
     return forward>=-.18&&Math.abs(across)<(side?cfg.lane:cfg.side+.23);
    }).sort((a,b)=>distance(a.pos,p)-distance(b.pos,p)).slice(0,cfg.max);
   if(!hits.length){who.combo=0;return {...result,combo:0,kind:'whiff',caption:nearFight(p)?'Allineati con chi hai davanti.':'Avvicinati alla fila.'};}
-  let count=0;for(const n of hits)if(startle(n,p,cfg.power)){n.hitMove=move;count++;}
+  let count=0;for(const n of hits){knockDown(n,p,move,cfg.power,actorId);count++;}
   if(!count){who.combo=0;return {...result,combo:0,kind:'whiff',caption:'Spostati un poco per farti spazio.'};}
   who.combo=clock-who.lastAt<1.38?who.combo+1:1;who.lastAt=clock;madeRoom=true;
   const n=hits[0];burst={x:n.pos.x,z:n.pos.z,start:clock};
@@ -411,16 +447,34 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
   registerRing.setEnabled(phase==='queue'||phase==='ordered');
   registerRing.scaling.set(.94+Math.sin(clock*4)*.06,1,.94+Math.sin(clock*4)*.06);
   exitRing.scaling.set(.98+Math.sin(clock*4)*.10,1,.98+Math.sin(clock*4)*.10);
-  const packed=phase==='queue'&&players.some(q=>q.x>SURGE_X);
+  const intensity=pressure(actPos.x),packed=phase==='queue'&&actPos.x>SURGE_X;
+  const attackSlots=intensity<.24?1:intensity<.52?2:intensity<.77?3:4;
   crowdRivalry(actPos,packed);
   let committed=crowd.filter(n=>n.intent==='tell'&&n.phase==='queue'&&n.rejoin<=0).length;
   for(const n of crowd){
    const tell=tells[n.i];tell.setEnabled(false);
    if(n.phase==='gone')continue;
    n.hold=Math.max(0,n.hold-dt);n.turn=Math.max(0,n.turn-dt);n.rejoin=Math.max(0,n.rejoin-dt);
-   const target=closest(n),d=distance(n.pos,target);
-   let moving=false,jumpY=0,pose=n.turn>0?'startle':(Math.sin(clock*2.9+n.i*1.17)>.68?'talk':'idle');
-   if(n.rejoin>0&&n.nudge){
+   const target=(n.retaliate&&players.find(q=>(q.actorId??'p1')===n.retaliate.actorId))||closest(n),d=distance(n.pos,target);
+   let moving=false,jumpY=0,poseProgress=0,pose=n.turn>0?'startle':(Math.sin(clock*2.9+n.i*1.17)>.68?'talk':'idle');
+   if(n.phase==='flee'){
+    const fleeing=runToExit(n,dt,target);
+    if(!fleeing)continue;
+    ({moving,pose}=fleeing);
+   }else if(n.knock){
+    const age=clock-n.knock.at,drop=n.knock.move==='grapple'?.29:.34;
+    if(age<drop){
+     pose='fall';poseProgress=clamp(age/drop,0,1);
+     if(n.nudge)move(n,n.nudge,dt,4.8,target);
+    }else if(age<drop+.44){pose='down';poseProgress=(age-drop)/.44;}
+    else if(age<drop+.89){pose='recover';poseProgress=(age-drop-.44)/.45;}
+    else{
+     const actorId=n.knock.actorId;n.knock=null;n.nudge=null;n.intent='ambient';
+     if(phase==='queue'&&((n.i%5)/5)<.44+intensity*.36){
+      n.retaliate={actorId,until:clock+2.9};n.nextAttack=clock+.12;
+     }
+    }
+   }else if(n.rejoin>0&&n.nudge){
     moving=move(n,n.nudge,dt,n.hold>0?3.7:.68,target);
     if(n.turn>0&&n.hitMove)pose=n.hitMove==='grapple'?'down':'recoil';
     else if(n.hitMove&&n.hold>0)pose='recover';
@@ -439,16 +493,14 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
     pose='leave';
    }else if(phase!=='queue'){
     n.intent='ambient';
-    if(phase==='served'&&clock>finishAt+.30){
-     n.phase='walkout';n.exitLeg=0;n.until=clock+3.1+n.i*.20;
-    }
    }else{
     n.nudge=null;
     if(n.intent==='recover'&&clock>=n.until)n.intent='ambient';
+    if(n.retaliate&&clock>=n.retaliate.until)n.retaliate=null;
     if(n.intent==='tell'){
      let locked=players.find(q=>(q.actorId??'p1')===n.targetActor);
      if(!locked||clock>=n.until){
-      committed--;pose='shove';n.intent='recover';n.until=clock+.65;n.nextAttack=clock+(packed?1.95:2.55)+n.i%3*.26;
+      committed--;pose='shove';n.intent='recover';n.until=clock+.65;n.nextAttack=clock+(2.85-1.42*intensity)+n.i%3*.26;
       const front=locked&&((locked.x-n.pos.x)*n.heading.x+(locked.z-n.pos.z)*n.heading.z)>.02;
       if(front&&distance(locked,n.pos)<1.07&&Math.abs(locked.z-n.pos.z)<.67){
        const hitActor=actorFor(n.targetActor);
@@ -462,34 +514,38 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
       const pulse=.59+(.44-n.until+clock)*.52+Math.sin(clock*18)*.09;
       tell.scaling.set(pulse,1,pulse);
      }
-    }else if(n.intent!=='recover'&&target&&d<(packed?3.7:3.0)&&target.x>1.3&&Math.abs(n.anchorX-target.x)<(packed?3.90:3.15)&&target.x<register.x+.25){
+    }else if(n.intent!=='recover'&&target&&(n.retaliate?d<7.2:(d<2.6+1.9*intensity&&target.x>1.3&&Math.abs(n.anchorX-target.x)<2.9+1.5*intensity&&target.x<register.x+.25))){
      const dir=n.i%2?1:-1;
      const jumping=packed&&n.i%5===1&&(clock+n.i*.41)%3.8<.38&&d>.82;
      if(jumping){jumpY=.29*Math.sin(Math.PI*((clock+n.i*.41)%3.8)/.38);pose='jump';}
-     const goal={x:target.x+(n.pos.x<target.x?-.70:.70),z:target.z+dir*(n.i%3===0?.73:.24)};
-     if(clock>=n.nextAttack&&clock>=attackAt&&committed<(packed?3:2)&&d<1.10&&Math.abs(n.pos.z-target.z)<.59){
-      n.intent='tell';n.until=clock+(packed?.42:.45);n.targetActor=target.actorId??'p1';n.heading=toward(n.pos,target);
-      committed++;attackAt=clock+(packed?.19:.31);pose='startle';
+     const goal={x:target.x+(n.pos.x<target.x?-.70:.70),z:target.z+dir*(n.retaliate?.20:n.i%3===0?.45:.24)};
+     if(clock>=n.nextAttack&&clock>=attackAt&&committed<attackSlots&&d<1.10&&Math.abs(n.pos.z-target.z)<.59){
+      n.intent='tell';n.until=clock+(.46-.09*intensity);n.targetActor=target.actorId??'p1';n.heading=toward(n.pos,target);
+      if(n.retaliate){retaliationStarts++;n.retaliate=null;}
+      committed++;attackAt=clock+(.44-.30*intensity);pose='windup';
      }else if(d>.64){
-      moving=move(n,goal,dt,packed?1.35:1.14,target);
+      moving=move(n,goal,dt,n.retaliate?2.54:1.08+.43*intensity,target);
      }
     }else if(n.intent!=='recover'){
      const sway=.10*Math.sin(clock*1.5+n.i*.62);
      const goal={x:n.spawn.x+sway,z:n.spawn.z+.07*Math.cos(clock*1.7+n.i)};
      moving=move(n,goal,dt,.78,target);
-     if(clock>=n.wait&&(!target||d>3.1)&&n.i<7&&n.i%4===0&&n.i!==0){
-      n.phase='walkout';n.exitLeg=0;n.until=clock+3.8;
-     }
     }
    }
    if(!moving&&n.turn>0&&target)n.heading=toward(n.pos,target);
-   n.art?.update(jumpY?{...n.pos,y:jumpY}:n.pos,n.heading,moving,pose);
+   n.art?.update(jumpY?{...n.pos,y:jumpY}:n.pos,n.heading,moving,pose,poseProgress);
   }
   for(const [i,n] of staff.entries()){
    const q={x:n.x+Math.sin(clock*(i===0?1.1:1.6))*(i===0?.12:.29),z:n.z};
    n.art?.update(q,{x:-1,z:Math.sin(clock*2+i)*.25},i===1,'work');
   }
-  for(const [i,n] of tables.entries())n.art?.update({x:n.x,z:n.z},{x:-n.side,z:-.17},false,Math.sin(clock*.84+i*2.9)>.64?'sip-seated':'sit');
+  for(const [i,n] of tables.entries()){
+   if(n.phase==='gone')continue;
+   if(n.phase==='flee'){
+    const fleeing=runToExit(n,dt,actPos);
+    if(fleeing)n.art?.update(n.pos,n.heading,fleeing.moving,fleeing.pose);
+   }else n.art?.update({x:n.x,z:n.z},{x:-n.side,z:-.17},false,Math.sin(clock*.84+i*2.9)>.64?'sip-seated':'sit');
+  }
   for(const [i,o] of accents.entries()){
    const age=burst?clock-burst.start:1;
    o.setEnabled(age<.32);if(age>=.32)continue;
@@ -508,7 +564,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
   }
   return null;
  }
- function state(){return {phase,asked,served,madeRoom,seated:tables.length,staff:staff.length,rivalHits,art:crowd[0]?.art?.mesh?.metadata?.art??'unknown',cooldown:Math.max(0,(actors.get('p1')?.readyAt??0)-clock),tray:phase==='ordered'&&clock>=collectAt,queue:crowd.filter(n=>n.phase!=='gone').map(n=>({x:n.pos.x,z:n.pos.z,pose:n.intent==='tell'?'tell':n.turn?'startle':n.phase}))};}
+ function state(){return {phase,asked,served,madeRoom,seated:tables.length,staff:staff.length,rivalHits,retaliationStarts,fleeing:Number.isFinite(fleeAt),escaped:served,attackSlots:pressure(players[0]?.x??0)<.24?1:pressure(players[0]?.x??0)<.52?2:pressure(players[0]?.x??0)<.77?3:4,art:crowd[0]?.art?.mesh?.metadata?.art??'unknown',cooldown:Math.max(0,(actors.get('p1')?.readyAt??0)-clock),tray:phase==='ordered'&&clock>=collectAt,queue:crowd.filter(n=>n.phase!=='gone').map(n=>({x:n.pos.x,z:n.pos.z,pose:n.knock?(clock-n.knock.at<(n.knock.move==='grapple'?.29:.34)?'fall':clock-n.knock.at<(n.knock.move==='grapple'?.73:.78)?'down':'recover'):n.intent==='tell'?'tell':n.retaliate?'retaliate':n.turn?'startle':n.phase}))};}
  reset();
  return {root,spawn,bounds,solids,register,exit,update,canStand,context,act,attack,kungFu,reset,state};
 }

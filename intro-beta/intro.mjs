@@ -1,5 +1,5 @@
-import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r24';
-import {validateAuroraAtlas} from './aurora-sprite.mjs?v=r24';
+import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r25';
+import {validateAuroraAtlas,validateAuroraPoses} from './aurora-sprite.mjs?v=r25';
 import {arcadeScrollX,laneAction,laneActionTiming} from './arcade-scroll.mjs?v=r23';
 import {createAuroraCliff} from './aurora-cliff.mjs?v=r22';
 import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r15';
@@ -122,8 +122,11 @@ function loadImage(url){return new Promise((ok,no)=>{const a=new Image();a.onloa
 async function loadAuroraAtlas(){
  const base=await loadImage('./aurora-atlas.webp?v=r24');
  if(!validateAuroraAtlas(base))throw Error('Atlante Aurora non valido');
- const moves=await loadImage('./aurora-moves.webp?v=r24').catch(()=>null);
- return {idle:base,moves};
+ const [moves,poses]=await Promise.all([
+  loadImage('./aurora-moves.webp?v=r24').catch(()=>null),
+  loadImage('./aurora-poses.webp?v=r25').catch(()=>null)
+ ]);
+ return {idle:base,moves,poses:validateAuroraPoses(poses)?poses:null};
 }
 async function run(){
  const cafeArt=loadAuroraAtlas().catch(e=>{console.warn('Tavola Aurora non disponibile',e);return null;});
@@ -744,7 +747,7 @@ function fxCafe(type){
  if(muted||!sound.c||sound.c.state!=='running')return;
  const c=sound.c,t=c.currentTime,o=c.createOscillator(),g=c.createGain();
  o.type=type==='rumble'?'triangle':'sine';
- const [start,end,vol,duration]=type==='rumble'?[72,32,.11,.73]:type==='cassa'?[960,390,.044,.18]:type==='impact'?[174,64,.072,.15]:[238,117,.049,.13];
+ const [start,end,vol,duration]=type==='rumble'?[72,32,.11,.73]:type==='cassa'?[960,390,.044,.18]:type==='impact'?[174,64,.072,.15]:type==='scrape'?[82,46,.036,.25]:[238,117,.049,.13];
  o.frequency.setValueAtTime(start,t);o.frequency.exponentialRampToValueAtTime(end,t+duration);
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
  o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+duration+.01);
@@ -768,6 +771,7 @@ function consumeCafeCue(result){
  if(result.kind==='served')cafeCameraHeld=false;
  if(result.kind==='order'||result.kind==='served'||result.kind==='breakfast'||result.kind==='collect')fxCafe('cassa');
  if(['breakfast','collect','sip'].includes(result.kind)&&!result.finish){
+  if(result.kind==='collect')fxCafe('scrape');
   cafeGesture={type:'sip',at:phaseClock,duration:1.55};
  }
  if(result.finish)leaveCafe();

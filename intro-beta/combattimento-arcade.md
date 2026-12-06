@@ -23,3 +23,8 @@
 
 ## Atlanti Aurora
 Sei personaggi umani originali, con varianti di abiti e stature applicate nella scena. Le cel base usano 192 × 240 pixel, sei righe nell’ordine giacca, tailleur, cappellino e zaino, codini, berretto al contrario e tuta. Le colonne 0–7 sono viste indoor; 8–15 sono top-down, con angoli orientati dal disegno di ciascun personaggio visto in verticale. Il piede indoor è a (96,222), il centro top-down a (96,120). Le pose di combattimento disegnate sono per la vista a tre quarti laterale; nelle altre direzioni si riusa la sagoma corrispondente. L’atlante top-down è disponibile per scene successive, non cambia la regia del Caffè Aurora.
+
+## Animazioni e calca (R25)
+I clienti seduti usano cel disegnate con bacino e ginocchia piegate, non la sagoma in piedi ridotta. La camminata si aggiorna in base alla distanza percorsa: appoggio A, passaggio, appoggio B. Le viste frontali e posteriori tengono la sagoma orientata al giocatore e muovono separatamente gli appoggi. Un cliente colpito attraversa caduta, posa a terra e rialzata; alcuni tornano verso chi li ha colpiti.
+
+La pressione aumenta a fasce, da una fino a quattro possibili preparazioni di attacco in contemporanea. La densità maggiore è davanti alla cassa. Ordinare non svuota la sala: il ritiro avvia la fuga dei clienti, anche di quelli ai tavoli, verso la porta a sinistra. Il boato all’esterno resta un evento separato.
