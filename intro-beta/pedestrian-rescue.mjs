@@ -50,6 +50,10 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  const tools=createAmbulanceActors(B,scene),walkers=[],wounded=[],queue=[];
  const navigator=createAmbulanceRouter({bounds:town.bounds,solids:town.solids,props:town.props,cell:.65,radius:.92,roadBias:(x,z)=>Math.min(Math.abs(x),Math.abs(x-25),Math.abs(x+25),Math.abs(z),Math.abs(z-21),Math.abs(z+21))<=3.35?0:1.75});
  const {params,stretcher}=tools;
+ // All street-only billboards inherit the neighborhood visibility.
+ // Their local pose is unchanged because the neighborhood root is untransformed.
+ const outdoors=sprite=>{sprite.mesh.parent=town.root;return sprite;};
+ params.forEach(outdoors);outdoors(stretcher);
  let dispatch=null,nextTry=0,clock=0,active=false,lastHit=null,delivered=0;
  const spots=WALKS.map(([a,b,offset,speed])=>({a:{x:a[0],z:a[1]},b:{x:b[0],z:b[1]},offset,speed}));
  const pronePool=[];
@@ -66,7 +70,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   if(active)return;active=true;
   for(const [i,r] of spots.entries()){
    let p=walkers[i];
-   if(!p){p={sprite:createDriverNpc(B,scene),variant:i%4};walkers.push(p);}
+   if(!p){p={sprite:outdoors(createDriverNpc(B,scene)),variant:i%4};walkers.push(p);}
    Object.assign(p,{route:r,frac:r.offset,sign:i%2? -1:1,health:1,state:'walk',stun:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset)});
    p.sprite.update(p.pos,p.heading,true,p.variant);p.sprite.setEnabled(true);
   }
@@ -105,7 +109,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
    if(isDriver)p.mode='done';else p.state='down';
    p.sprite.setEnabled(false);
    const health=severity==='fatal'?0:Math.max(0,(p.health??1)-.62);
-   const sprite=pronePool.pop()??tools.createProne();
+   const sprite=pronePool.pop()??outdoors(tools.createProne());
    const casualty={pos:{...destination},heading:p.heading??{x:0,z:1},variant:p.variant??0,health,sprite};
    sprite.update(casualty.pos,casualty.heading,false,casualty.variant);sprite.setEnabled(true);
    wounded.push(casualty);queue.push(casualty);result=health===0?'fatal':'injured';

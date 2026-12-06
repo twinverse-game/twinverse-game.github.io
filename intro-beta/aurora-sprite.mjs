@@ -1,7 +1,7 @@
 export const AURORA_FAMILIES=Object.freeze(['suit','dress','student','pigtails','casual','tracksuit']);
 export const AURORA_GRID=Object.freeze({w:192,h:240,columns:16,rows:6,footX:96,footY:222});
 const {w,h,columns,rows,footX,footY}=AURORA_GRID;
-export const auroraAtlasVersion='r25';
+export const auroraAtlasVersion='r26';
 const poseSheets=Object.freeze({walk:'walk',guard:'guard',windup:'guard',ready:'guard',attack:'strike',punch:'strike',kick:'strike',shove:'strike',down:'down',fall:'down',ground:'down',ko:'down',recover:'recover',recoil:'recoil',hit:'recoil',startle:'recoil',surprise:'recoil',stagger:'recoil',sit:'sit',seated:'sit','sip-seated':'sit',work:'work',serve:'work',talk:'talk',jump:'jump'});
 export function validateAuroraAtlas(image){
  return !!image&&(image.naturalWidth??image.width)===w*columns&&(image.naturalHeight??image.height)===h*rows;
@@ -65,9 +65,15 @@ export function drawAuroraSprite(ctx,bundle,archetype,dir,pose,frame,variant,{vi
  const side=(dir%8+8)%8,sweep=side>4?-1:1;
  const walk=cell.state==='walk'&&frame>0;
  const depthStride=walk&&[0,1,4,7].includes(side)&&view==='indoor';
+ const sheet=bundle.walk;
+ const useDepth=depthStride&&sheet&&(sheet.naturalWidth??sheet.width)===w*6&&(sheet.naturalHeight??sheet.height)===h*rows;
+ // Render from distance, not time. Twelve ticks let the two contacts hold
+ // briefly before the passing frame; the same cadence applies in every view.
+ const cycle=[0,0,1,1,1,2,2,2,1,1,1,0];
+ const stride=cycle[((frame+11)%12+12)%12];
  const authored={
   sit:side<=1||side===7?1:0,
-  walk:depthStride?null:[2,3,4,3][Math.floor(((frame+7)%8)/2)],
+  walk:depthStride?null:2+stride,
   down:pose==='fall'&&progress<.21?null:pose==='fall'&&progress<.82?5:6,
   recover:progress<.79?7:null
  }[cell.state];
@@ -76,16 +82,17 @@ export function drawAuroraSprite(ctx,bundle,archetype,dir,pose,frame,variant,{vi
  const moves=bundle.moves;
  const useMove=!usePose&&view==='indoor'&&[2,3,5,6].includes(side)&&moveCol!=null&&moves
    &&(moves.naturalWidth??moves.width)===w*4&&(moves.naturalHeight??moves.height)===h*rows;
- const actual=usePose?bundle.poses:useMove?moves:bundle[cell.state]??bundle.idle;
- if(!usePose&&!useMove&&!validateAuroraAtlas(actual))return false;
- const rect=usePose?{...cell,col:authored,x:authored*w}:useMove?{...cell,col:moveCol,x:moveCol*w}:cell;
+ const actual=useDepth?sheet:usePose?bundle.poses:useMove?moves:bundle[cell.state]??bundle.idle;
+ if(!useDepth&&!usePose&&!useMove&&!validateAuroraAtlas(actual))return false;
+ const depthCol=(side===4?0:3)+stride;
+ const rect=useDepth?{...cell,col:depthCol,x:depthCol*w}:usePose?{...cell,col:authored,x:authored*w}:useMove?{...cell,col:moveCol,x:moveCol*w}:cell;
  const source=atlasCellCanvas(actual,rect,variant);
  ctx.imageSmoothingEnabled=false;
  const hasCel=actual!==bundle.idle;
  ctx.save();
  const k=height/h;
  ctx.translate(width*.5,height*(cell.footY/h));
- if(depthStride){drawDepthStride(ctx,source,width,height,frame);ctx.restore();return true;}
+ if(depthStride&&!useDepth){drawDepthStride(ctx,source,width,height,frame);ctx.restore();return true;}
  if(!hasCel&&view==='indoor'){
   const stride=frame?Math.sin(frame*Math.PI/4):0;
   if(cell.state==='walk'){ctx.translate(stride*1.6*k,-Math.abs(stride)*2.8*k);ctx.rotate(stride*.035*sweep);}
@@ -98,8 +105,8 @@ export function drawAuroraSprite(ctx,bundle,archetype,dir,pose,frame,variant,{vi
   else if(cell.state==='talk'||cell.state==='work')ctx.rotate((frame%2?1:-1)*.025);
  }
  if((useMove||usePose)&&sweep<0)ctx.scale(-1,1);
- if(usePose&&cell.state==='sit')ctx.translate(19*k,0);
- if(usePose&&walk)ctx.translate(0,-Math.abs(Math.sin(frame*Math.PI/4))*1.6*k);
+ if(usePose&&cell.state==='sit')ctx.translate(22*width/w,0);
+ if((usePose||useDepth)&&walk)ctx.translate(0,-Math.abs(Math.sin(frame*Math.PI/6))*1.3*k);
  ctx.drawImage(source,-width*.5,-cell.footY*k,width,height);
  ctx.restore();return true;
 }

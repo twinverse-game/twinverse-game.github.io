@@ -1,8 +1,8 @@
-import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r25';
-import {validateAuroraAtlas,validateAuroraPoses} from './aurora-sprite.mjs?v=r25';
+import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r26';
+import {validateAuroraAtlas,validateAuroraPoses} from './aurora-sprite.mjs?v=r26';
 import {arcadeScrollX,laneAction,laneActionTiming} from './arcade-scroll.mjs?v=r23';
 import {createAuroraCliff} from './aurora-cliff.mjs?v=r22';
-import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r15';
+import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r26';
 import {createDriverNpc} from './driver-npc.mjs?v=r13';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r22';
@@ -122,11 +122,12 @@ function loadImage(url){return new Promise((ok,no)=>{const a=new Image();a.onloa
 async function loadAuroraAtlas(){
  const base=await loadImage('./aurora-atlas.webp?v=r24');
  if(!validateAuroraAtlas(base))throw Error('Atlante Aurora non valido');
- const [moves,poses]=await Promise.all([
+ const [moves,poses,walk]=await Promise.all([
   loadImage('./aurora-moves.webp?v=r24').catch(()=>null),
-  loadImage('./aurora-poses.webp?v=r25').catch(()=>null)
+  loadImage('./aurora-poses.webp?v=r25').catch(()=>null),
+  loadImage('./aurora-walk-depth.webp?v=r26').catch(()=>null)
  ]);
- return {idle:base,moves,poses:validateAuroraPoses(poses)?poses:null};
+ return {idle:base,moves,poses:validateAuroraPoses(poses)?poses:null,walk};
 }
 async function run(){
  const cafeArt=loadAuroraAtlas().catch(e=>{console.warn('Tavola Aurora non disponibile',e);return null;});
@@ -312,7 +313,12 @@ function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
   get state(){return {phase,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
-  get config(){return {cafe:aurora?{spawn:aurora.spawn,register:aurora.register,exit:aurora.exit,bounds:aurora.bounds,solids:aurora.solids}:null,room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds}}}
+  get stageSprites(){
+  const outside=scene.meshes.filter(m=>/^(Conducente dall’alto|Soccorritore|Barella da trasporto|Persona a terra)/.test(m.name));
+  const inside=scene.meshes.filter(m=>m.metadata?.art&&m.isEnabled());
+  return {streetVisible:outside.filter(m=>m.isEnabled()).length,streetTotal:outside.length,cafe:inside.map(m=>({name:m.name,...m.metadata}))};
+ },
+ get config(){return {cafe:aurora?{spawn:aurora.spawn,register:aurora.register,exit:aurora.exit,bounds:aurora.bounds,solids:aurora.solids}:null,room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds}}}
  };
 }
 function loop(){
@@ -553,6 +559,7 @@ function enterCar(entry){
 }
 function addDriver(entry,p,h){
  const sprite=driverPool.pop()??createDriverNpc(B,scene);
+ sprite.mesh.parent=town.root;
  const n={sprite,entry,pos:{...p},heading:h,mode:'eject',elapsed:0,waiting:0,
   variant:Math.max(0,(town.traffic??[]).indexOf(entry))%4};
  sprite.update(p,h,false,n.variant);sprite.setEnabled(true);driverNpcs.push(n);return n;

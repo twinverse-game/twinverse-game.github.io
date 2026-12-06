@@ -1,5 +1,5 @@
 /** Caffè Aurora, a horizontal arcade interior and non-injurious crowd encounter. */
-import {createAuroraCast} from './aurora-cast.mjs?v=r25';
+import {createAuroraCast} from './aurora-cast.mjs?v=r26';
 const bounds=Object.freeze({minX:-6.30,maxX:24.50,minZ:-4.98,maxZ:6.45});
 const spawn=Object.freeze({x:-2.45,z:-3.85});
 const register=Object.freeze({x:20.80,z:-1.55});
@@ -102,15 +102,36 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  function collision(x,z,w,d,label){
   solids.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,label});
  }
- const floor=mat('Aurora · cementine grigie','#ffffff','#242327',slate('Aurora · pavimento', '#424244',700));
- floor.diffuseTexture.uScale=5;floor.diffuseTexture.vScale=5;
- floor.diffuseTexture.uScale=10;
+ // Match Ignazio's slate/terrazzo family, with deliberately drawn grout and edge pixels.
+ const floor=mat('Aurora · terrazzo grigio cenere','#ffffff','#242323',tex('Aurora · terrazzo ad 8 toni',256,256,(c,w,h)=>{
+  const palette=['#72716b','#68706d','#79716a','#676b68','#74716b','#6c706c','#777570','#686a67'];
+  const r=asSeed(9427),s=32;
+  c.fillStyle='#41403f';c.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=s)for(let x=0;x<w;x+=s){
+   c.fillStyle=palette[Math.floor(r()*palette.length)];c.fillRect(x+1,y+1,s-2,s-2);
+   c.fillStyle='#c9bbab55';c.fillRect(x+2,y+2,s-4,1);c.fillRect(x+2,y+3,1,s-5);
+   c.fillStyle='#302e3255';c.fillRect(x+2,y+s-3,s-4,1);
+   for(let j=0;j<90;j++){const px=x+3+Math.floor(r()*25),py=y+3+Math.floor(r()*25);
+    c.fillStyle=r()<.5?'#bdb5a733':'#32333134';c.fillRect(px,py,r()>.78?2:1,1);
+   }
+  }
+ },true));
+ floor.diffuseTexture.uScale=5;floor.diffuseTexture.vScale=2;
  flat(9.10,.76,30.96,11.50,floor,0);
  const border=mat('Aurora · legno scuro','#474746','#1b1918');
- const upper=mat('Aurora · opalina invecchiata','#818277','#2b2924',tex('Aurora · smalto umido',128,128,(c,w,h)=>{
-  c.fillStyle='#aba9a0';c.fillRect(0,0,w,h);randomPixels(c,w,h,1700,.29);
-  for(let i=0;i<8;i++){c.fillStyle='rgba(53,53,52,.16)';c.fillRect(9+i*16,19,1,93);}
- }));
+ const upper=mat('Aurora · intonaco grigio caldo','#ffffff','#3f3b35',tex('Aurora · intonaco consumato',256,128,(c,w,h)=>{
+  const r=asSeed(1724);
+  c.fillStyle='#b9b3a5';c.fillRect(0,0,w,h);
+  for(let j=0;j<10;j++){c.fillStyle=j%2?'#9b968611':'#d7cdb920';c.fillRect(0,j*13,w,13);}
+  for(let i=0;i<1650;i++){const x=Math.floor(r()*w),y=Math.floor(r()*h);
+   c.fillStyle=r()>.5?'#f0e2c330':'#655f5122';c.fillRect(x,y,1+Math.floor(r()*3),1);
+  }
+  for(const [x,y,len] of [[14,19,17],[156,92,16],[101,27,9],[73,100,14],[227,37,11]]){
+   c.fillStyle='#817a6e38';c.fillRect(x,y,len,1);c.fillRect(x+len-3,y+1,3,1);
+   c.fillStyle='#e2d9c35a';c.fillRect(x+1,y+2,len-1,1);
+  }
+ },true));
+ upper.diffuseTexture.uScale=4;upper.diffuseTexture.vScale=1;
  const trim=mat('Aurora · modanatura','#79766b','#302b26');
  const window=mat('Aurora · vetrata opaca','#535e61','#344247');
  const metal=mat('Aurora · metallo','#8b8b83','#2d2c2a');
@@ -130,6 +151,13 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  const glass=mat('Aurora · schermo vetrina','#a0aca8','#394344');glass.alpha=.34;
  box(9.10,1.43,6.52,31.0,2.85,.17,upper,'Parete retro scenografica');
  box(9.10,2.88,6.52,31.0,.12,.19,border,'Cornicione retro');
+ // Painted wainscot like the apartment: decorative, flush, never a game obstacle.
+ const wainscot=mat('Aurora · boiserie salvia','#555d58','#252b28');
+ const pencil=mat('Aurora · filo grafite','#30312f','#151413');
+ box(9.10,.41,6.406,30.96,.82,.055,wainscot,'Boiserie grigio salvia a filo');
+ box(9.10,.835,6.374,30.96,.075,.048,trim,'Listello orizzontale');
+ box(9.10,.09,6.369,30.95,.16,.056,pencil,'Battiscopa a filo');
+ for(let x=-5.7;x<24;x+=1.07)box(x,.44,6.368,.018,.69,.012,pencil,'Giunto pannello disegnato');
  for(const [k,x] of [[-1,-6.38],[1,24.49]]){
   box(x,.50,.76,.15,1.0,11.53,upper,'Parete laterale bassa');
   box(x,1.03,.76,.17,.052,11.53,border,'Profilo parete');
@@ -206,23 +234,70 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  const checkoutSign=B.MeshBuilder.CreatePlane('Cassa all’estrema destra',{width:1.64,height:.58,sideOrientation:B.Mesh.DOUBLESIDE},scene);
  checkoutSign.position.set(21.54,2.30,-1.43);add(checkoutSign,signMat);
  box(22.15,1.66,-1.48,.055,.99,.055,metal,'Piantana cartello cassa');
- // Tables at the edges retain an open center lane and a separate way back to the door.
+ // Painted pixel clusters on closed meshes keep the tables volumetric as the camera slides.
+ const veneer=mat('Aurora · noce a tavole disegnate','#ffffff','#292320',tex('Aurora · piano noce a pixel',128,128,(c,w,h)=>{
+  const r=asSeed(6712),grain=['#8a6f59','#9b7e64','#806753','#b18f70'];
+  c.fillStyle='#614e42';c.fillRect(0,0,w,h);
+  for(let i=0;i<5;i++){
+   const y=4+i*24;c.fillStyle=grain[i%4];c.fillRect(4,y,120,23);
+   c.fillStyle='#c5a180';c.fillRect(5,y+1,118,1);
+   c.fillStyle='#4b3b34';c.fillRect(4,y+22,120,1);
+   for(let j=0;j<17;j++){
+    const sx=7+Math.floor(r()*89),sy=y+3+Math.floor(r()*17),span=3+Math.floor(r()*21);
+    c.fillStyle=r()<.54?'#694f404c':'#d3b19349';c.fillRect(sx,sy,span,1);c.fillRect(sx+span-4,sy+1,6,1);
+   }
+  }
+  c.fillStyle='#cfb398';c.fillRect(4,4,120,2);c.fillRect(4,6,2,114);
+  c.fillStyle='#3c312c';c.fillRect(4,121,120,3);c.fillRect(122,7,2,114);
+  for(const [x,y] of [[17,22],[102,103],[23,108],[107,21]]){c.fillStyle='#d3b79a';c.fillRect(x,y,2,2);c.fillStyle='#58473e';c.fillRect(x+2,y,1,2);}
+ }));
+ const upholstery=mat('Aurora · smalto blu ardesia','#ffffff','#273034',tex('Aurora · seduta e schienale dipinti',64,64,(c,w,h)=>{
+  const r=asSeed(1148);
+  c.fillStyle='#4d6060';c.fillRect(0,0,w,h);
+  c.fillStyle='#3d4b4a';c.fillRect(3,3,58,58);
+  c.fillStyle='#536864';c.fillRect(5,5,54,49);
+  c.fillStyle='#7f9790';c.fillRect(6,6,52,2);c.fillRect(6,8,2,44);
+  c.fillStyle='#2c3837';c.fillRect(5,54,54,3);c.fillRect(57,9,2,45);
+  for(let i=0;i<360;i++){c.fillStyle=r()>.5?'#a2ad9850':'#323c3d44';c.fillRect(8+Math.floor(r()*48),9+Math.floor(r()*42),r()>.9?2:1,1);}
+  for(const x of [10,52]){c.fillStyle='#b1a289';c.fillRect(x,15,2,2);c.fillStyle='#283334';c.fillRect(x+1,16,2,1);}
+ }));
+ const iron=mat('Aurora · struttura ferro grafite','#434446','#1c1c20');
+ const piping=mat('Aurora · bordo rame brunito','#997c60','#4b392f');
+ function chair(p,axis='x'){
+  // All visible chair mass is behind the pelvis. Front and knee volume remain open;
+  // the solid collision footprint still belongs to the walking scene, not the sprite.
+  const s=p.side,rear=s*.125,end=s*.235,vertical=axis==='x';
+  const dim=(forward,wide)=>vertical?[forward,wide]:[wide,forward];
+  const unit=(name,at,y,sideOffset,forward,height,wide,m)=>{
+   const [w,d]=dim(forward,wide);
+   return box(p.x+(vertical?at:sideOffset),y,p.z+(vertical?sideOffset:at),w,height,d,m,name);
+  };
+  flat(p.x,p.z,.46,.49,shade,.031);
+  unit('Seduta · profilo inchiostrato',rear,.273,0,.300,.087,.445,pencil);
+  unit('Seduta · smalto dipinto',rear,.313,0,.276,.028,.408,upholstery);
+  unit('Schienale · profilo grafite',end,.491,0,.054,.363,.412,pencil);
+  unit('Schienale · inserto salvia',end-s*.026,.511,0,.021,.289,.368,upholstery);
+  unit('Schienale · cucitura rame',end-s*.039,.625,0,.014,.026,.354,piping);
+  for(const k of [-1,1]){
+   unit('Sedia · montante posteriore',end,.168,k*.151,.034,.328,.031,iron);
+   unit('Sedia · pattino laterale libero',rear,.035,k*.151,.362,.048,.036,iron);
+  }
+  unit('Sedia · traversa posteriore',end,.092,0,.032,.042,.335,iron);
+ }
  function table(x,z,large=false,seated=null){
   const side=large?1.39:1.17;
   flat(x+.08,z-.09,side+.35,side+.31,shade,.03);
-  box(x,.34,z,.15,.68,.15,border,'Gamba tavolo');
-  box(x,.714,z,side,.109,side,cane,'Tavolino');
+  // A classic single pedestal clears knees without turning the furniture into a billboard.
+  box(x,.043,z,side*.54,.067,side*.45,pencil,'Tavolino · piede doppia battuta');
+  box(x,.318,z,.143,.545,.148,iron,'Tavolino · stelo in ferro');
+  box(x,.627,z,side-.16,.078,side-.16,iron,'Tavolino · sottopiano smussato');
+  box(x,.693,z,side+.012,.071,side+.012,pencil,'Tavolino · profilo inchiostrato');
+  box(x,.728,z,side-.015,.057,side-.015,veneer,'Tavolino · noce pixel dipinto');
+  box(x,.697,z-side*.507,side-.045,.019,.016,piping,'Tavolino · bordo ramato');
+  box(x+side*.507,.697,z,.016,.019,side-.045,piping,'Tavolino · bordo ramato laterale');
   collision(x,z,side,side,'Tavolo');
-  if(seated){
-   for(const p of seated){
-    box(p.x,.277,p.z,.42,.103,.44,leather,'Sedia occupata');
-    box(p.x+p.side*.22,.54,p.z,.065,.49,.48,border,'Schienale');
-    collision(p.x,p.z,.34,.36,'Sedia occupata');
-   }
-  }else for(const k of [-1,1]){
-   box(x,.277,z+k*(side*.5+.37),.44,.103,.42,leather,'Sedia');
-   box(x,.54,z+k*(side*.5+.56),.48,.49,.065,border,'Schienale');
-  }
+  if(seated)for(const p of seated){chair(p,'x');collision(p.x,p.z,.34,.36,'Sedia occupata');}
+  else for(const k of [-1,1])chair({x,z:z+k*(side*.5+.37),side:k},'z');
   cup(x-.23,.8,z+.11);cylinder(x+.16,.805,z-.14,.33,.035,ivory,'Piatto tavolo');cornetto(x+.16,.843,z-.14);
  }
  table(-1.52,-.37,false,TABLE_CROWD.slice(0,2));table(-3.06,2.84,false,TABLE_CROWD.slice(2));
@@ -374,7 +449,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
    n.intent='ambient';n.hitMove=null;n.knock=null;n.retaliate=null;n.until=0;n.nextAttack=1.6+n.i*.23;n.anchorX=n.spawn.x;n.exitLeg=0;
    n.art?.setEnabled(true);n.art?.update(n.pos,n.heading,false,n.i%3===0?'talk':'idle');
   }
-  for(const [i,n] of tables.entries()){n.phase='seated';n.seated=true;n.i=i+crowd.length;n.pos={x:n.x,z:n.z};n.heading={x:-n.side,z:-.17};n.art?.setEnabled(true);n.art?.update({x:n.x,z:n.z},{x:-n.side,z:-.17},false,'sit');}
+  for(const [i,n] of tables.entries()){n.phase='seated';n.seated=true;n.i=i+crowd.length;n.pos={x:n.x,z:n.z};n.heading={x:-n.side,z:0};n.art?.setEnabled(true);n.art?.update({x:n.x,z:n.z,seatSide:n.side},{x:-n.side,z:0},false,'sit');}
   for(const n of staff){n.art?.setEnabled(true);n.art?.update(n,{x:0,z:-1},false,'work');}
   trayModel.setEnabled(false);registerRing.setEnabled(true);exitRing.setEnabled(false);
   for(const accent of accents)accent.setEnabled(false);
@@ -544,7 +619,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
    if(n.phase==='flee'){
     const fleeing=runToExit(n,dt,actPos);
     if(fleeing)n.art?.update(n.pos,n.heading,fleeing.moving,fleeing.pose);
-   }else n.art?.update({x:n.x,z:n.z},{x:-n.side,z:-.17},false,Math.sin(clock*.84+i*2.9)>.64?'sip-seated':'sit');
+   }else n.art?.update({x:n.x,z:n.z,seatSide:n.side},{x:-n.side,z:0},false,Math.sin(clock*.84+i*2.9)>.64?'sip-seated':'sit');
   }
   for(const [i,o] of accents.entries()){
    const age=burst?clock-burst.start:1;
