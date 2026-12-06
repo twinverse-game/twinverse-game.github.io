@@ -1,6 +1,6 @@
 import {createDriverNpc} from './driver-npc.mjs?v=r13';
 import {createAmbulanceActors} from './ambulance-actors.mjs?v=r14';
-import {createAmbulanceRouter,createRouteFollower} from './ambulance-routing.mjs?v=r15';
+import {createAmbulanceRouter,createRouteFollower} from './ambulance-routing.mjs?v=r27';
 import {localPoint} from './vehicle-beats.mjs?v=r13';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

@@ -118,6 +118,7 @@ export function createDrive(spawn={},options={}){
   get lastImpact(){return state.last;},
   // Optionally apply an impact from an independently driven traffic actor.
   takeImpact(force,kind='car',id=null){return recordImpact(this,kind,Math.max(0,finite(force)),id,rules.minDamageSpeed,state.age,rules.impactCooldown);},
+  takeArcadeHit(){if(state.hp<=0)return false;state.hp=Math.max(0,state.hp-13);state.last=Object.freeze({serial:++state.serial,kind:'arcade',id:null});if(!state.hp)car.speed=0;return true;},
   x:finite(spawn.x),z:finite(spawn.z),yaw:normalized(finite(spawn.yaw)),speed:0,collided:false,contact:null,
   get direction(){return Math.abs(this.speed)<.035?0:Math.sign(this.speed)},
   stop(){this.speed=0;this.collided=false;this.contact=null;return this;},
@@ -128,7 +129,7 @@ export function createDrive(spawn={},options={}){
    state.age+=remaining;
    if(this.immobilized){this.speed=0;return this;}
    const can=(x,z,yaw)=>!response(canMove(x,z,yaw,this));
-   const pedal=dead(input?.y,rules.pedalDeadzone),steering=dead(input?.x,rules.steerDeadzone);
+   const braking=input?.brake===true,pedal=braking?0:dead(input?.y,rules.pedalDeadzone),steering=dead(input?.x,rules.steerDeadzone);
    while(remaining>1e-8){
     const t=Math.min(remaining,rules.maxStep);
     remaining-=t;
@@ -136,7 +137,7 @@ export function createDrive(spawn={},options={}){
     const desired=pedal>=0?rules.maxForward*pedal:rules.maxReverse*pedal;
     const opposite=pedal!==0&&oldSpeed*pedal<0;
     const slowing=pedal!==0&&Math.abs(desired)<Math.abs(oldSpeed);
-    const acceleration=opposite?rules.brake:pedal===0?rules.coast:slowing?rules.brake*.72:pedal>0?rules.forwardAccel:rules.reverseAccel;
+    const acceleration=braking||opposite?rules.brake:pedal===0?rules.coast:slowing?rules.brake*.72:pedal>0?rules.forwardAccel:rules.reverseAccel;
     // Brake to exactly zero before applying reverse torque on subsequent substeps.
     this.speed=approach(oldSpeed,opposite?0:desired,acceleration*t);
     if(Math.abs(this.speed)<.0001)this.speed=0;

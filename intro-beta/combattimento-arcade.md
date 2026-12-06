@@ -31,3 +31,8 @@ La pressione aumenta a fasce, da una fino a quattro possibili preparazioni di at
 
 ## Continuità visiva (R26)
 I pedoni e gli altri sprite dall’alto che appartengono alla strada seguono la visibilità del quartiere: non devono apparire nella sala. I sei personaggi hanno 36 nuovi fotogrammi frontali e posteriori per la camminata, oltre alle pose laterali e d’azione già esistenti. La cadenza segue la distanza e mantiene il passo nelle micro-interruzioni, senza cambiare orientamento a ogni piccolo movimento. Tavoli e sedie usano superfici dipinte in pixel art su forme tridimensionali. La seduta è arretrata per lasciare liberi ginocchia e piedi; telecamera, cassa, collisioni e ritmo dello scontro restano quelli del rilascio precedente.
+
+## Comandi di guida e uscita (R27)
+Nella strada in vista dall’alto, **A / Spazio** accelera, **B / X** spara un impulso arcade, **← / →** sterzano e **↓** frena. Tenere premuto il freno non innesta mai la retro: al termine della frenata rilascia **↓**, poi premilo di nuovo. La retromarcia è più rapida. **↑ / E** fa scendere Ignazio quando è fermo o al parcheggio. Le frecce continuano a muovere il personaggio a piedi. L’ambulanza pianifica prima un tragitto in avanti e riserva la retro alle manovre brevi.
+
+Sulla via d’uscita dall’Aurora la camera conserva la stessa altezza e inclinazione ma inquadra l’intera porta, spostandosi a sinistra prima del punto in cui si attiva l’interazione. Il bancone a destra e l’inquadratura d’ingresso restano gli stessi.

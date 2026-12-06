@@ -209,12 +209,12 @@ function traversable(a,b,can){
   if(!can(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,wrap(a.yaw+dy*t)))return false;
  return true;
 }
-function cubicConnector(a,b,can,limit,radius){
+function cubicConnector(a,b,can,limit,radius,reverseLimit){
  const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
  if(d<.05)return null;
  const abx=Math.sin(a.yaw),abz=Math.cos(a.yaw),bbx=Math.sin(b.yaw),bbz=Math.cos(b.yaw);
  let best=null,bestCost=Infinity;
- for(const direction of [1,-1]){
+ for(const direction of reverseLimit>0?[1,-1]:[1]){
   if((abx*dx+abz*dz)*direction<-.64*d&&(bbx*dx+bbz*dz)*direction<-.64*d)continue;
   for(const scale of [.34,.52,.76,1.08]){
    const h=Math.max(radius*.5,d*scale)*direction;
@@ -231,9 +231,9 @@ function cubicConnector(a,b,can,limit,radius){
     const yaw=i===pieces?b.yaw:wrap(Math.atan2(vx*direction,vz*direction));
     const step=hypot(last,{x:px,z:pz});
     if(Math.abs(wrap(yaw-last.yaw))>limit*step+.006||!traversable(last,{x:px,z:pz,yaw},can)){ok=false;break}
-    run+=step;last={x:px,z:pz,yaw,direction};curve.push(last);
+    run+=step;if(direction<0&&run>reverseLimit+1e-8){ok=false;break;}last={x:px,z:pz,yaw,direction};curve.push(last);
    }
-   const cost=run*(direction<0?1.19:1);
+   const cost=run*(direction<0?3.5:1);
    if(ok&&cost<bestCost){best=curve;bestCost=cost;}
   }
  }
@@ -261,15 +261,17 @@ function buildManeuvers(start,guide,goalYaw,can,radius){
   }
   return Math.max(raw,(best*.93+rest)*.95)+.34*Math.abs(wrap(goal.yaw-p.yaw));
  };
+ // First pass absolutely prefers forward turns; reverse is a bounded low-speed fallback.
+ const search=reverseMax=>{
  const heap=new Heap(),seen=new Map();
- const key=(p,gear)=>[Math.round(p.x/.48),Math.round(p.z/.48),Math.round(p.yaw*22/Math.PI),gear].join(',');
- const initial={...start,yaw:start.yaw??0,g:0,f:1.55*heuristic(start),last:null,gear:0};
+ const key=(p,gear)=>[Math.round(p.x/.48),Math.round(p.z/.48),Math.round(p.yaw*22/Math.PI),gear,p.backRun??0].join(',');
+ const initial={...start,yaw:start.yaw??0,g:0,f:1.55*heuristic(start),last:null,gear:0,backRun:0,backTotal:0};
  heap.push(initial);seen.set(key(initial,initial.gear),0);
- for(let iterations=0;heap.size&&iterations<20000;iterations++){
+ for(let iterations=0;heap.size&&iterations<(reverseMax?20000:5500);iterations++){
   const p=heap.pop();
   if(p.g!==seen.get(key(p,p.gear)))continue;
   if(hypot(p,goal)<7.8){
-   const join=cubicConnector(p,goal,can,curv*1.1,radius);
+   const join=cubicConnector(p,goal,can,curv*1.1,radius,Math.max(0,Math.min(reverseMax-p.backRun*move,reverseMax*2.6-p.backTotal*move)));
    if(join){
     const chain=[];
     for(let n=p;n.last;n=n.last)chain.push(n);
@@ -278,7 +280,9 @@ function buildManeuvers(start,guide,goalYaw,can,radius){
     return out.concat(join);
    }
   }
-  for(const gear of [1,-1])for(const k of [0,curv,-curv]){
+  for(const gear of reverseMax?[1,-1]:[1])for(const k of [0,curv,-curv]){
+   const backRun=gear<0?p.backRun+1:0,backTotal=p.backTotal+(gear<0?1:0);
+   if(backRun*move>reverseMax+1e-8||backTotal*move>reverseMax*2.6+1e-8)continue;
    let ok=true;let p2,prior=p;
    for(let j=1;j<=4;j++){
     p2=calcPose(p,gear*move*j/4,k);
@@ -286,7 +290,8 @@ function buildManeuvers(start,guide,goalYaw,can,radius){
     prior=p2;
    }
    if(!ok)continue;
-   const g=p.g+move*(gear===1?1:1.17)+(p.gear&&p.gear!==gear?.78:0)+(k?.025:0);
+   const g=p.g+move*(gear===1?1:3.5)+(p.gear&&p.gear!==gear?1.2:0)+(k?.025:0);
+   p2.backRun=backRun;p2.backTotal=backTotal;
    const id=key(p2,gear);
    if(g>=(seen.get(id)??Infinity)-1e-8)continue;
    seen.set(id,g);
@@ -294,6 +299,8 @@ function buildManeuvers(start,guide,goalYaw,can,radius){
   }
  }
  return null;
+ };
+ return search(0)??search(2.25)??search(3.75);
 }
 
 /** Kinematic forward/reverse arcs: orientation changes travel with the chassis. */
