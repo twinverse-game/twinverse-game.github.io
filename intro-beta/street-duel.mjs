@@ -1,5 +1,5 @@
 import {arcadeItems,paintObject} from './street-object-art.mjs?v=r38';
-import {createAuroraCast} from './aurora-cast.mjs?v=r38';
+import {createViaVoltaSprite} from './via-volta-sprites.mjs?v=r39';
 import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {createAmbulanceActors} from './ambulance-actors.mjs?v=r14';
 export const alley=Object.freeze({minX:-17.6,maxX:-9.40,minZ:-5.37,maxZ:-3.48});
@@ -11,18 +11,18 @@ const strip=({x,z})=>({x,z});
 export function nearHome(player,r=contactRadius){return dist(player,goHomePoint)<=r;}
 // Sample actual pavement and curb. Only actors connected to the spawn
 // component are eligible; positions are tested against live car footprints.
-export function planAlleyEntry(player,clear,rng=Math.random,spawnClear=clear){
+export function planAlleyEntry(player,clear,rng=Math.random,spawnClear=clear,staged=false){
  const points=[];
  for(let ix=0;ix<=30;ix++)for(let iz=0;iz<=6;iz++){
   const x=-17.30+ix*.25,z=-5.12+iz*.23;
   if(clear(x,z))points.push({x,z,ix,iz});
  }
- const anchors=points.filter(q=>q.z<=-4.39&&q.x>=-15.15&&spawnClear(q.x,q.z))
-  .sort((a,b)=>dist(a,player)-dist(b,player));
+ const anchors=points.filter(q=>q.z<=-4.39&&(staged?q.x<=-14.65:q.x>=-15.15)&&spawnClear(q.x,q.z))
+  .sort((a,b)=>staged?Math.abs(a.x+16.65)-Math.abs(b.x+16.65)||Math.abs(a.z+4.8)-Math.abs(b.z+4.8):dist(a,player)-dist(b,player));
  const cells=new Map(points.map(q=>[q.ix+':'+q.iz,q]));
  const scanned=new Set();
  for(const p of anchors){
-  if(scanned.has(p))continue;
+  if(!staged&&scanned.has(p))continue;
   const queue=[p],seen=new Set(queue);
   for(let i=0;i<queue.length;i++){
    const q=queue[i];scanned.add(q);
@@ -31,13 +31,13 @@ export function planAlleyEntry(player,clear,rng=Math.random,spawnClear=clear){
     if(n&&!seen.has(n)&&clear((n.x+q.x)/2,(n.z+q.z)/2)){seen.add(n);queue.push(n);}
    }
   }
-  const eligible=queue.filter(q=>q.z<=-4.39&&dist(q,p)>1.10&&spawnClear(q.x,q.z));
+  const eligible=queue.filter(q=>q.z<=-4.39&&(!staged||q.x>p.x+1.30)&&dist(q,p)>1.10&&spawnClear(q.x,q.z));
   const score=q=>Math.abs(dist(q,p)-2.15)+dist(q,goHomePoint)*.22+rng()*.52;
   const ordered=eligible.map(q=>({q,k:score(q)})).sort((a,b)=>a.k-b.k).map(x=>x.q);
   for(const a of ordered){
-   const b=ordered.find(q=>dist(a,q)>=1.18&&(a.x-p.x)*(q.x-p.x)<0)??ordered.find(q=>dist(a,q)>=1.18);
+   const b=(!staged&&ordered.find(q=>dist(a,q)>=1.18&&(a.x-p.x)*(q.x-p.x)<0))||ordered.find(q=>dist(a,q)>=1.18);
    if(!b)continue;
-   const stone=queue.filter(q=>dist(q,p)>.40&&dist(q,p)<1.50&&dist(q,a)>.65&&dist(q,b)>.65)
+   const stone=queue.filter(q=>(!staged||q.x>p.x+.45)&&dist(q,p)>.40&&dist(q,p)<1.50&&dist(q,a)>.65&&dist(q,b)>.65)
     .sort((u,v)=>Math.abs(dist(u,p)-.92)-Math.abs(dist(v,p)-.92))[0]??p;
    return {player:strip(p),spawns:[strip(a),strip(b)],stone:strip(stone)};
   }
@@ -66,7 +66,13 @@ export function streetKnockback(pos,dir,level,elapsed,dt,clear){
   if(clear(pos.x,z))pos.z=z;
  }
 }
-const gear=[{name:'Tubo',damage:15,reach:1.84,warning:.44,level:'medium'},{name:'Asse',damage:18,reach:1.96,warning:.56,level:'heavy'}];
+// Distinct R39 sequences; the impact marker is within the authored contact cell.
+export const thugAttacks=Object.freeze([
+ [{variant:0,name:'traverso',damage:15,reach:1.84,warning:.44,level:'medium',swing:.26,contact:.13,width:.63},
+  {variant:1,name:'fendente',damage:15,reach:1.68,warning:.53,level:'heavy',swing:.27,contact:.29,width:.52}],
+ [{variant:0,name:'spinta',damage:18,reach:1.85,warning:.45,level:'medium',swing:.24,contact:.12,width:.61},
+  {variant:1,name:'dall’alto',damage:18,reach:1.96,warning:.56,level:'heavy',swing:.28,contact:.29,width:.60}]
+]);
 const moves={punch:{r:1.55,damage:20,level:'light'},kick:{r:1.79,damage:24,level:'medium'},grapple:{r:1.28,damage:31,level:'heavy'},...Object.fromEntries(Object.entries(arcadeItems).map(([id,item])=>[id,{r:item.reach,damage:item.damage,level:id==='pipe'?'medium':'heavy'}]))};
 const approach=(a,b)=>{const d=dist(a,b)||1;return {x:(b.x-a.x)/d,z:(b.z-a.z)/d};};
 const slide=(towards,a,dt,flat,actors,speed)=>{
@@ -78,11 +84,18 @@ const slide=(towards,a,dt,flat,actors,speed)=>{
  if(free(a.pos.x,z))a.pos.z=z;
  a.moving=dist(old,a.pos)>.001;
 };
-export function createAlleyLogic(){
+const unarmedAttacks=[
+ [{variant:0,name:'jab',damage:10,reach:1.35,warning:.40,level:'light',swing:.26,contact:.13,width:.55},
+  {variant:1,name:'gancio',damage:12,reach:1.43,warning:.48,level:'medium',swing:.27,contact:.29,width:.54}],
+ [{variant:0,name:'jab',damage:10,reach:1.36,warning:.41,level:'light',swing:.24,contact:.12,width:.55},
+  {variant:1,name:'gancio',damage:12,reach:1.46,warning:.49,level:'medium',swing:.28,contact:.29,width:.54}]
+];
+export const viaVoltaLeftLimit=(actors)=>Math.min(Infinity,...actors.filter(a=>a.hp).map(a=>a.pos.x-.22));
+export function createAlleyLogic({playerLeft=false}={}){
  let actors=[],clock=0,due=0,stone=null,shot=null,loose=[],held=null,impact=null,nextAttacker=0,lastThreat=null;
  function reset(spawns=starting,loot){
   clock=0;due=1.20;nextAttacker=0;lastThreat=null;const initial=loot?{...loot,id:arcadeItems[loot.id]?loot.id:'stone',status:'ground'}:null;
-  stone=initial?.id==='stone'?initial:null;shot=null;loose=initial?[initial]:[];held=null;impact=null;actors=spawns.map((p,id)=>({id,pos:{...p},heading:{x:-1,z:0},hp:thugMaxHP[id],pose:'idle',reaction:null,tell:0,ready:1.18+id*.37,moving:false,fallAge:0,swingUntil:0,swingDone:false,progress:0,gear:gear[id].name}));
+  stone=initial?.id==='stone'?initial:null;shot=null;loose=initial?[initial]:[];held=null;impact=null;actors=spawns.map((p,id)=>({id,pos:{...p},heading:{x:-1,z:0},hp:thugMaxHP[id],pose:'idle',reaction:null,tell:0,ready:1.18+id*.37,moving:false,fallAge:0,swingUntil:0,swingDone:false,progress:0,variant:id,nextVariant:id,armed:true,gear:id===0?'Tubo':'Asse'}));
  }
  reset();
  function update(dt,player,flat){
@@ -106,7 +119,7 @@ export function createAlleyLogic(){
    a.moving=false;a.progress=0;
    if(a.reaction){
     const r=a.reaction;r.age+=dt;
-    streetKnockback(a.pos,r.dir,r.level,r.age,dt,(x,z)=>flat(x,z)&&actors.every(o=>o===a||!o.hp||dist(o.pos,{x,z})>.50));
+    streetKnockback(a.pos,r.dir,r.level,r.age,dt,(x,z)=>(!playerLeft||x>player.x+.21)&&flat(x,z)&&actors.every(o=>o===a||!o.hp||dist(o.pos,{x,z})>.50));
     if(r.level==='heavy'){
      a.fallAge=r.age;
      a.pose=r.age<.33?'fall':!a.hp||r.age<.55?'down':'recover';
@@ -118,35 +131,55 @@ export function createAlleyLogic(){
     continue;
    }
    if(!a.hp){a.pose='down';continue;}
-   const kit=gear[a.id],d=dist(a.pos,player),h=approach(a.pos,player);
+   const choices=(a.armed?thugAttacks:unarmedAttacks)[a.id],kit=choices[a.variant],d=dist(a.pos,player),h=approach(a.pos,player);
    if(clock<a.swingUntil){
-    a.pose='shove';a.progress=1-(a.swingUntil-clock)/.20;
-    if(a.progress>=.22&&!a.swingDone){
+    a.pose='shove';a.progress=1-(a.swingUntil-clock)/kit.swing;
+    if(a.progress>=kit.contact&&!a.swingDone){
      a.swingDone=true;
-     if(d<=kit.reach&&Math.abs(player.z-a.pos.z)<.65&&(d<.48||h.x*a.heading.x+h.z*a.heading.z>.63)){
-      hit=kit.damage;lastThreat={level:kit.level,dir:h,attacker:a.id};
+     if(d<=kit.reach&&Math.abs(player.z-a.pos.z)<kit.width&&(d<.48||h.x*a.heading.x+h.z*a.heading.z>.63)){
+      hit=kit.damage;lastThreat={level:kit.level,dir:h,attacker:a.id,move:kit.name};
      }
     }
     continue;
    }
    if(a.tell){
     if(clock<a.tell){a.pose='windup';a.progress=1-(a.tell-clock)/kit.warning;continue;}
-    a.tell=0;a.pose='shove';a.swingUntil=clock+.20;a.swingDone=false;a.ready=clock+2.55;
+    a.tell=0;a.pose='shove';a.swingUntil=clock+kit.swing;a.swingDone=false;a.ready=clock+2.55;
     continue;
    }
    const partner=actors.find(o=>o!==a&&o.hp),isLead=!partner||nextAttacker===a.id;
    const primed=isLead&&clock>=a.ready&&clock>=due;
    a.heading=h;
-   if(primed&&d<kit.reach-.13&&Math.abs(player.z-a.pos.z)<.49){
-    a.tell=clock+kit.warning;due=a.tell+1.54;nextAttacker=partner?.id??a.id;a.pose='windup';continue;
+   const upcoming=choices[a.nextVariant];
+   if(primed&&d<upcoming.reach-.13&&Math.abs(player.z-a.pos.z)<.49){
+    a.variant=a.nextVariant;a.nextVariant=1-a.nextVariant;
+    a.tell=clock+upcoming.warning;due=a.tell+1.54;nextAttacker=partner?.id??a.id;a.pose='windup';continue;
    }
    // While the lead closes in, the other opponent changes lane, backs off
    // and circles at the edge of reach instead of stacking on the same spot.
-   const side=a.pos.x<player.x?-1:1,beat=clock*2.15+a.id*2.6;
-   const offset=primed?.98:(isLead?1.46:1.91)+Math.sin(beat)*.37;
-   const desiredZ=primed?player.z:player.z+Math.cos(beat)*(isLead?.39:.70);
+   const side=!playerLeft&&a.pos.x<player.x?-1:1,beat=clock*2.15+a.id*2.6;
+   const offset=primed?.97:(isLead?1.52:2.55)+Math.sin(beat)*.33;
+   let desiredZ=primed?player.z:player.z+Math.cos(beat)*(isLead?.37:.69);
+   // On a single side, the two fighters use different lanes to exchange
+   // places rather than blocking each other while one waits for their turn.
+   if(playerLeft&&partner){
+    const sameLane=Math.abs(a.pos.z-partner.pos.z)<.65;
+    const blocked=(a.pos.x-partner.pos.x)*(player.x+offset-partner.pos.x)<0;
+    if((sameLane&&blocked)||!isLead){
+     const low=alley.minZ+.27,high=alley.maxZ-.27;
+     const lane=partner.pos.z<(low+high)*.5?high:low;
+     desiredZ=lane;
+    }
+   }
    const target={x:clamp(player.x+side*offset,alley.minX+.26,alley.maxX-.26),z:clamp(desiredZ,alley.minZ+.27,alley.maxZ-.27)};
-   if(dist(a.pos,target)>.075)slide(target,a,dt,flat,actors,primed?2.85:2.22);
+   const open=(x,z)=>(!playerLeft||x>player.x+.21)&&flat(x,z);
+   if(dist(a.pos,target)>.075){
+    slide(target,a,dt,open,actors,primed?2.85:2.22);
+    if(playerLeft&&!a.moving){
+     const sidesteps=[alley.minZ+.28,alley.maxZ-.28].sort((x,y)=>Math.abs(y-(partner?.pos.z??player.z))-Math.abs(x-(partner?.pos.z??player.z)));
+     for(const z of sidesteps){slide({x:a.pos.x,z},a,dt,open,actors,2.4);if(a.moving)break;}
+    }
+   }
    a.pose=a.moving?'walk':'idle';
   }
   return hit;
@@ -167,8 +200,8 @@ export function createAlleyLogic(){
    if(nextAttacker===a.id&&actors.some(o=>o!==a&&o.hp))nextAttacker=1-a.id;
    a.reaction={level,dir:approach(player,a.pos),age:0};
    a.pose=level==='heavy'?'fall':level==='medium'?'stagger':'recoil';a.fallAge=0;
-   if(!a.hp){
-    const id=a.id===0?'pipe':'plank';loose.push({...before,id,status:'ground',uses:arcadeItems[id].uses});
+   if(level==='heavy'&&a.armed){
+    const id=a.id===0?'pipe':'plank';loose.push({...before,id,status:'ground',uses:arcadeItems[id].uses});a.armed=false;
    }
   }
   return hits;
@@ -206,20 +239,20 @@ export function createAlleyLogic(){
 
 }
 
-export function createAlleyEncounter(B,scene,town,atlas){
+export function createAlleyEncounter(B,scene,town,sheets){
  const root=new B.TransformNode('Via Volta · incontro sul marciapiede',scene);root.parent=town.root;
- const cast=createAuroraCast(B,scene,atlas),avatars=[cast.make('operaio',3),cast.make('corriere',4)];
+ const avatars=sheets.map((sheet,id)=>createViaVoltaSprite(B,scene,sheet,id));
  const names=['Primo teppista','Secondo teppista'];
  const tops=names.map(()=>createDriverNpc(B,scene));
  for(const q of tops)q.mesh.parent=root;
- const art=avatars.map((avatar,i)=>({avatar,speaker:{...avatar.speaker,name:names[i],id:'alley-'+i}}));
+ const art=avatars.map((avatar,i)=>({avatar,speaker:{archetype:i===0?'casual':'student',variant:i===0?4:2,name:names[i],id:'alley-'+i}}));
  const proneFactory=createAmbulanceActors(B,scene),prone=names.map(()=>proneFactory.createProne());
  const ringMaterial=new B.StandardMaterial('Via Volta · preparazione attacco',scene);
  ringMaterial.emissiveColor=B.Color3.FromHexString('#f496dc');ringMaterial.disableLighting=true;
  const rings=names.map((n,i)=>{const ring=B.MeshBuilder.CreateTorus('Preavviso '+i,{diameter:.84,thickness:.045,tessellation:20},scene);
  ring.parent=root;ring.material=ringMaterial;ring.isPickable=false;return ring;});
  for(const v of [...avatars,...prone,...proneFactory.params,proneFactory.stretcher]){v.mesh.parent=root;v.setEnabled(false);}
- const logic=createAlleyLogic();
+ const logic=createAlleyLogic({playerLeft:true});
  const groundArt=new Map();
  function sprite(id,projectile=false){
   const t=new B.DynamicTexture('Oggetto arcade · '+id,{width:80,height:80},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
@@ -274,8 +307,7 @@ export function createAlleyEncounter(B,scene,town,atlas){
   drawLoot(player,active);
   for(const [i,a] of logic.actors.entries()){
    const q=avatars[i];q.setEnabled(true);
-   const item=active&&a.hp>0?(i===0?'pipe':'plank'):null;
-   q.update({...a.pos,y:.12},a.heading,a.moving,a.pose,a.progress,item);
+   q.update({...a.pos,y:.12},a.heading,a.moving,a.pose,a.progress,a.variant,a.armed);
    rings[i].setEnabled(a.pose==='windup');rings[i].position.set(a.pos.x,.14,a.pos.z);
    prone[i].setEnabled(false);
   }

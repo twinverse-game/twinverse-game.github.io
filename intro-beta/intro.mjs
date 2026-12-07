@@ -1,5 +1,6 @@
+import {validateViaVoltaSprite} from './via-volta-sprites.mjs?v=r39';
 import {arcadeItems,drawHeroObject,heroObjectMotion,heroReleaseCel,paintObject} from './street-object-art.mjs?v=r38';
-import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback} from './street-duel.mjs?v=r38';
+import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r39';
 import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r36';
@@ -268,6 +269,10 @@ async function loadAuroraAtlas(){
  return {idle:base,moves,poses:validateAuroraPoses(poses)?poses:null,walk};
 }
 async function run(){
+ const streetArt=Promise.all(['tubo','asse'].map(id=>loadImage('./via-volta-'+id+'.webp?v=r39'))).then(sheets=>{
+  if(!sheets.every(validateViaVoltaSprite))throw Error('Atlanti di Via Volta non validi');
+  return sheets;
+ });
  const cafeArt=loadAuroraAtlas().catch(e=>{console.warn('Tavola Aurora non disponibile',e);return null;});
  const textures=Promise.all([loadImage('../demo-6/assets/ignazio-arcade-r1-idle.webp?v=r13'),loadImage('../demo-6/assets/ignazio-arcade-r1-walk.webp?v=r13'),loadImage('../demo-6/assets/ignazio-arcade-r1-action.webp?v=r13')]);B=await loadEngine();
  engine=new B.Engine(canvas,true,{stencil:true,preserveDrawingBuffer:false,premultipliedAlpha:false});
@@ -281,7 +286,7 @@ async function run(){
  eveningLamp.diffuse=B.Color3.FromHexString('#f0b666');eveningLamp.range=3.7;eveningLamp.intensity=1.16;eveningLamp.setEnabled(false);
  town=createNeighborhood(B,scene);town.root.setEnabled(false);room.ceiling?.(false);
  const [idle,walk,action]=await textures;insideAvatar=createCharacter(idle,walk,action);
- cafeAtlas=await cafeArt;aurora=createAurora(B,scene,{atlas:cafeAtlas});office=createOffice(B,scene,cafeAtlas);alleyFight=createAlleyEncounter(B,scene,town,cafeAtlas);
+ cafeAtlas=await cafeArt;aurora=createAurora(B,scene,{atlas:cafeAtlas});office=createOffice(B,scene,cafeAtlas);alleyFight=createAlleyEncounter(B,scene,town,await streetArt);
  auroraCliff=createAuroraCliff(B,scene,town,{minimal});afterScene=createAfterAurora(B,scene,town,{minimal});
  afterSolids=streetDamage.map(q=>({id:q.id,kind:q.kind,shape:obstacleFootprint(q)}));insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
  icon=createOverhead();icon.setEnabled(false);
@@ -463,11 +468,11 @@ function cameraAim(dt){
   aim.ortho=false;freeze(dt);return;
  }
  if(phase==='brawl'){
-  const r=INDOOR_EXPLORE,ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight),z=-4.12;
-  const nearby=alleyFight.logic.actors.filter(a=>a.hp).map(a=>a.pos.x);
-  const x=brawlBeat<3?(Math.min(pos.x,...nearby)+Math.max(pos.x,...nearby))*.5:
-   arcadeScrollX(pos.x,{minX:-15.20,maxX:-10.30},ratio);
-  aim.eye=new B.Vector3(x,r.height,z-r.setback);aim.target=new B.Vector3(x,r.targetY,z);aim.ortho=false;aim.fov=r.fov;freeze(dt);return;
+  const r=INDOOR_EXPLORE,ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight),z=-4.22;
+  const x=(alley.minX+alley.maxX)/2;
+  const half=(alley.maxX-alley.minX)/2+.82;
+  const fit=2*Math.atan(half/((r.setback-.6)*Math.max(.5,ratio)));
+  aim.eye=new B.Vector3(x,r.height,z-r.setback);aim.target=new B.Vector3(x,r.targetY,z);aim.ortho=false;aim.fov=Math.max(r.fov,fit);freeze(dt);return;
  }
  if(phase==='cafe'){
   const {eye,target,fov}=auroraCamera;
@@ -524,7 +529,7 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,postAurora,officeReturn,alleyPassers:phase==='street'&&officeReturn===1&&alleyApproach?alleyFight.logic.actors.map(x=>({...x.pos})):null,brawl:phase==='brawl'?{beat:brawlBeat,stone:alleyFight.logic.stone?.status,held:alleyFight.logic.held?.id,loose:alleyFight.logic.loose.map(({id,x,z,status})=>({id,x,z,status})),stonePosition:alleyFight.logic.stone?{x:alleyFight.logic.stone.x,z:alleyFight.logic.stone.z}:null,enemies:alleyFight.logic.actors.map(x=>({id:x.id,x:x.pos.x,z:x.pos.z,hp:x.hp,pose:x.pose,progress:x.progress}))}:null,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
+  get state(){return {phase,postAurora,officeReturn,alleyPassers:phase==='street'&&officeReturn===1&&alleyApproach?alleyFight.logic.actors.map(x=>({...x.pos})):null,brawl:phase==='brawl'?{beat:brawlBeat,stone:alleyFight.logic.stone?.status,held:alleyFight.logic.held?.id,loose:alleyFight.logic.loose.map(({id,x,z,status})=>({id,x,z,status})),stonePosition:alleyFight.logic.stone?{x:alleyFight.logic.stone.x,z:alleyFight.logic.stone.z}:null,enemies:alleyFight.logic.actors.map(x=>({id:x.id,x:x.pos.x,z:x.pos.z,hp:x.hp,pose:x.pose,progress:x.progress,variant:x.variant,cel:alleyFight.art[x.id].avatar.mesh.metadata}))}:null,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
   get stageSprites(){
   const outside=scene.meshes.filter(m=>/^(Conducente dall’alto|Soccorritore|Barella da trasporto|Persona a terra)/.test(m.name));
   const inside=scene.meshes.filter(m=>m.metadata?.art&&m.isEnabled());
@@ -1115,7 +1120,7 @@ function runCafeInput(key){
   const type=loot?.type==='pickup'?'stoop':loot?.type==='throw'?'toss':loot?.type==='swing'?'tool':laneAction[key],
         move=streetMove(type);if(!move)return;
   const a=axes(),v=Math.hypot(a.x,a.y);
-  if(v>.2){heading={x:a.x/v,z:a.y/v};if(Math.abs(heading.x)>.25)cafeFacing=Math.sign(heading.x);}
+  if(v>.2){heading={x:Math.abs(a.x)/v,z:a.y/v};cafeFacing=1;}
   if(type==='stoop'&&Math.abs(loot.item.x-pos.x)>.03){cafeFacing=Math.sign(loot.item.x-pos.x);heading={x:cafeFacing,z:0};}
   cafeGesture={type,at:phaseClock,duration:move.end,heading:{...heading},face:cafeFacing,resolved:false,item:loot?.item.id};
   fxCafe('whoosh');return;
@@ -1252,14 +1257,12 @@ function prepareBrawl(dt){
  const close=nearHome(pos),almostDoor=nearHome(pos,1.48),
        near=Math.min(...alleyFight.logic.actors.map(a=>distance(a.pos,pos)));
  if(close&&(near<2.10||almostDoor||(alleyApproach.deadline&&phaseClock>alleyApproach.deadline))){
-  // When entering from behind a building or from the road, cut to the same
-  // encounter on the nearest connected, unoccupied stretch of pavement.
-  const plan=planAlleyEntry(pos,clear,Math.random,live)??alleyApproach;
-  const entry=pos.z<=-4.39&&live(pos.x,pos.z)&&distance(pos,plan.player)<.50?{...pos}:plan.player;
-  const canKeep=alleyFight.logic.actors.every(a=>distance(entry,a.pos)>.84&&distance(entry,a.pos)<3.05);
-  if(!canKeep)alleyFight.reset(plan.spawns,plan.stone);
-  else if(alleyFight.logic.stone&&distance(entry,alleyFight.logic.stone)>1.65)Object.assign(alleyFight.logic.stone,plan.stone);
-  beginBrawl(entry);return;
+  // Cut to the authored left-to-right staging no matter which way the
+  // player approached the house. Use a connected clear stage, not world teleport in view.
+  const plan=planAlleyEntry(pos,clear,Math.random,live,true)??planAlleyEntry(pos,clear,Math.random,clear,true);
+  if(!plan)return;
+  alleyFight.reset(plan.spawns,plan.stone);
+  beginBrawl(plan.player);return;
  }
  if(close&&!alleyApproach.deadline)alleyApproach.deadline=phaseClock+.85;
  if(!close)alleyApproach.deadline=0;
@@ -1268,8 +1271,7 @@ function prepareBrawl(dt){
 function beginBrawl(entry){
  if(officeReturn!==1||phase!=='street')return;
  pos={...entry};brawlEntry={...pos};
- const nearest=alleyFight.logic.actors.reduce((a,b)=>distance(a.pos,pos)<distance(b.pos,pos)?a:b);
- const face=nearest.pos.x<pos.x?-1:1;
+ const face=1;
  heading={x:face,z:0};
  walking=false;brawlBeat=1;cafeGesture=null;cafeFacing=face;icon.setEnabled(false);
  insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);setPhase('brawl');camSwitch=true;cameraAim(.1);
@@ -1285,7 +1287,8 @@ function brawlFrame(dt){
    if(brawlBuffered){const key=brawlBuffered;brawlBuffered=null;runCafeInput(key);}
   }
   const gesture=cafeGesture,move=streetMove(gesture?.type),a=axes(),v=Math.hypot(a.x,a.y);
-  if(gesture?.reaction)streetKnockback(pos,gesture.reaction.dir,gesture.reaction.level,phaseClock-gesture.at,dt,canBrawlStand);
+  const left=(x,z)=>x<=viaVoltaLeftLimit(alleyFight.logic.actors)&&canBrawlStand(x,z);
+  if(gesture?.reaction)streetKnockback(pos,gesture.reaction.dir,gesture.reaction.level,phaseClock-gesture.at,dt,left);
   if(move&&!gesture.resolved&&phaseClock-gesture.at>=move.active){
    gesture.resolved=true;
    if(gesture.type==='toss'){
@@ -1303,8 +1306,8 @@ function brawlFrame(dt){
   if(v>.01&&!['flinch','street-fall','stoop','toss'].includes(gesture?.type)){
    const u=(move?2.45:3.40)*Math.min(1,v)*dt,dx=a.x/v,dz=a.y/v;
    const before={...pos},nx=pos.x+dx*u,nz=pos.z+dz*u;
-   if(canBrawlStand(nx,pos.z))pos.x=nx;if(canBrawlStand(pos.x,nz))pos.z=nz;
-   walking=distance(pos,before)>.001;if(!move){heading={x:dx,z:dz};if(Math.abs(dx)>.22)cafeFacing=Math.sign(dx);}
+   if(left(nx,pos.z))pos.x=nx;if(left(pos.x,nz))pos.z=nz;
+   walking=distance(pos,before)>.001;if(!move){heading={x:Math.abs(dx),z:dz};cafeFacing=1;}
   }
   const previousImpact=alleyFight.logic.impact;
   const harm=alleyFight.logic.update(dt,pos,canBrawlStand);
