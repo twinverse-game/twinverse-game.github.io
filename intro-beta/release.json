@@ -14,7 +14,7 @@
     "../demo-6/assets/evy-arcade-r1-actions.webp"
   ],
   "files": {
-    "index.html": "bd202e50eaf9f5be0150c11a04c6681539d0ffa79b893b8a422fde0a7032f9a1",
+    "index.html": "5e01807fb21f35eff55c7cf2dc77941ae1f406573462b03e5dd730378256ca9c",
     "intro.css": "c6162b7ffd960661d95131f95906aecc519787c46d5bfb6c798db947ea49e22f",
     "engine.mjs": "79a08d5daa24baee199f10e4cc3eb555020fd3b6b893fae1d57184e166e5079d",
     "intro.mjs": "7f7713dc1c587082cce0af1a7c1dc2da95609a1ec69a971dba51aaf068a6f3d0",
@@ -65,7 +65,10 @@
     "evy-ship-art.webp": "73651d2eea2e6909d11409dc64283ec9029e8c74f8e74eea49bd99d7ee240385",
     "evy-cels-raptor-unarmed.webp": "f5afaceb386c4b9921627a8b849b0a6665522cd5ae2eaa981ca5f78bf12104ea",
     "evy-cels-shark-unarmed.webp": "43671f912480b88ea8dc750638603db998b484bde1de17dcdb652108ee2e0b93",
-    "evy-cels-squid-unarmed.webp": "491da41531410c6667e2a13189bc159ebaa1dd5a565a06cc411b12e88c653779"
+    "evy-cels-squid-unarmed.webp": "491da41531410c6667e2a13189bc159ebaa1dd5a565a06cc411b12e88c653779",
+    "twinverse-touch-v1.png": "0171746d13249ca0dda1589116a3266196da214760f1b8826d165485ba9d27d5",
+    "twinverse-favicon-v1.png": "499b09bd3e8fe21b52bd51be726e8da179c63da7f6e52491c1ae5e739182219d"
   },
-  "visualReference": "https://www.rockstargames.com/games/gta2"
+  "visualReference": "https://www.rockstargames.com/games/gta2",
+  "homeScreenIcon": "twinverse-touch-v1.png"
 }
