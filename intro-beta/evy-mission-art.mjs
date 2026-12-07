@@ -1,6 +1,7 @@
 import {drawFlight} from './evy-flight-art.mjs?v=r41';
 import {FH} from './evy-flight.mjs?v=r41';
-import {paintGear,gearTarget} from './alien-equipment.mjs?v=r42';
+import {alienGear,gearTarget} from './alien-equipment.mjs?v=r45';
+import {equipmentFrames,holdSpriteFrame,evySocket} from './weapon-cels.mjs?v=r44';
 const W=320,H=240;
 const mix=(a,b,t)=>a+(b-a)*t, unit=v=>Math.max(0,Math.min(1,v));
 const ease=t=>unit(t)**2*(3-2*unit(t));
@@ -15,6 +16,8 @@ export function makeMissionArt(canvas,reduced){
  const unarmed=Object.fromEntries(['raptor','shark','squid'].map(k=>{const i=new Image();i.src=new URL('./evy-cels-'+k+'-unarmed.webp?v=r42',import.meta.url);return [k,i];}));
  const drawAsset=name=>{const i=new Image();i.src=new URL('./evy-'+name+'-art.webp?v=r42',import.meta.url);return i;};
  const writer=drawAsset('writer'),vessel=drawAsset('ship');
+ const equip=equipmentFrames();
+ const grips=Object.fromEntries(['light','heavy','blunt','blade'].map(k=>{const i=new Image();i.src=new URL('./evy-grip-'+k+'.webp?v=r44',import.meta.url);return [k,i];}));
  const cell=176;
  function cel(image,row,col,x,y,size,face=-1){
   if(!image?.complete||!image.naturalWidth)return false;
@@ -32,7 +35,10 @@ export function makeMissionArt(canvas,reduced){
   if(e.throwBeat&&e.throwBeat.t<.22){row=3;col=e.throwBeat.t>.12?2:1;}
   y-=e.lift??0;
   const size=e.id==='raptor'?95:e.id==='shark'?82:75;
-  if(!cel(e.armed===false?unarmed[e.id]:enemies[e.id],row,col,x,y,size,e.face))thug(e.id,x,y,1.08,e.face,t,{tell:e.tell,hit:e.hit,down:!e.hp,move:e.moving,strike:e.strike});
+  const divided=unarmed[e.id]?.complete&&unarmed[e.id].naturalWidth>0;
+  if(divided)equip.alien(g,e,row,col,x,y,size,'rear');
+  if(!cel(divided?unarmed[e.id]:enemies[e.id],row,col,x,y,size,e.face))thug(e.id,x,y,1.08,e.face,t,{tell:e.tell,hit:e.hit,down:!e.hp,move:e.moving,strike:e.strike});
+  if(divided)equip.alien(g,e,row,col,x,y,size,'near');
  }
  const rect=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));};
  const poly=(c,p,edge=null,lw=1)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(Math.round(x),Math.round(y)):g.moveTo(Math.round(x),Math.round(y)));if(c){g.closePath();g.fillStyle=c;g.fill();}if(edge){g.lineJoin='bevel';g.lineCap='square';g.strokeStyle=edge;g.lineWidth=lw;g.stroke();}};
@@ -163,6 +169,23 @@ export function makeMissionArt(canvas,reduced){
  }
  function evy(s,x,y,k=1){
   const p=s.p,right=p.face>0,row=right?2:6,m=p.attack;
+  const loot=p.held??(m?.key==='gear'&&m.t<m.end?m.item:null);
+  const kit=loot&&alienGear[loot.id],pose=kit?.pose,weaponArt=grips[pose];
+  if(kit&&weaponArt?.complete&&weaponArt.naturalWidth&&(!m||m.key==='gear')&&!p.ko&&!p.guard){
+   const [r,c]=holdSpriteFrame(p,s.t),size=91,cell=176,fx=right?1:-1;
+   const [ax,ay,theta]=evySocket(pose,r,c),ox=(ax-66)*size/132,oy=(ay-123)*size/132;
+   const draw=()=>g.drawImage(weaponArt,c*cell,r*cell,cell,cell,-size*.5,-size*164/176,size,size);
+   g.save();g.translate(Math.round(x),Math.round(y));g.scale(fx,1);if(p.hit>0&&Math.floor(p.hit*22)%2)g.globalAlpha=.52;
+   draw();
+   equip.item(g,loot.id,ox,oy,pose==='heavy'?.69:pose==='blunt'?.43:pose==='blade'?.44:.37,1,theta);
+   // Put the closed hand back in front of the grip. The surrounding body is untouched.
+   g.save();g.beginPath();g.ellipse(ox,oy,.033*size,.036*size,0,0,Math.PI*2);g.clip();draw();g.restore();
+   if(m?.key==='gear'&&m.t>=m.active&&m.t<m.active+.058&&kit.type==='shot'){
+    const tip=pose==='heavy'?29:13,mx=ox+tip*Math.cos(theta),my=oy+tip*Math.sin(theta);
+    poly('#ffd97b',[[mx-2,my],[mx+4,my-4],[mx+13,my],[mx+5,my+4]],'#fff0ba');
+   }
+   g.restore();return;
+  }
   const special=p.ko||p.guard>0||p.hit>.39&&p.hit<.67;
   const i=m||special?2:p.moving?1:0,im=sprites[i],sw=i===2?350:215,sh=373;
   g.save();g.translate(x,y);
@@ -177,11 +200,10 @@ export function makeMissionArt(canvas,reduced){
    poly('#412e58',[[-8,-27],[7,-27],[11,-11],[8,-1],[3,-1],[1,-9],[-3,-10],[-6,0],[-11,0],[-11,-7]],'#0c091a',2);
    poly('#ef4d9d',[[-8,-30],[-9,-42],[-3,-47],[6,-45],[11,-37],[6,-32],[-2,-32],[-3,-26]],'#412043');rect('#d9959d',0,-37,8,5);rect('#9beddc',1,-37,7,1);
   }
-  const loot=p.held??(m?.key==='gear'&&m.t<m.end?m.item:null);
-  if(loot){
+  if(loot&&(!p.ko&&m?.key!=='grapple'&&m?.key!=='b')){
    const drawingFlipped=(m||special)&&!right,sgn=drawingFlipped?1:p.face;
-   const swing=m?.key==='gear'&&loot.id==='brace',armed=m?.key==='gear';
-   paintGear(g,loot.id,sgn*(armed?21:10),armed?-38:-29,.78,sgn,swing?-.8+m.t*3:0);
+   const armed=m?.key==='gear',swing=armed&&kit?.type==='swing';
+   equip.item(g,loot.id,sgn*(armed?19:8),armed?-38:-29,.30,sgn,swing?-.8+m.t*3:0);
   }
   if(m&&m.key==='b'&&m.t>.11&&m.t<.27){poly(null,[[12,-24],[25,-22],[31,-15],[22,-8]],'#7ee5d2',2);}
   g.restore();
@@ -223,7 +245,6 @@ export function makeMissionArt(canvas,reduced){
   const h=s.stage==='flight'?'EVY / VOLO':'EVY';
 
   if(s.stage==='fight'){
-   for(const [i,e] of s.enemies.entries()){const x=11+i*103;label(e.name.toUpperCase(),x,50,7,e.hp?'#e4d7f0':'#85839f');bar(x,54,93,e.hp/e.max,'#ecad72');}
    label('A PUGNO   B CALCIO   A+B PRESA',160,233+bottom-top,7,'#e9dfed','center');
   }
   if(s.stage==='boarding'){
@@ -325,7 +346,7 @@ export function makeMissionArt(canvas,reduced){
    for(const q of s.loot)if(q.status==='ground'){
     const y=147+q.y;oval('#181429',q.x,y,10,3);
     ring(q.x,y,s.t,target?.item===q);
-    paintGear(g,q.id,q.x,y-3-Math.sin(q.fall/.26*Math.PI)*12,.76,1,q.fall*6);
+    const k=q.fall/.26;equip.item(g,q.id,q.x+(q.dropX??0)*k,y-3-(q.dropH??0)*k,.33,1,q.fall*6);
    }
    if(s.stage==='boarding'&&s.fragmentTaken)ring(s.berth.x,147+s.berth.y,s.t,target?.type==='board');
    const ordered=[...s.enemies,{...s.p,id:'evy'}].sort((a,b)=>a.y-b.y);
@@ -336,9 +357,9 @@ export function makeMissionArt(canvas,reduced){
     if(e.tell>0){const color=e.id==='shark'?'#99ece2':'#ffcf70';rect(color,x-1,y-73,2,5);rect(color,x-1,y-66,2,2);}
    }
    const fx=s.impact;if(fx?.t>0){const f=1-fx.t/.24,x=fx.x,y=120+fx.y,c=fx.kind==='guard'?'#9cfbea':fx.kind==='hurt'?'#ff88a9':'#ffe3aa';g.globalAlpha=1-f;for(let i=0;i<8;i++){const a=i*.78,r=4+f*26;poly(null,[[x+Math.cos(a)*r,y+Math.sin(a)*r],[x+Math.cos(a)*(r+6),y+Math.sin(a)*(r+6)]],c,i%2?1:2);}g.globalAlpha=1;}
-   for(const b of s.projectiles){const y=147+b.y-26;oval(b.kind==='raptor'?'#fa803d':'#80dfcc',b.x,y,5,3);oval('#fff7ab',b.x,y,2,1);}
+   for(const b of s.projectiles){const y=147+b.y+(b.dy??-26);oval(b.kind==='raptor'?'#fa803d':'#80dfcc',b.x,y,5,3);oval('#fff7ab',b.x,y,2,1);}
    for(const b of s.alliedShots){
-    const y=147+b.y-26,c=b.id==='pod'?'#ff9770':'#b4ffe1';
+    const y=147+b.y+(b.dy??-26),c=b.id==='pod'?'#ff9770':'#b4ffe1';
     poly(null,[[b.x-b.dir*11,y],[b.x+b.dir*4,y]],c,b.id==='pod'?4:2);oval('#fff4be',b.x,y,3,1.5);
    }
    if(s.stage==='boarding'&&!s.fragmentTaken){

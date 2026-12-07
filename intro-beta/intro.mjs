@@ -1,11 +1,12 @@
+import {attachEnemyLife} from './enemy-life.mjs?v=r43';
 import {validateViaVoltaSprite} from './via-volta-sprites.mjs?v=r39';
 import {arcadeItems,drawHeroObject,heroObjectMotion,heroReleaseCel,paintObject} from './street-object-art.mjs?v=r38';
 import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r42';
 import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r42';
-import {alienGear} from './alien-equipment.mjs?v=r42';
-import {attachMission} from './evy-mission.mjs?v=r42';
+import {alienGear} from './alien-equipment.mjs?v=r45';
+import {attachMission} from './evy-mission.mjs?v=r45-pyoverskj';
 import {streetAction} from './street-encounters.mjs?v=r31';
 import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r41';
 import {createVehicleInput} from './vehicle-input.mjs?v=r27';
@@ -24,6 +25,7 @@ import {createNeighborhood} from './neighborhood.mjs?v=r35';
 import {createDriveFleet,vehicleHull,vehicleFootprint,footprintContact,obstacleFootprint,pointInFootprint,footprintInside,applyCollisionImpact,impactApproach} from './driving.mjs?v=r30';
 
 const $=id=>document.getElementById(id);
+const enemyLife=attachEnemyLife($('game-window'));
 const canvas=$('view'),game=$('game'),fade=$('fade'),lids=$('lids');
 const map=$('map'),mapCtx=map.getContext('2d');
 const btn=$('startButton'),hud=$('hud'),controls=$('controls'),keys=$('keys'),act=$('action');
@@ -126,6 +128,7 @@ function restoreCheckpoint(data){
 
 
 function setPhase(next){
+ enemyLife.hide();
  brawlBuffered=null;
  brawlBuffered=null;
  if(next!=='evy'){const layer=$('evy-mission');if(layer)layer.hidden=true;game.removeAttribute('data-mission');display.player(playerSpeaker);display.paint(vitals.state);}
@@ -633,8 +636,35 @@ function loop(){
   if(eveningHome&&(phase==='returning'||phase==='complete'))roomFrame();
  }
  sound.run(phase==='drive'&&!paused&&!driver?.immobilized,driver?.speed??0);
- if(phase==='evy'&&!(mission.state.stage==='writing'&&mission.state.beat==='room'))return;
- updateInteractionRing(now);scene.render();updateSpots();guideDirection();
+ if(phase==='evy'&&!(mission.state.stage==='writing'&&mission.state.beat==='room')){updateEnemyLife();return;}
+ updateInteractionRing(now);scene.render();updateEnemyLife();updateSpots();guideDirection();
+}
+function updateEnemyLife(){
+ const activeEvy=phase==='evy'&&mission?.state?.stage==='fight';
+ const activeVolta=phase==='brawl'&&brawlBeat===3;
+ // Never override a fixed versus/boss HUD, including Demo 6 and the flight sentinel.
+ if((!activeEvy&&!activeVolta)||crossing||paused||!$('modal').hidden){enemyLife.hide();return;}
+ const host=$('game-window'),width=host.clientWidth,height=host.clientHeight;
+ let targets=[];
+ if(activeEvy){
+  const stage=$('evy-mission');if(!stage||stage.hidden||!width||!height){enemyLife.hide();return;}
+  const k=Math.min(width/stage.width,height/stage.height);
+  const offX=(width-stage.width*k)/2,offY=(height-stage.height*k)/2+(stage.height-240)*k/2;
+  for(const e of mission.state.enemies){
+   const tall=e.id==='raptor'?74:e.id==='shark'?65:60;
+   const body=e.throwBeat||e.down>0?36:tall;
+   targets.push({id:e.id,name:e.name,hp:e.hp,max:e.max,x:offX+k*e.x,y:offY+k*(141+e.y-body-(e.lift??0))});
+  }
+ }else{
+  const tf=scene.getTransformMatrix();
+  for(const [i,e] of alleyFight.logic.actors.entries()){
+   const actor=alleyFight.art[i].avatar.mesh,world=actor.position;
+   const raise=e.pose==='down'?.28:e.pose==='fall'?lerp(.64,.30,e.progress):i===0?.81:.76;
+   const q=B.Vector3.TransformCoordinates(new B.Vector3(world.x,world.y+raise,world.z),tf);
+   if(q.z>=-1.001&&q.z<=1.001)targets.push({id:'volta-'+e.id,name:'Teppista '+(i===0?'I':'II'),hp:e.hp,max:thugMaxHP[i],x:(q.x+1)*width/2,y:(1-q.y)*height/2-5});
+  }
+ }
+ enemyLife.render(targets,{width,height,top:activeVolta?83:50});
 }
 let walking=false;
 function overlap(x,z,solid,r=.19){
@@ -1434,11 +1464,6 @@ function brawlFrame(dt){
   setContext(label,what?'A · '+label+' '+what+' | B · Calcio | A+B · Presa':'A · Pugno | B · Calcio | A+B · Presa');
  }
  else if(brawlBeat<3)setContext('Pugno','');
- for(const [i,n] of alleyFight.logic.actors.entries()){
-  const meter=$('thug-'+i),max=thugMaxHP[i];
-  meter.setAttribute('aria-valuenow',String(n.hp));meter.style.setProperty('--energy',100*n.hp/max+'%');
-  meter.parentElement.classList.toggle('ko',!n.hp);
- }
  alleyFight.draw(pos,heading,brawlBeat>=3);
  const gesture=cafeGesture;
  insideAvatar.draw(0,walking,-1,gesture?{...gesture,progress:clamp((phaseClock-gesture.at)/gesture.duration,0,1)}:null);
@@ -1500,10 +1525,10 @@ function evyMode(stage){
 }
 function missionSound(kind){
  if(kind!=='type'){
-  if(kind==='pov'||kind==='landing'||kind==='enemy-shot'||kind==='launch'){
+  if(kind==='pov'||kind==='landing'||kind==='enemy-shot'||kind==='heavy-shot'||kind==='launch'){
    fxCafe(kind==='pov'?'scrape':'rumble');
    if(kind==='landing')fxCafe('impact');
-   if(kind==='enemy-shot')fxCafe('shot');
+   if(kind==='enemy-shot'||kind==='heavy-shot')fxCafe('shot');
   }else if(kind==='rift'){fxCafe('rumble');fxCafe('phone');}
   else fxCafe(({hit:'impact',bounce:'impact',drop:'scrape',parry:'cassa',shot:'shot',clear:'cassa',tell:'scrape',alarm:'phone'})[kind]??'scrape');
   return;

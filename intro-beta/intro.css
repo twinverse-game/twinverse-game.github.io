@@ -255,12 +255,7 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 #game.office-reading #modalClose{padding:4px 10px;min-height:32px}
 
 /* Brief arcade encounter HUD, separate from Ignazio's persistent life. */
-.thug-meters{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(45px,1fr));gap:7px}
-.thug-meter{display:grid;grid-template-columns:11px 1fr;align-items:center;font:700 8px monospace;color:#f4cce6}
-.thug-hp{position:relative;width:100%;height:7px;border:1px solid #b27b9a;background:#34232c}
-.thug-hp::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--energy,100%);background:linear-gradient(to bottom,#ffe0a2 0 33%,#efac64 33% 73%,#b95c51 73%);transition:width .13s linear}
-.thug-meter.ko{opacity:.55}
-@media(prefers-reduced-motion:reduce){.thug-hp::before{transition:none}}
+
 
 #player-hud.breakfast-refill #health-fill{transition:width 620ms cubic-bezier(.18,.62,.33,1);animation:breakfast-refill 820ms ease-out}
 @keyframes breakfast-refill{0%,100%{filter:none}35%{filter:brightness(1.75)}}
@@ -280,3 +275,11 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 #game[data-mission=flight] #caption{bottom:43px}
 #game[data-mission=writing] #hud .toolbox{opacity:.68}
 @media(prefers-reduced-motion:reduce){.evy-face.talking{animation:none}}
+
+#enemy-life{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden}
+.enemy-life-mark{position:absolute;left:0;top:0;display:grid;grid-template-rows:10px 6px;gap:1px;height:20px;padding:1px 3px 2px;background:#1f1627ed;border:1px solid #d59bbd;color:#fff4ec;box-shadow:1px 2px 0 #11101c;text-align:center;will-change:transform}
+.enemy-life-mark span{font:700 8px/10px monospace;letter-spacing:.015em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.enemy-life-track{height:6px;border:1px solid #927088;background:#3d2534;}
+.enemy-life-track i{height:100%;display:block;background:linear-gradient(to bottom,#ffe0a2 0 34%,#efac64 34% 72%,#b95c51 72%);transition:width .12s linear}
+.enemy-life-link{position:absolute;left:0;top:0;height:1px;transform-origin:0 50%;background:#ffcfb7;box-shadow:0 0 0 1px #2014237c}
+@media(prefers-reduced-motion:reduce){.enemy-life-track i{transition:none}}

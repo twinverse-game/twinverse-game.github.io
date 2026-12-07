@@ -1,9 +1,12 @@
+import {hitDamage} from './evy-balance.mjs?v=r45';
+// Fictional arena kit. All timing values are arcade animation beats, not real equipment data.
 export const alienGear=Object.freeze({
- pod:{label:'Modulo al plasma',type:'shot',uses:4,damage:29,reach:158,radius:14,velocity:191},
- bone:{label:'Blaster a lisca',type:'shot',uses:6,damage:17,reach:112,radius:10,velocity:214},
- brace:{label:'Guanto esoscheletrico',type:'swing',uses:5,damage:31,reach:52,radius:20}
+ pod:{label:'Modulo al plasma',type:'shot',pose:'heavy',uses:2,damage:hitDamage('evy','heavy'),reach:158,radius:14,velocity:191,active:.23,end:.62},
+ bone:{label:'Blaster a lisca',type:'shot',pose:'light',uses:4,damage:hitDamage('evy','light'),reach:112,radius:10,velocity:214,active:.105,end:.30},
+ rod:{label:'Mazza da manutenzione',type:'swing',pose:'blunt',uses:4,damage:hitDamage('evy','blunt'),reach:52,radius:20,active:.205,end:.48},
+ shard:{label:'Lama di vetro cosmico',type:'swing',pose:'blade',uses:4,damage:hitDamage('evy','blade'),reach:57,radius:17,active:.135,end:.34}
 });
-export const gearByOwner=Object.freeze({raptor:'pod',shark:'bone',squid:'brace'});
+export const gearByOwner=Object.freeze({raptor:'pod',shark:'bone'});
 export const fragmentNear=(p,q)=>Math.abs(p.x-q.x)<=31&&Math.abs(p.y-q.y)<=23;
 export function gearTarget(s){
  const p=s.p;
@@ -17,9 +20,9 @@ export function gearTarget(s){
 }
 export function disarm(s,e){
  if(!e.armed)return null;
- e.armed=false;
  const id=gearByOwner[e.id],cfg=alienGear[id];
- if(!cfg)return null;
+ if(!cfg)return null; // Pyoverskj's exoskeleton is permanent, not loot.
+ e.armed=false;
  const q={id,owner:e.id,uses:cfg.uses,x:e.x,y:e.y,status:'ground',fall:.26};
  s.loot.push(q);return q;
 }

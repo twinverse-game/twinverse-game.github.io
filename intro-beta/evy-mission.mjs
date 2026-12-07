@@ -1,20 +1,30 @@
-import {makeMissionArt} from './evy-mission-art.mjs?v=r42';
+import {makeMissionArt} from './evy-mission-art.mjs?v=r45';
 import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r41';
-import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r42';
+import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r45';
+import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';
+import {arenaStats,hitDamage} from './evy-balance.mjs?v=r45';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const beats={room:0,typing:1.26,rift:4.15,pov:5.35,swing:8.7};
 export function writingBeat(t){return Object.keys(beats).reverse().find(k=>t>=beats[k])??'room'}
 export const cast=Object.freeze([
- {id:'raptor',name:'Turok',hp:110,x:204,y:17,speed:45,wind:.64,range:58,damage:12},
- {id:'shark',name:'Sharek',hp:75,x:264,y:6,speed:53,wind:.76,range:131,damage:8},
- {id:'squid',name:'Pioverchi',hp:92,x:299,y:38,speed:37,wind:.84,range:57,damage:13},
+ {id:'raptor',name:'Turok',hp:arenaStats.raptor.resistance,strength:arenaStats.raptor.strength,x:204,y:17,speed:45,wind:.64,range:58},
+ {id:'shark',name:'Sharek',hp:arenaStats.shark.resistance,strength:arenaStats.shark.strength,x:264,y:6,speed:53,wind:.76,range:131},
+ {id:'squid',name:'Pyoverskj',hp:arenaStats.squid.resistance,strength:arenaStats.squid.strength,x:299,y:38,speed:37,wind:.84,range:57},
 ]);
-export function makeMission({cue=()=>{},mode=()=>{},render=()=>{}}={}){
+export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.random}={}){
  let state;
- const fresh=(stage='writing')=>({stage,t:0,stageTime:0,beat:'room',p:{x:55,y:26,face:1,hp:100,lives:3,attack:null,hit:0,ko:0,guard:0,dash:0,dodge:0,lastBack:-3,wasBack:false,combo:0,moving:false,held:null},enemies:cast.map((e,i)=>({...e,max:e.hp,tell:0,wait:1.55+i*.43,down:0,lift:0,hit:0,strike:0,armed:true,variant:0,n:0,stagger:0,face:-1,moving:false})),turn:0,projectiles:[],shots:[],wave:0,score:0,cd:0,started:false,typing:0,timer:0,fragment:{x:235,y:20},berth:{x:275,y:23},loot:[],alliedShots:[],fragmentTaken:['flight','launch','arrive','safe'].includes(stage),firstStrike:false,freeze:0,impact:null,input:null,flight:null});
- const reset=(stage='writing')=>{state=fresh(stage);if(stage==='flight')resetFlight(state);mode(stage);return state;};
- const switchTo=stage=>{state.stage=stage;state.stageTime=0;state.projectiles=[];state.alliedShots=[];state.shots=[];state.cd=0;state.p.moving=false;state.p.attack=null;if(stage==='flight')resetFlight(state);mode(stage);};
- const contact=(s,e)=>{const q=disarm(s,e);if(q)cue('drop');return q;};
+ const fresh=(stage='writing')=>({stage,t:0,stageTime:0,beat:'room',p:{x:55,y:26,face:1,hp:arenaStats.evy.resistance,max:arenaStats.evy.resistance,strength:arenaStats.evy.strength,lives:3,attack:null,hit:0,ko:0,guard:0,dash:0,dodge:0,lastBack:-3,wasBack:false,combo:0,moving:false,held:null},enemies:cast.map((e,i)=>({...e,max:e.hp,tell:0,wait:1.55+i*.43,down:0,lift:0,hit:0,strike:0,armed:true,variant:0,n:0,stagger:0,face:-1,moving:false})),turn:0,projectiles:[],shots:[],wave:0,score:0,cd:0,started:false,typing:0,timer:0,fragment:{x:235,y:20},berth:{x:275,y:23},loot:[],alliedShots:[],fragmentTaken:['flight','launch','arrive','safe'].includes(stage),firstStrike:false,freeze:0,impact:null,input:null,flight:null});
+ const reset=(stage='writing')=>{state=fresh(stage);if(stage==='flight')resetFlight(state);if(stage==='fight')addArenaGear(state);mode(stage);return state;};
+ function addArenaGear(s){
+  for(const [id,x,y] of [['shard',166,8],['rod',114,44]])if(!s.loot.some(q=>q.id===id))s.loot.push({id,owner:null,uses:alienGear[id].uses,x,y,status:'ground',fall:0});
+ }
+ const switchTo=stage=>{state.stage=stage;if(stage==='fight')addArenaGear(state);state.stageTime=0;state.projectiles=[];state.alliedShots=[];state.shots=[];state.cd=0;state.p.moving=false;state.p.attack=null;if(stage==='flight')resetFlight(state);mode(stage);};
+ const contact=(s,e)=>{
+  if(e.id==='squid'||!e.armed)return null;
+  const roll=e.hp?'fall':'ko';e.dropRoll??={};if(e.dropRoll[roll])return null;e.dropRoll[roll]=true;
+  if(rng()>=(roll==='fall'?.36:.29))return null;
+  const q=disarm(s,e);if(q){const origin=alienMuzzle(e);q.dropX=origin.x-q.x;q.dropH=Math.max(16,-origin.dy);cue('drop');}return q;
+ };
  const beginAttack=(s,key)=>{
   const p=s.p;
   if(p.ko>0||p.dash>0)return;
@@ -22,7 +32,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{}}={}){
   const loot=key==='a'?gearTarget(s):null;
   if(key==='grapple'){p.attack={key,t:0,active:.18,end:.82,done:false};}
   else if(loot?.type==='pickup'){p.face=Math.sign(loot.item.x-p.x)||p.face;p.attack={key:'pickup',t:0,active:.14,end:.32,done:false,item:loot.item};}
-  else if(loot?.type==='use'){const cfg=alienGear[loot.item.id];p.attack={key:'gear',t:0,active:cfg.type==='shot'?.105:.16,end:cfg.type==='shot'?.28:.39,done:false,item:loot.item};}
+  else if(loot?.type==='use'){const cfg=alienGear[loot.item.id];p.attack={key:'gear',t:0,active:cfg.active,end:cfg.end,done:false,item:loot.item};}
   else if(key==='b'){p.attack={key,t:0,active:.14,end:.38,done:false};p.combo=0;}
   else{
    p.combo=s.t-(p.lastA??-3)<.66?(p.combo+1)%3:0;p.lastA=s.t;
@@ -125,14 +135,14 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{}}={}){
    const m=p.attack;m.t+=dt;
    if(!m.done&&m.t>=m.active){
     m.done=true;
-    const kick=m.key==='b',grip=m.key==='grapple',kit=m.key==='gear'?alienGear[m.item.id]:null,heavy=kick||grip||m.combo===2||kit?.type==='swing';
+    const kick=m.key==='b',grip=m.key==='grapple',kit=m.key==='gear'?alienGear[m.item.id]:null,heavy=kick||grip||m.combo===2||kit?.pose==='blunt';
     if(m.key==='pickup'){if(m.item.status==='ground'&&Math.abs(m.item.x-p.x)<36&&Math.abs(m.item.y-p.y)<26)pocket(s,m.item);}
     else if(kit?.type==='shot'){
-     s.alliedShots.push({id:m.item.id,x:p.x+p.face*11,y:p.y,dir:p.face,time:kit.reach/kit.velocity});cue('enemy-shot');
+     s.alliedShots.push({id:m.item.id,...shotFrom(p,kit.pose),dir:p.face,time:kit.reach/kit.velocity});cue(kit.pose==='heavy'?'heavy-shot':'shot');
     }else{
      const reach=grip?34:kit?.reach??(heavy?52:41);
-     const near=s.enemies.filter(e=>e.hp&&!e.down&&Math.abs(e.y-p.y)<(heavy?20:17)&&Math.abs(e.x-p.x)<reach&&(e.x-p.x)*p.face>=-8).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x));
-     for(const e of near.slice(0,kick||kit?.type==='swing'?2:1))wound(s,e,kit?.damage??(grip?37:kick?21:[12,15,23][m.combo??0]),{grip,heavy});
+     const near=s.enemies.filter(e=>e.hp&&!e.down&&Math.abs(e.y-p.y)<(kit?.radius??(heavy?20:17))&&Math.abs(e.x-p.x)<reach&&(e.x-p.x)*p.face>=-8).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x));
+     for(const e of near.slice(0,kick||kit?.type==='swing'?2:1))wound(s,e,kit?.damage??hitDamage('evy',grip?'grapple':kick?'kick':['jab','straight','finisher'][m.combo??0]),{grip,heavy});
     }
     if(kit&&p.held===m.item&&--m.item.uses<=0){m.item.status='spent';p.held=null;}
 
@@ -149,12 +159,12 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{}}={}){
      e.tell=0;e.strike=.30;e.wait=1.02;s.turn=(i+1)%3;const v=e.variant;e.n++;
      if(e.armed&&(e.id==='shark'&&v===0||e.id==='raptor'&&v===1)){
       const theta=Math.atan2(dy,dx);
-      for(const delta of e.id==='raptor'?[-.19,.19]:[0])s.projectiles.push({x:e.x,y:e.y,vx:Math.cos(theta+delta)*126,vy:Math.sin(theta+delta)*126,life:2,kind:e.id});
+      for(const delta of e.id==='raptor'?[-.19,.19]:[0])s.projectiles.push({...alienMuzzle(e),vx:Math.cos(theta+delta)*126,vy:Math.sin(theta+delta)*126,life:2,kind:e.id,damage:hitDamage(e.id,arenaStats[e.id].weapon)});
       cue('enemy-shot');
      }else{
       const dash=e.id==='shark'?23:e.id==='raptor'?18:0;
       e.x=clamp(e.x+e.face*dash,15,305);
-      if(Math.abs(p.x-e.x)<(e.armed&&e.id==='squid'&&v===1?52:40)&&Math.abs(dy)<(v===1?24:16))hit(s,e.damage+(v===1?5:0),e);
+      if(Math.abs(p.x-e.x)<(e.armed&&e.id==='squid'&&v===1?52:40)&&Math.abs(dy)<(v===1?24:16))hit(s,hitDamage(e.id,e.id==='squid'?'blunt':(v===1?'straight':'jab')),e);
      }
     }continue;
    }
@@ -168,7 +178,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{}}={}){
    if(Math.abs(dx)>goal){e.x+=Math.sign(dx)*e.speed*dt;e.moving=true;}
    if(Math.abs(dy)>4){e.y+=Math.sign(dy)*e.speed*.58*dt;e.moving=true;}
   }
-  for(const b of s.projectiles){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(Math.abs(p.x-b.x)<10&&Math.abs(p.y-b.y)<8&&hit(s,b.kind==='raptor'?15:9)){b.life=0;}}
+  for(const b of s.projectiles){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(Math.abs(p.x-b.x)<10&&Math.abs(p.y-b.y)<8&&hit(s,b.damage)){b.life=0;}}
   for(const b of s.alliedShots){
    const cfg=alienGear[b.id],from=b.x;b.x+=b.dir*cfg.velocity*dt;b.time-=dt;
    const hit=s.enemies.filter(e=>e.hp&&!e.down&&Math.abs(e.y-b.y)<cfg.radius&&e.x>=Math.min(from,b.x)-5&&e.x<=Math.max(from,b.x)+5).sort((a,b)=>Math.abs(a.x-from)-Math.abs(b.x-from))[0];
@@ -182,7 +192,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{}}={}){
   const s=state;if(!s)return;dt=clamp(dt,0,.05);
   s.t+=dt;s.stageTime+=dt;const p=s.p;for(const q of s.loot)q.fall=Math.max(0,q.fall-dt);
   p.hit=Math.max(0,p.hit-dt);p.dodge=Math.max(0,p.dodge-dt);
-  if(p.ko){p.ko=Math.max(0,p.ko-dt);if(!p.ko){p.hp=100;if(s.stage==='flight'){p.x=160;p.y=355;}cue('clear');}}
+  if(p.ko){p.ko=Math.max(0,p.ko-dt);if(!p.ko){p.hp=arenaStats.evy.resistance;if(s.stage==='flight'){p.x=160;p.y=355;}cue('clear');}}
 
   if(s.stage==='writing'){
    const t=s.stageTime,b=writingBeat(t);
