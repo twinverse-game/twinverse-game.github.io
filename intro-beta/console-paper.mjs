@@ -3,13 +3,13 @@ export const allowedSavePhases=['room','street','drive','cafe','office'];
 const stories={'evy-writing':'Lettera 22','evy-fight':'Piattaforma','evy-boarding':'Imbarco','evy-flight':'Volo di Evy','evy-safe':'Casa di Evy',wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',brawl:'Via Volta · scontro',office:'L’ufficio',returning:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
 export function mapping(phase,aLabel){
  const row=(k,v)=>[k,v];
- if(phase==='evy-fight')return [row('Croce','Muoviti e cambia corsia'),row('A','Pugno · E / Spazio'),row('B','Calcio · X'),row('A+B','Presa · E + X'),row('Indietro','Parata a tempo · due tocchi: salto all’indietro')];
+ if(phase==='evy-fight')return [row('Croce','Muoviti e cambia corsia'),row('A','Pugno · E / Spazio'),row('B','Calcio · X'),row('A+B','Presa · E + X oppure G'),row('Indietro','Parata a tempo · due tocchi: salto all’indietro')];
  if(phase==='evy-flight')return [row('Croce','Pilota · frecce o WASD'),row('A','Tieni premuto per sparare · E / Spazio'),row('B','Risonanza: cancella i colpi in arrivo · X')];
  if(phase==='evy-boarding')return [row('Croce','Raggiungi la navicella'),row('A','Raccogli il frammento o sali a bordo · E / Spazio')];
  if(phase==='evy-retry'||phase==='evy-safe')return [row('A',aLabel+' · E / Spazio')];
- if(phase==='street')return [row('Croce','Muoviti · frecce o WASD'),row('A',aLabel==='Pugno'?'Pugno · E / Spazio':aLabel==='Spara'?'Sparo · E / Spazio':aLabel+' · E / Spazio'),row('B','Provoca a voce · X')];
+ if(phase==='street')return [row('Croce','Muoviti · frecce o WASD'),row('A',aLabel==='Pugno'?'Pugno · E / Spazio':aLabel==='Spara'?'Sparo · E / Spazio':aLabel+' · E / Spazio'),row('B','Provoca a voce · X'),row('A+B','Sgambetto vicino a un passante · E + X oppure G')];
  if(phase==='drive')return [row('← / →','Sterza'),row('↓','Frena; da fermo rilascia e ripremi per la retro'),row('↑','Scendi da fermo · ↑ / E'),row('A','Accelera · Spazio'),row('B','Non disponibile in questo tratto')];
- if(phase==='cafe'||phase==='brawl')return [row('Croce','Muoviti e cambia corsia'),row('A',aLabel==='Pugno'?'Pugno · E':aLabel+' · E'),row('B','Calcio · X'),row('A + B','Presa, durante lo scontro · E + X')];
+ if(phase==='cafe'||phase==='brawl')return [row('Croce','Muoviti e cambia corsia'),row('A',aLabel==='Pugno'?'Pugno · E':aLabel+' · E'),row('B','Calcio · X'),row('A + B','Sgambetto · E + X oppure G')];
  if(phase==='room'||phase==='office')return [row('Croce','Muoviti · frecce o WASD'),row('A',(aLabel||'Interagisci')+' · E / Spazio'),row('B','Pausa · P / Esc')];
  if(phase==='inspect')return [row('A / B','Chiudi il dettaglio')];
  return [row('A',phase==='title'?'Inizia':phase==='complete'?'Rigioca':phase==='defeat'?'Riprova':'Comandi di gioco non attivi')];

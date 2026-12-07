@@ -48,7 +48,7 @@ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 export const thugMaxHP=Object.freeze([80,92]);
 // Demo 6: short 85 ms A+B window, 290 ms punch and 340 ms kick.
 export const streetTiming=Object.freeze({
- punch:{active:.065,end:.29,row:0},kick:{active:.08,end:.34,row:2},grapple:{active:.135,end:.41,row:3}
+ punch:{active:.065,end:.29,row:0},kick:{active:.08,end:.34,row:2},grapple:{active:.19,end:.55,row:3}
 });
 export const streetReaction=Object.freeze({
  light:{end:.14,travel:.12,push:.12},
@@ -122,8 +122,8 @@ export function createAlleyLogic({playerLeft=false}={}){
     streetKnockback(a.pos,r.dir,r.level,r.age,dt,(x,z)=>(!playerLeft||x>player.x+.21)&&flat(x,z)&&actors.every(o=>o===a||!o.hp||dist(o.pos,{x,z})>.50));
     if(r.level==='heavy'){
      a.fallAge=r.age;
-     a.pose=r.age<.33?'fall':!a.hp||r.age<.55?'down':'recover';
-     a.progress=a.pose==='fall'?r.age/.33:a.pose==='recover'?clamp((r.age-.55)/.35,0,1):0;
+     a.pose=r.age<(r.trip?.47:.33)?'fall':!a.hp||r.age<.55?'down':'recover';
+     a.progress=a.pose==='fall'?r.age/(r.trip?.47:.33):a.pose==='recover'?clamp((r.age-.55)/.35,0,1):0;
     }else{
      a.pose=r.level==='medium'?'stagger':'recoil';a.progress=r.age/streetReaction[r.level].end;
     }
@@ -198,7 +198,7 @@ export function createAlleyLogic({playerLeft=false}={}){
    a.ready=Math.max(a.ready,clock+streetReaction[level].end+.20);
    // If the scheduled attacker is hit, give the mobile partner the next turn.
    if(nextAttacker===a.id&&actors.some(o=>o!==a&&o.hp))nextAttacker=1-a.id;
-   a.reaction={level,dir:approach(player,a.pos),age:0};
+   a.reaction={level,dir:approach(player,a.pos),age:0,trip:kind==='grapple'};
    a.pose=level==='heavy'?'fall':level==='medium'?'stagger':'recoil';a.fallAge=0;
    if(level==='heavy'&&a.armed){
     const id=a.id===0?'pipe':'plank';loose.push({...before,id,status:'ground',uses:arcadeItems[id].uses});a.armed=false;
@@ -307,7 +307,9 @@ export function createAlleyEncounter(B,scene,town,sheets){
   drawLoot(player,active);
   for(const [i,a] of logic.actors.entries()){
    const q=avatars[i];q.setEnabled(true);
-   q.update({...a.pos,y:.12},a.heading,a.moving,a.pose,a.progress,a.variant,a.armed);
+   const tr=a.reaction?.trip?a.reaction.age:1.0,
+    lift=tr<.25?.14*Math.sin(Math.PI*tr/.25):tr<.47?.08*Math.sin(Math.PI*(tr-.25)/.22):0;
+   q.update({...a.pos,y:.12+lift},a.heading,a.moving,a.pose,a.progress,a.variant,a.armed);
    rings[i].setEnabled(a.pose==='windup');rings[i].position.set(a.pos.x,.14,a.pos.z);
    prone[i].setEnabled(false);
   }

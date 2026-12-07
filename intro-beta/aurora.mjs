@@ -537,9 +537,10 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
     if(!fleeing)continue;
     ({moving,pose}=fleeing);
    }else if(n.knock){
-    const age=clock-n.knock.at,drop=n.knock.move==='grapple'?.29:.34;
+    const age=clock-n.knock.at,trip=n.knock.move==='grapple',drop=trip?.43:.34;
     if(age<drop){
      pose='fall';poseProgress=clamp(age/drop,0,1);
+     if(trip)jumpY=age<.23?.12*Math.sin(Math.PI*age/.23):.065*Math.sin(Math.PI*(age-.23)/.20);
      if(n.nudge)move(n,n.nudge,dt,4.8,target);
     }else if(age<drop+.44){pose='down';poseProgress=(age-drop)/.44;}
     else if(age<drop+.89){pose='recover';poseProgress=(age-drop-.44)/.45;}

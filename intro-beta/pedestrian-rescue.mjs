@@ -62,7 +62,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  const quiet=WALKS.map(toRoute),aftermath=aftermathPaths.map(toRoute);
  let spots=quiet,riot=false,grace=0,roles=[];
  const pronePool=[];
- const maxCombatHP=100,combatDamage={punch:25,shot:50};
+ const maxCombatHP=100,combatDamage={punch:25,shot:50,trip:32};
  let profiles={quiet:[],aftermath:[]};
  const profile=()=>riot?'aftermath':'quiet';
  function releaseProne(p){
@@ -128,6 +128,8 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
    if(who.combatHP===0){
     collapse(who);
     event={kind,response:'knockout',id:who.id,variant:who.variant};
+   }else if(kind==='trip'){
+    collapse(who);who.tripUntil=clock+.77;event={kind,response:'trip',id:who.id,variant:who.variant};
    }
   }
   event??=fights.trigger(who,pos,kind,riot?roles[who.id]:undefined);
@@ -157,7 +159,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   for(const [i,r] of spots.entries()){
    let p=walkers[i];
    if(!p){p={sprite:outdoors(createDriverNpc(B,scene)),variant:i%4};walkers.push(p);}
-   Object.assign(p,{id:i,engaged:false,combatPose:'idle',route:r,frac:r.offset,sign:i%2? -1:1,health:1,combatHP:maxCombatHP,state:'walk',stun:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset)});
+   Object.assign(p,{id:i,engaged:false,combatPose:'idle',route:r,frac:r.offset,sign:i%2? -1:1,health:1,combatHP:maxCombatHP,state:'walk',stun:0,tripUntil:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset)});
    p.sprite.update(p.pos,p.heading,true,p.variant);p.sprite.setEnabled(true);
   }
   applyCombat(profiles[profile()]);
@@ -177,6 +179,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
    }
   }
   for(const p of current){
+   if(p.state==='collapsed'&&p.combatHP>0&&p.tripUntil>0&&clock>=p.tripUntil){releaseProne(p);p.state='walk';p.tripUntil=0;p.stun=.19;p.sprite.setEnabled(true);}
    if(p.state!=='walk')continue;
    p.cooldown=Math.max(0,p.cooldown-dt);
    if(p.stun>0){p.stun-=dt;p.sprite.update(p.pos,p.heading,false,p.variant);continue;}
