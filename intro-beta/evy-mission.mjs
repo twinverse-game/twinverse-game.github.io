@@ -1,8 +1,10 @@
-import {makeMissionArt} from './evy-mission-art.mjs?v=r45';
-import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r41';
+import {makeMissionArt} from './evy-mission-art.mjs?v=r46';
+import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r46';
 import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r45';
 import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';
 import {arenaStats,hitDamage} from './evy-balance.mjs?v=r45';
+import {arenaDebris,stepArenaDebris} from './evy-debris.mjs?v=r46';
+export const PORT_DOOR=252,CLIENT_DESK=204;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const beats={room:0,typing:1.26,rift:4.15,pov:5.35,swing:8.7};
 export function writingBeat(t){return Object.keys(beats).reverse().find(k=>t>=beats[k])??'room'}
@@ -13,12 +15,13 @@ export const cast=Object.freeze([
 ]);
 export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.random}={}){
  let state;
- const fresh=(stage='writing')=>({stage,t:0,stageTime:0,beat:'room',p:{x:55,y:26,face:1,hp:arenaStats.evy.resistance,max:arenaStats.evy.resistance,strength:arenaStats.evy.strength,lives:3,attack:null,hit:0,ko:0,guard:0,dash:0,dodge:0,lastBack:-3,wasBack:false,combo:0,moving:false,held:null},enemies:cast.map((e,i)=>({...e,max:e.hp,tell:0,wait:1.55+i*.43,down:0,lift:0,hit:0,strike:0,armed:true,variant:0,n:0,stagger:0,face:-1,moving:false})),turn:0,projectiles:[],shots:[],wave:0,score:0,cd:0,started:false,typing:0,timer:0,fragment:{x:235,y:20},berth:{x:275,y:23},loot:[],alliedShots:[],fragmentTaken:['flight','launch','arrive','safe'].includes(stage),firstStrike:false,freeze:0,impact:null,input:null,flight:null});
- const reset=(stage='writing')=>{state=fresh(stage);if(stage==='flight')resetFlight(state);if(stage==='fight')addArenaGear(state);mode(stage);return state;};
+ const fresh=(stage='writing')=>({stage,t:0,stageTime:0,beat:'room',p:{x:55,y:26,face:1,hp:arenaStats.evy.resistance,max:arenaStats.evy.resistance,strength:arenaStats.evy.strength,lives:3,attack:null,hit:0,ko:0,guard:0,dash:0,dodge:0,lastBack:-3,wasBack:false,combo:0,moving:false,held:null},enemies:cast.map((e,i)=>({...e,max:e.hp,tell:0,wait:1.55+i*.43,down:0,lift:0,hit:0,strike:0,armed:true,variant:0,n:0,stagger:0,face:-1,moving:false})),turn:0,projectiles:[],shots:[],wave:0,score:0,cd:0,started:false,typing:0,timer:0,fragment:{x:235,y:20},berth:{x:275,y:23},loot:[],alliedShots:[],fragmentTaken:['flight','launch','arrive','port','office','safe'].includes(stage),firstStrike:false,freeze:0,impact:null,input:null,flight:null,debris:arenaDebris()});
+ const stationPosition=(s,stage)=>{if(['port','office','safe'].includes(stage)){s.p.x=stage==='port'?68:stage==='office'?48:157;s.p.y=14;s.p.face=1;}};
+ const reset=(stage='writing')=>{state=fresh(stage);stationPosition(state,stage);if(stage==='flight')resetFlight(state);if(stage==='fight')addArenaGear(state);mode(stage);return state;};
  function addArenaGear(s){
   for(const [id,x,y] of [['shard',166,8],['rod',114,44]])if(!s.loot.some(q=>q.id===id))s.loot.push({id,owner:null,uses:alienGear[id].uses,x,y,status:'ground',fall:0});
  }
- const switchTo=stage=>{state.stage=stage;if(stage==='fight')addArenaGear(state);state.stageTime=0;state.projectiles=[];state.alliedShots=[];state.shots=[];state.cd=0;state.p.moving=false;state.p.attack=null;if(stage==='flight')resetFlight(state);mode(stage);};
+ const switchTo=stage=>{state.stage=stage;stationPosition(state,stage);if(stage==='fight')addArenaGear(state);state.stageTime=0;state.projectiles=[];state.alliedShots=[];state.shots=[];state.cd=0;state.p.moving=false;state.p.attack=null;if(stage==='flight')resetFlight(state);mode(stage);};
  const contact=(s,e)=>{
   if(e.id==='squid'||!e.armed)return null;
   const roll=e.hp?'fall':'ko';e.dropRoll??={};if(e.dropRoll[roll])return null;e.dropRoll[roll]=true;
@@ -49,10 +52,12 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.rando
    else if(!s.input)s.input={key,at:s.t};
   }else if(s.stage==='boarding'){
    const target=gearTarget(s);
-   if(target?.type==='fragment'){s.fragmentTaken=true;cue('clear');}
-   else if(target?.type==='board'){switchTo('launch');cue('launch');}
-   else if(target?.type==='pickup'){pocket(s,target.item);}
+   if(key==='a'&&target?.type==='fragment'){s.fragmentTaken=true;cue('clear');}
+   else if(key==='a'&&target?.type==='board'){switchTo('launch');cue('launch');}
+   else if(key==='a'&&target?.type==='pickup'){pocket(s,target.item);}
   }
+  else if(key==='a'&&s.stage==='port'&&Math.abs(s.p.x-PORT_DOOR)<22){switchTo('office');cue('clear');}
+  else if(key==='a'&&s.stage==='office'&&Math.abs(s.p.x-CLIENT_DESK)<26){s.delivered=true;switchTo('safe');cue('clear');}
   else if(s.stage==='flight')flightAction(s,key,cue);
   else if(s.stage==='retry')reset(s.retry);
  };
@@ -93,7 +98,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.rando
  function hit(s,amount,source=null){
   const p=s.p;
   if(p.ko||p.hit>0||p.dodge>0)return false;
-  if(s.stage==='fight'&&p.guard>0){
+  if(s.stage==='fight'&&p.guard>0&&!source?.debris){
    p.guard=0;s.freeze=.072;s.impact={x:p.x,y:p.y,t:.19,kind:'guard'};
    if(source){source.hit=.44;source.tell=0;source.wait=.88;}
    cue('parry');return true;
@@ -201,11 +206,20 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.rando
    if(t>=7.32&&!s.introImpact){s.introImpact=true;cue('landing');}
    if(t>=8.16&&!s.introBlast){s.introBlast=true;cue('enemy-shot');}
    if(t>=10.26)switchTo('fight');
-  }else if(s.stage==='fight')fight(s,dt,axes);
+  }else if(s.stage==='fight'){
+   fight(s,dt,axes);
+   if(s.stage==='fight')stepArenaDebris(s.debris,dt,p,s.enemies,{
+    hit:(n,src)=>hit(s,n,{...src,debris:true}),
+    hurt:(enemy,n)=>wound(s,enemy,n,{heavy:false,dir:Math.sign(enemy.x-p.x)||1}),
+    sound:()=>cue('debris')
+   });
+  }
   else if(s.stage==='boarding')move(s,axes,dt,122,[19,299,0,50]);
   else if(s.stage==='launch'&&s.stageTime>4.35){switchTo('flight');}
   else if(s.stage==='flight')stepFlight(s,dt,axes,{cue,hit:n=>hit(s,n),done:()=>{switchTo('arrive');cue('clear');}});
-  else if(s.stage==='arrive'&&s.stageTime>3.25)switchTo('safe');
+  else if(s.stage==='arrive'&&s.stageTime>3.45)switchTo('port');
+  else if(s.stage==='port')move(s,axes,dt,93,[33,271,0,20]);
+  else if(s.stage==='office')move(s,axes,dt,82,[30,206,0,22]);
   render(s);
  }
  return {reset,attack,update,get target(){return gearTarget(state)},get state(){return state}};

@@ -6,9 +6,9 @@ import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r42';
 import {alienGear} from './alien-equipment.mjs?v=r45';
-import {attachMission} from './evy-mission.mjs?v=r45-pyoverskj';
+import {attachMission,PORT_DOOR,CLIENT_DESK} from './evy-mission.mjs?v=r46';
 import {streetAction} from './street-encounters.mjs?v=r31';
-import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r41';
+import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r46';
 import {createVehicleInput} from './vehicle-input.mjs?v=r27';
 import {createStreetShots} from './street-shots.mjs?v=r29';
 import {createAurora,auroraCamera,auroraScroll} from './aurora.mjs?v=r42';
@@ -30,7 +30,7 @@ const canvas=$('view'),game=$('game'),fade=$('fade'),lids=$('lids');
 const map=$('map'),mapCtx=map.getContext('2d');
 const btn=$('startButton'),hud=$('hud'),controls=$('controls'),keys=$('keys'),act=$('action');
 const hint=$('hint'),caption=$('caption'),chapter=$('chapter'),mini=$('mini');
-const vitals=createRunVitals(),display=createArcadeHud(),playerSpeaker={id:'ignazio',name:'Ignazio'},evySpeaker={id:'evy',name:'Evy'};
+const vitals=createRunVitals(),display=createArcadeHud(),playerSpeaker={id:'ignazio',name:'Ignazio'},evySpeaker={id:'evy',name:'Evy'},clientSpeaker={id:'chank',name:'Chank-Cki X',portrait:'./chank-cki-portrait.svg?v=r46'};
 const homeSeat={x:.02,z:1.47},homeApproach={x:-.64,z:1.51};
 let lastMissionTap={a:-Infinity,b:-Infinity},seatOrigin=null,topDownPending=null;
 const battleHeld=new Map();
@@ -80,7 +80,7 @@ const paper=createConsolePaper({
 });
 function saveCheckpoint(){
  const meal=phase==='cafe'?aurora.state().phase:null;
- return {phase:phase==='evy'?'room':phase==='brawl'?'street':phase,evyHealth:phase==='evy'?Math.max(1,mission.state.p.hp):null,evyLives:phase==='evy'?Math.max(1,mission.state.p.lives):null,evyFragment:phase==='evy'?mission.state.fragmentTaken:null,returnedHome:eveningHome,evyCheckpoint:phase==='evy'?(mission.state.stage==='retry'?mission.state.retry:mission.state.stage):null,pos:phase==='brawl'?{...(brawlEntry??goHomePoint)}:{...pos},heading:{...heading},health:meal==='eating'?100:vitals.state.health,lives:vitals.state.lives,
+ return {phase:phase==='evy'?'room':phase==='brawl'?'street':phase,evyHealth:phase==='evy'?Math.max(1,mission.state.p.hp):null,evyLives:phase==='evy'?Math.max(1,mission.state.p.lives):null,evyFragment:phase==='evy'?mission.state.fragmentTaken:null,evyDelivered:phase==='evy'?mission.state.stage==='safe':null,returnedHome:eveningHome,evyCheckpoint:phase==='evy'?(mission.state.stage==='retry'?mission.state.retry:mission.state.stage):null,pos:phase==='brawl'?{...(brawlEntry??goHomePoint)}:{...pos},heading:{...heading},health:meal==='eating'?100:vitals.state.health,lives:vitals.state.lives,
   visited:cafeVisited,afterAurora:postAurora,officeReturn,alleyBodies:officeReturn===2?alleyFight.logic.actors.map(x=>({x:x.pos.x,z:x.pos.z})):null,streetCombat:streetRescue.saveCombat?.(),officeProgress:phase==='office'?officeStory.state(phaseClock):null,cafeProgress:meal==='eating'?'served':meal,carIndex:fleet.entries.indexOf(activeCar),
   cars:fleet.entries.map(e=>{
    const d=fleet.get(e);
@@ -115,8 +115,8 @@ function restoreCheckpoint(data){
  pos=home?(canStand(x,z,room)?{x,z}:{...room.spawn}):
      atCafe?(aurora.canStand(x,z)?{x,z}:{...aurora.spawn}):atOffice?(canStand(x,z,office)?{x,z}:{...office.spawn}):
      canStand(x,z,town)?{x,z}:{...(postAurora?afterAuroraSpawn:town.spawn)};
- if(data.phase==='room'&&officeReturn===2&&['writing','fight','boarding','launch','flight','arrive','safe'].includes(data.evyCheckpoint)){
-  beginEvyScene(data.evyCheckpoint);const s=mission.state;
+ if(data.phase==='room'&&officeReturn===2&&['writing','fight','boarding','launch','flight','arrive','port','office','safe'].includes(data.evyCheckpoint)){
+  beginEvyScene(data.evyCheckpoint==='safe'&&!data.evyDelivered?'arrive':data.evyCheckpoint);const s=mission.state;
   if(Number.isFinite(data.evyHealth))s.p.hp=clamp(data.evyHealth,1,100);
   if(Number.isFinite(data.evyLives))s.p.lives=clamp(Math.round(data.evyLives),1,3);
   if(data.evyCheckpoint==='boarding')s.fragmentTaken=!!data.evyFragment;
@@ -599,10 +599,13 @@ function loop(){
    if(ms.stage!=='writing'){
     display.paint({health:ms.p.hp,lives:ms.p.lives});
     if(ms.stage==='boarding'){
-     const t=mission.target,target=t?.type==='fragment'?'Raccogli':t?.type==='board'?'Sali':t?.type==='pickup'?'Raccogli':'Interagisci';
+     const t=mission.target,target=t?.type==='fragment'?'Sblocca':t?.type==='board'?'Sali':t?.type==='pickup'?'Raccogli':'Interagisci';
      if($('a-label').textContent!==target){$('a-label').textContent=target;act.setAttribute('aria-label','Tasto A: '+target);}
      const q=ms.fragmentTaken?ms.berth:ms.fragment;
      if(!t&&!paused)display.go(q.x-ms.p.x,(q.y-ms.p.y)*1.32);else display.hideGo();
+    }else if(ms.stage==='port'||ms.stage==='office'){
+     const x=ms.stage==='port'?PORT_DOOR:CLIENT_DESK,gap=x-ms.p.x;
+     if(!paused&&Math.abs(gap)>(ms.stage==='port'?22:26))display.go(gap,0);else display.hideGo();
     }else if(ms.stage==='fight'){
      const t=mission.target,name=t?.type==='pickup'?'Raccogli':t?.type==='use'?'Usa':'Pugno';
      if($('a-label').textContent!==name){$('a-label').textContent=name;act.setAttribute('aria-label','Tasto A: '+name);}
@@ -1506,9 +1509,9 @@ function beginEvyScene(stage='writing',seated=false){
 }
 function evyMode(stage){
  game.dataset.mission=stage;clearInput();
- const interactive=['fight','boarding','flight'].includes(stage),b=stage==='fight'?'Calcio':stage==='flight'?'Risonanza':'Inattivo';
- const label={fight:'Pugno',boarding:'Sali',flight:'Spara',retry:'Riprova',safe:'Rivedi scena'}[stage]??'Attendi';
- const title={writing:'LETTERA 22',fight:'PIATTAFORMA',boarding:'IMBARCO',launch:'DECOLLO',flight:'VOLO',arrive:'ATTRACCO',safe:'CASA DI EVY',retry:'RIPROVA'}[stage];
+ const interactive=['fight','boarding','flight','port','office'].includes(stage),b=stage==='fight'?'Calcio':stage==='flight'?'Risonanza':'Inattivo';
+ const label={fight:'Pugno',boarding:'Sali',flight:'Spara',port:'Entra',office:'Consegna',retry:'Riprova',safe:'Rivedi scena'}[stage]??'Attendi';
+ const title={writing:'LETTERA 22',fight:'PIATTAFORMA',boarding:'IMBARCO',launch:'DECOLLO',flight:'VOLO',arrive:'ATTRACCO',port:'PORTO TRA GLI ASTEROIDI',office:'UFFICIO DI CHANK-CKI X',safe:'CONSEGNA COMPLETATA',retry:'RIPROVA'}[stage];
  $('a-label').textContent=label;$('b-label').textContent=b;
  act.setAttribute('aria-label','Tasto A: '+label);brake.setAttribute('aria-label','Tasto B: '+b);
  act.setAttribute('aria-disabled',String(!interactive&&!['retry','safe'].includes(stage)));
@@ -1517,15 +1520,17 @@ function evyMode(stage){
  dpad.setAttribute('aria-disabled',String(!interactive));
  $('console-phase').textContent=title;chapter.textContent=title;
  display.player(stage==='writing'?playerSpeaker:evySpeaker);display.show(['fight','boarding','flight'].includes(stage));display.hideGo();
- keys.textContent=stage==='fight'?'A pugno · B calcio · A+B presa':stage==='flight'?'Tieni A: fuoco · B: risonanza':stage==='boarding'?'A · recupera il frammento e sali':stage==='safe'?'E / A: rivedi la scena':stage==='retry'?'E / A: riprova':'';
- if(stage==='fight')say('Avvicinati e colpisci con A. Indietro al momento giusto per parare.',3.1);
- if(stage==='boarding')say('Recupera il frammento e raggiungi la navicella.',2.8);
+ keys.textContent=stage==='fight'?'A pugno · B calcio · A+B presa':stage==='flight'?'Tieni A: fuoco · Gemme: potenziamento · B: Risonanza':stage==='boarding'?'A · sblocca la teca e sali':stage==='port'?'A · entra nell’ufficio':stage==='office'?'A · consegna la gemma':stage==='safe'?'E / A: rivedi la scena':stage==='retry'?'E / A: riprova':'';
+ if(stage==='fight')say('A per colpire, indietro al momento giusto per parare. Evita i cerchi arancioni.',3.1);
+ if(stage==='boarding')say('Sblocca la teca del frammento, poi raggiungi la navicella.',2.8);
  if(stage==='launch')say('«Ci siamo. Ora fuori di qui.»',2.4,evySpeaker);
- if(stage==='flight')say('Tieni A per sparare. B libera un impulso di Risonanza.',3.0);
+ if(stage==='arrive')say('«Rotta per il porto. Chank-Cki X mi aspetta.»',2.7,evySpeaker);
+ if(stage==='office')say('«Hai la gemma?»',3.3,clientSpeaker);
+ if(stage==='safe')say('«Affare fatto, Evy.»',3.8,clientSpeaker);
 }
 function missionSound(kind){
  if(kind!=='type'){
-  if(kind==='pov'||kind==='landing'||kind==='enemy-shot'||kind==='heavy-shot'||kind==='launch'){
+  if(kind==='debris'||kind==='pov'||kind==='landing'||kind==='enemy-shot'||kind==='heavy-shot'||kind==='launch'){
    fxCafe(kind==='pov'?'scrape':'rumble');
    if(kind==='landing')fxCafe('impact');
    if(kind==='enemy-shot'||kind==='heavy-shot')fxCafe('shot');

@@ -58,7 +58,7 @@ export function createArcadeHud(root){
    }
   },
   say(text,speaker,atlas){
-   const face=portrait(speaker,atlas),ignazio=speaker?.id==='ignazio';
+   const face=speaker?.portrait||portrait(speaker,atlas),ignazio=speaker?.id==='ignazio';
    const evy=speaker?.id==='evy',phone=speaker?.symbol==='phone',hasFace=Boolean(ignazio||evy||face||phone);
    caption.classList.toggle('spoken',hasFace);speech.hidden=!hasFace;speechName.hidden=!hasFace;
    speechName.textContent=hasFace?(speaker.name??'Ignazio'):'';
