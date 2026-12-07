@@ -1,4 +1,5 @@
-import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter} from './street-duel.mjs?v=r36';
+import {arcadeItems,drawHeroObject,heroObjectMotion,heroReleaseCel,paintObject} from './street-object-art.mjs?v=r37';
+import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter} from './street-duel.mjs?v=r37';
 import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r36';
@@ -30,6 +31,7 @@ const seenStreetImpacts=new WeakMap();
 // This protagonist starts this scene unarmed; other street scenes may have an equipped weapon.
 const introVehicleFireEnabled=false;
 const streetLoadout=Object.freeze({ready:false});
+let brawlBuffered=null;
 let streetReady=0,streetGesture=null,streetVoiceCue=0;
 
 const minimal=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -108,6 +110,7 @@ function restoreCheckpoint(data){
 
 
 function setPhase(next){
+ brawlBuffered=null;
  phase=next;phaseClock=0;modeTarget=null;briefUntil=0;clearInput();document.body.dataset.introState=next;document.body.dataset.afterAurora=String(postAurora);if(scene)scene.clipPlane=next==='brawl'?new B.Plane(0,0,-1,-5.62):null;
  town?.setForegroundHidden(next==='brawl');afterScene?.setForegroundHidden(next==='brawl');
  for(const e of fleet?.entries??[]){
@@ -323,24 +326,37 @@ function createCharacter(idle,walk,action){
   const along=dx*heading.x+dz*heading.z;const right=-dz*heading.x+dx*heading.z;
   const index=(Math.round(Math.atan2(right,-along)/(Math.PI/4))+8)%8;
   const move=laneActionTiming[gesture?.type],flinch=gesture?.type==='flinch';
+  const objectPose=heroObjectMotion[gesture?.type];
+  const held=phase==='brawl'?(gesture?.item??alleyFight?.logic.held?.id):null;
+  const drawObject=Boolean(objectPose)||!!held&&!move&&!flinch;
   const swing=Boolean(move)||flinch,dining=gesture?.type==='sip',seated=gesture?.type==='office-sit';
   const food=gesture?.progress<.54?'sip':'croissant',foodProgress=food==='sip'?(gesture?.progress??0)/.54:((gesture?.progress??0)-.54)/.46;
-  const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):swing?(flinch?0:(gesture.progress<.18?0:gesture.progress<(move.active/move.end)?1:gesture.progress<.72?2:3)):dining?Math.min(3,Math.floor(foodProgress*4)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,rise>=0,swing,gesture?.type,gesture?.face,dining,dining?food:0].join(':');
+  const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):swing?(flinch?0:(gesture.progress<.18?0:gesture.progress<(move.active/move.end)?1:gesture.progress<.72?2:3)):dining?Math.min(3,Math.floor(foodProgress*4)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,rise>=0,swing,gesture?.type,gesture?.face,dining,dining?food:0,drawObject?held:null,objectPose?Math.floor(gesture.progress*30):null,drawObject?(gesture?.face??cafeFacing):null,drawObject&&moving?Math.floor(phaseClock/.095)%6:0].join(':');
   if(key!==lastKey){
    const ctx=tex.getContext();ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=false;
-   if(seated){
+   if(drawObject){
+    drawHeroObject(ctx,action,walk,{action:objectPose?gesture.type:'carry',progress:gesture?.progress??0,
+     face:gesture?.face??cafeFacing,item:gesture?.type==='stoop'&&!alleyFight.logic.held?null:held,frame:moving?Math.floor(phaseClock/.095)%6:0});
+   }
+   else if(seated){
     const src=index*215;
     ctx.drawImage(idle,src,0,215,221,0,55,w,226);
     ctx.drawImage(idle,src+43,216,130,54,75,224,205,42);
     ctx.drawImage(idle,src+41,260,134,79,72,264,218,58);
    }
    else if(rise>=0)ctx.drawImage(action,frame*350,8*350,350,350,0,0,w,h);
-   else if(swing){ctx.save();if((gesture.face??cafeFacing)<0){ctx.translate(w,0);ctx.scale(-1,1)}ctx.drawImage(action,frame*350,(move?.row??7)*350,350,350,0,0,w,h);ctx.restore();}
+   else if(swing){
+    ctx.save();if((gesture.face??cafeFacing)<0){ctx.translate(w,0);ctx.scale(-1,1);}
+    ctx.drawImage(action,frame*350,(move?.row??7)*350,350,350,0,0,w,h);
+    // Secondary kick/grapple retains the held object's visible off hand.
+    if(held&&!flinch){const x=gesture.type==='kick'?194:179,y=149;paintObject(ctx,held,x+3,y-6,-1.02,held==='stone'?1.5:1.12);}
+    ctx.restore();
+   }
    else if(dining)drawIgnazioCafeBreakfastSide(ctx,action,index,food,foodProgress,w,h);
    else ctx.drawImage(moving?walk:idle,frame*215,moving?index*350:0,215,350,0,0,w,h);
    tex.update(true);lastKey=key;
   }
-  plane.scaling.x=rise>=0||swing||dining?1.53:1;
+  plane.scaling.x=rise>=0||swing||dining||drawObject?1.53:1;
   plane.position.set(pos.x,phase==='brawl'?.94:.81,pos.z);plane.rotation.y=Math.atan2(dx,dz)+Math.PI;
  }};
 }
@@ -505,7 +521,7 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,postAurora,officeReturn,alleyPassers:phase==='street'&&officeReturn===1&&alleyApproach?alleyFight.logic.actors.map(x=>({...x.pos})):null,brawl:phase==='brawl'?{beat:brawlBeat,stone:alleyFight.logic.stone?.status,stonePosition:alleyFight.logic.stone?{x:alleyFight.logic.stone.x,z:alleyFight.logic.stone.z}:null,enemies:alleyFight.logic.actors.map(x=>({id:x.id,x:x.pos.x,z:x.pos.z,hp:x.hp,pose:x.pose}))}:null,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
+  get state(){return {phase,postAurora,officeReturn,alleyPassers:phase==='street'&&officeReturn===1&&alleyApproach?alleyFight.logic.actors.map(x=>({...x.pos})):null,brawl:phase==='brawl'?{beat:brawlBeat,stone:alleyFight.logic.stone?.status,held:alleyFight.logic.held?.id,loose:alleyFight.logic.loose.map(({id,x,z,status})=>({id,x,z,status})),stonePosition:alleyFight.logic.stone?{x:alleyFight.logic.stone.x,z:alleyFight.logic.stone.z}:null,enemies:alleyFight.logic.actors.map(x=>({id:x.id,x:x.pos.x,z:x.pos.z,hp:x.hp,pose:x.pose,progress:x.progress}))}:null,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
   get stageSprites(){
   const outside=scene.meshes.filter(m=>/^(Conducente dall’alto|Soccorritore|Barella da trasporto|Persona a terra)/.test(m.name));
   const inside=scene.meshes.filter(m=>m.metadata?.art&&m.isEnabled());
@@ -1087,13 +1103,18 @@ function queueCafeInput(key){
 function runCafeInput(key){
  if(!fighting()||paused||crossing||!$('modal').hidden)return;
  if(phase==='brawl'){
-  if(brawlBeat!==3||cafeGesture)return;
-  const loot=key==='a'?alleyFight.logic.stoneAction(pos):null;
-  if(loot==='pickup'&&alleyFight.logic.pickup(pos)){flashHint('Sasso raccolto. A · Lancia.');fxCafe('cassa');return;}
-  const type=loot==='throw'?'toss':laneAction[key],move=laneActionTiming[type];if(!move)return;
+  if(brawlBeat!==3)return;
+  if(cafeGesture){
+   if(key==='a'&&['stoop','flinch'].includes(cafeGesture.type))brawlBuffered=key;
+   return;
+  }
+  const loot=key==='a'?alleyFight.logic.itemAction(pos):null;
+  const type=loot?.type==='pickup'?'stoop':loot?.type==='throw'?'toss':loot?.type==='swing'?'tool':laneAction[key],
+        move=heroObjectMotion[type]??laneActionTiming[type];if(!move)return;
   const a=axes(),v=Math.hypot(a.x,a.y);
   if(v>.2){heading={x:a.x/v,z:a.y/v};if(Math.abs(heading.x)>.25)cafeFacing=Math.sign(heading.x);}
-  cafeGesture={type,at:phaseClock,duration:move.end,heading:{...heading},face:cafeFacing,resolved:false};
+  if(type==='stoop'&&Math.abs(loot.item.x-pos.x)>.03){cafeFacing=Math.sign(loot.item.x-pos.x);heading={x:cafeFacing,z:0};}
+  cafeGesture={type,at:phaseClock,duration:move.end,heading:{...heading},face:cafeFacing,resolved:false,item:loot?.item.id};
   fxCafe('whoosh');return;
  }
  const target=aurora.context(pos);
@@ -1256,22 +1277,39 @@ function brawlFrame(dt){
  if(brawlBeat===2&&phaseClock>3.90){brawlBeat=3;clearInput();}
  walking=false;
  if(brawlBeat===3){
-  if(cafeGesture&&phaseClock-cafeGesture.at>=cafeGesture.duration)cafeGesture=null;
-  const gesture=cafeGesture,move=laneActionTiming[gesture?.type],a=axes(),v=Math.hypot(a.x,a.y);
+  if(cafeGesture&&phaseClock-cafeGesture.at>=cafeGesture.duration){
+   cafeGesture=null;
+   if(brawlBuffered){const key=brawlBuffered;brawlBuffered=null;runCafeInput(key);}
+  }
+  const gesture=cafeGesture,move=heroObjectMotion[gesture?.type]??laneActionTiming[gesture?.type],a=axes(),v=Math.hypot(a.x,a.y);
   if(move&&!gesture.resolved&&phaseClock-gesture.at>=move.active){
    gesture.resolved=true;
-   if(gesture.type==='toss')alleyFight.logic.throwStone(pos,gesture.heading);
+   if(gesture.type==='toss'){
+    const a=heroReleaseCel(),sign=gesture.face||1,angle=insideAvatar.plane.rotation.y;
+    const hx=(sign*(a.x+4-175))/350*1.04*1.53;
+    const hand={x:pos.x+Math.cos(angle)*hx,z:pos.z-Math.sin(angle)*hx,y:.94+(175-a.y+8)/350*1.62};
+    alleyFight.logic.throwStone(pos,gesture.heading,hand);
+   }else if(gesture.type==='stoop'){
+    if(alleyFight.logic.pickup(pos))fxCafe('cassa');
+   }else if(gesture.type==='tool'){
+    if(alleyFight.logic.tool(pos,gesture.heading,canBrawlStand).length)fxCafe('impact');
+   }
    else if(alleyFight.logic.strike(pos,gesture.heading,gesture.type,canBrawlStand).length)fxCafe('impact');
   }
-  if(v>.01&&gesture?.type!=='flinch'){
+  if(v>.01&&!['flinch','stoop','toss'].includes(gesture?.type)){
    const u=(move?2.45:3.40)*Math.min(1,v)*dt,dx=a.x/v,dz=a.y/v;
    const before={...pos},nx=pos.x+dx*u,nz=pos.z+dz*u;
    if(canBrawlStand(nx,pos.z))pos.x=nx;if(canBrawlStand(pos.x,nz))pos.z=nz;
    walking=distance(pos,before)>.001;if(!move){heading={x:dx,z:dz};if(Math.abs(dx)>.22)cafeFacing=Math.sign(dx);}
   }
+  const previousImpact=alleyFight.logic.impact;
   const harm=alleyFight.logic.update(dt,pos,canBrawlStand);
+  if(alleyFight.logic.impact!==previousImpact&&alleyFight.logic.impact?.hits)fxCafe('impact');
   if(harm){
-   if(hurt(harm)==='hit'){cafeGesture={type:'flinch',at:phaseClock,duration:.24,face:cafeFacing};fxCafe('impact');}
+   if(hurt(harm)==='hit'){
+    if(!['stoop','toss'].includes(cafeGesture?.type))cafeGesture={type:'flinch',at:phaseClock,duration:.24,face:cafeFacing};
+    fxCafe('impact');
+   }
    if(phase!=='brawl')return;
   }
   if(alleyFight.logic.cleared){brawlBeat=4;clearInput();cafeGesture=null;briefUntil=phaseClock+.64;prompt('Vai a casa.');}
@@ -1283,10 +1321,11 @@ function brawlFrame(dt){
   }
  }
  if(brawlBeat===3){
-  const loot=alleyFight.logic.stoneAction(pos);
-  const label=loot==='throw'?'Lancia':loot==='pickup'?'Raccogli':'Pugno';
+  const loot=alleyFight.logic.itemAction(pos);
+  const label=loot?.type==='throw'?'Lancia':loot?.type==='pickup'?'Raccogli':loot?.type==='swing'?'Usa':'Pugno';
   if(act.getAttribute('aria-label')!=='Tasto A: '+label)act.setAttribute('aria-label','Tasto A: '+label);
-  setContext(label,loot==='throw'?'A · Lancia il sasso | B · Calcio | A+B · Presa':loot==='pickup'?'A · Raccogli il sasso | B · Calcio | A+B · Presa':'A · Pugno | B · Calcio | A+B · Presa');
+  const what=loot?arcadeItems[loot.item.id].label:null;
+  setContext(label,what?'A · '+label+' '+what+' | B · Calcio | A+B · Presa':'A · Pugno | B · Calcio | A+B · Presa');
  }
  else if(brawlBeat<3)setContext('Pugno','');
  for(const [i,n] of alleyFight.logic.actors.entries()){

@@ -1,3 +1,4 @@
+import {drawArmedNPC} from './street-object-art.mjs?v=r37';
 import {drawAuroraSprite} from './aurora-sprite.mjs?v=r26';
 /** Original Aurora café cast: upright eight-way portraits at Ignazio's world scale. */
 // Six human silhouettes. Repeated models have independent dye/hair/accessory sets.
@@ -222,7 +223,7 @@ export function createAuroraCast(B,scene,bundle=null){
   const variant=slot<0?0:(Math.floor(instance/auroraRoster.length)+slot+reprise)%5;
   let previous=null,dir=4,dist=0,key='',clock=0,chosen='idle',stepHold=0;
   const setEnabled=on=>{mesh.setEnabled(!!on);if(!on){previous=null;dist=0;clock=0;stepHold=0;}};
-  function update(pos,heading,moving=false,pose='idle',poseProgress=0){
+  function update(pos,heading,moving=false,pose='idle',poseProgress=0,held=null){
    const dt=Math.min(.075,Math.max(0,scene.getEngine().getDeltaTime()/1000));
    const delta=previous?Math.hypot(pos.x-previous.x,pos.z-previous.z):0;
    if(moving&&delta>.001&&delta<.9){dist+=delta;stepHold=.092;}
@@ -241,10 +242,11 @@ export function createAuroraCast(B,scene,bundle=null){
    }
    if(['work','talk','startle','sip','sip-seated','argue','shove','apologize','recoil','surprise','stagger','serve','windup','guard','ready','attack','punch','kick','hit','fall','recover'].includes(chosen))clock+=dt;
    const frame=movingNow?1+Math.floor(dist*12/(pose==='leave'?1.34:1.04))%12:0,tick=Math.floor(clock/(chosen==='startle'?.10:.20))%2;
-   const newKey=[dir,frame,chosen,tick,chosen==='fall'?(poseProgress<.21?0:poseProgress<.82?1:2):chosen==='recover'?+(poseProgress>=.79):0].join('|');
+   const armFace=dir>4?-1:dir<4?1:heading.x<0?-1:1,armed=held&&!['down','fall','ground','ko','recover'].includes(chosen);
+   const newKey=[armed?held:null,armFace,armed?Math.floor(poseProgress*18):0,dir,frame,chosen,tick,chosen==='fall'?(poseProgress<.21?0:poseProgress<.82?1:2):chosen==='recover'?+(poseProgress>=.79):0].join('|');
    if(newKey!==key){
     const ctx=tex.getContext();ctx.clearRect(0,0,spriteSize,spriteSize);ctx.imageSmoothingEnabled=false;
-    const drawn=bundle?.idle&&drawAuroraSprite(ctx,bundle,v.archetype,dir,chosen,frame||tick,variant,{width:spriteSize,height:spriteSize,progress:poseProgress});
+    const drawn=armed&&drawArmedNPC(ctx,bundle,v.archetype,variant,held,armFace,chosen,Math.floor(poseProgress*18)/18,frame)||bundle?.idle&&drawAuroraSprite(ctx,bundle,v.archetype,dir,chosen,frame||tick,variant,{width:spriteSize,height:spriteSize,progress:poseProgress});
     if(!drawn){ctx.save();ctx.scale(spriteSize/N,spriteSize/N);standing(ctx,v,dir,frame,chosen,tick);ctx.restore();}
     tex.update(true);key=newKey;
    }
@@ -252,7 +254,7 @@ export function createAuroraCast(B,scene,bundle=null){
    mesh.position.set(pos.x,(pos.y??0)+(bundle?.idle?height*(222/240-.5):(q?.064:.043)+height*.455),pos.z);
    // All actors stay vertically oriented; point to camera horizontally.
    mesh.rotation.y=Math.atan2(dx,dz)+Math.PI;
-   mesh.metadata={id:profile,archetype:v.archetype,heading:dir,frame,pose:chosen,role:v.role,height:1.27*v.height,walkSource:chosen==='walk'?(dir===4?'front':[0,1,7].includes(dir)?'rear':'side'):null,art:bundle?.walk?'r26-walk':bundle?.poses?'r25-poses':bundle?.idle?'r24-atlas':'fallback'};
+   mesh.metadata={id:profile,archetype:v.archetype,heading:dir,frame,pose:chosen,held:armed?held:null,actionFrame:armed?Math.floor(poseProgress*18):null,role:v.role,height:1.27*v.height,walkSource:chosen==='walk'?(dir===4?'front':[0,1,7].includes(dir)?'rear':'side'):null,art:bundle?.walk?'r26-walk':bundle?.poses?'r25-poses':bundle?.idle?'r24-atlas':'fallback'};
   }
   update({x:0,z:0},{x:0,z:1});setEnabled(false);
   return {mesh,update,setEnabled,speaker:{id:profile,name:v.name,archetype:v.archetype,variant},dispose(){mesh.dispose(false,true);}};
