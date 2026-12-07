@@ -14,7 +14,7 @@
     "../demo-6/assets/evy-arcade-r1-actions.webp"
   ],
   "files": {
-    "index.html": "5e01807fb21f35eff55c7cf2dc77941ae1f406573462b03e5dd730378256ca9c",
+    "index.html": "13adec381262bfb9690036a6e10d61e50845d205713d50b07039423b1dd1819e",
     "intro.css": "c6162b7ffd960661d95131f95906aecc519787c46d5bfb6c798db947ea49e22f",
     "engine.mjs": "79a08d5daa24baee199f10e4cc3eb555020fd3b6b893fae1d57184e166e5079d",
     "intro.mjs": "7f7713dc1c587082cce0af1a7c1dc2da95609a1ec69a971dba51aaf068a6f3d0",
@@ -67,8 +67,10 @@
     "evy-cels-shark-unarmed.webp": "43671f912480b88ea8dc750638603db998b484bde1de17dcdb652108ee2e0b93",
     "evy-cels-squid-unarmed.webp": "491da41531410c6667e2a13189bc159ebaa1dd5a565a06cc411b12e88c653779",
     "twinverse-touch-v1.png": "0171746d13249ca0dda1589116a3266196da214760f1b8826d165485ba9d27d5",
-    "twinverse-favicon-v1.png": "499b09bd3e8fe21b52bd51be726e8da179c63da7f6e52491c1ae5e739182219d"
+    "twinverse-favicon-v1.png": "499b09bd3e8fe21b52bd51be726e8da179c63da7f6e52491c1ae5e739182219d",
+    "twinverse-touch-v2.png": "0b56ac90a2588cd86b0e02205f1eace62c94b9fd114cd9d47904c46fd0e30ddc",
+    "twinverse-favicon-v2.png": "139f42798addfa11d3d4f0e1a608998506d7de345e5c571ba778f60363c6245e"
   },
   "visualReference": "https://www.rockstargames.com/games/gta2",
-  "homeScreenIcon": "twinverse-touch-v1.png"
+  "homeScreenIcon": "twinverse-touch-v2.png"
 }
