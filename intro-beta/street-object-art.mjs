@@ -33,7 +33,7 @@ export function paintObject(c,id,x,y,angle=0,k=1){
  }
  c.restore();
 }
-export const heroObjectMotion=Object.freeze({stoop:{active:.30,end:.62},toss:{active:.28,end:.68},tool:{active:.21,end:.52}});
+export const heroObjectMotion=Object.freeze({stoop:{active:.24,end:.496},toss:{active:.21,end:.51},tool:{active:.145,end:.37}});
 const stoneToss=[
  // t, action row/col, palm, elbow. Two extremes share the same atlas body
  // but have a separately drawn arm and hand; the contact cel is not a jab.
@@ -140,7 +140,7 @@ export function drawArmedNPC(c,bundle,archetype,variant,id,face,pose,progress,fr
  }
  c.save();c.scale(1,.8);if(face<0){c.translate(192,0);c.scale(-1,1);}
  c.drawImage(legs,0,149,192,91,0,149,192,91);
- const lean=pose==='windup'?-progress*.095:pose==='shove'?Math.sin(progress*Math.PI)*.17:pose==='recoil'?-.13:0;
+ const lean=pose==='windup'?-progress*.095:pose==='shove'?Math.sin(progress*Math.PI)*.17:(pose==='recoil'||pose==='stagger')?-(pose==='stagger'?.26:.15)*(1-progress*.68):0;
  c.translate(95,150);c.rotate(lean);c.translate(-95,-150);
  // Crop the original head, costume core and boots; replace both old arms.
  c.save();c.beginPath();

@@ -1,4 +1,4 @@
-import {drawArmedNPC} from './street-object-art.mjs?v=r37';
+import {drawArmedNPC} from './street-object-art.mjs?v=r38';
 import {drawAuroraSprite} from './aurora-sprite.mjs?v=r26';
 /** Original Aurora café cast: upright eight-way portraits at Ignazio's world scale. */
 // Six human silhouettes. Repeated models have independent dye/hair/accessory sets.

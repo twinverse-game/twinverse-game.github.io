@@ -1,5 +1,5 @@
-import {arcadeItems,drawHeroObject,heroObjectMotion,heroReleaseCel,paintObject} from './street-object-art.mjs?v=r37';
-import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter} from './street-duel.mjs?v=r37';
+import {arcadeItems,drawHeroObject,heroObjectMotion,heroReleaseCel,paintObject} from './street-object-art.mjs?v=r38';
+import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback} from './street-duel.mjs?v=r38';
 import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r36';
@@ -43,6 +43,7 @@ let postAurora=false,afterScene=null,afterSolids=[],office=null,officeFocus=null
 const officeStory=createOfficeProgress();
 let officeReturn=0,alleyFight=null,alleyApproach=false,brawlEntry=null,brawlBeat=0,officeSitting=false;
 const fighting=()=>phase==='cafe'||phase==='brawl';
+const streetMove=type=>heroObjectMotion[type]??streetTiming[type];
 let B,engine,scene,camera,room,town,driver,fleet,activeCar,insideAvatar,icon,shadow,interactionRing,streetRescue,aurora,auroraCliff,streetShots;
 let cafeGesture=null,cafeFacing=1,cafeCameraHeld=false,cafePending=null,cafeChordUntil=0,cafeCliffBeat=0,cafeSpeechUntil=0,cafeBackgroundSpeechUntil=0;
 let apartmentInteractions=[],vehicleBeat=null,lastVehicleEvent=null;
@@ -325,13 +326,15 @@ function createCharacter(idle,walk,action){
   const posCam=camera.position,dx=posCam.x-pos.x,dz=posCam.z-pos.z;
   const along=dx*heading.x+dz*heading.z;const right=-dz*heading.x+dx*heading.z;
   const index=(Math.round(Math.atan2(right,-along)/(Math.PI/4))+8)%8;
-  const move=laneActionTiming[gesture?.type],flinch=gesture?.type==='flinch';
+  const sideFight=phase==='brawl';
+  const move=(sideFight?streetTiming:laneActionTiming)[gesture?.type],flinch=gesture?.type==='flinch',heavy=gesture?.type==='street-fall';
+  const recovering=heavy&&gesture.progress>.60;
   const objectPose=heroObjectMotion[gesture?.type];
   const held=phase==='brawl'?(gesture?.item??alleyFight?.logic.held?.id):null;
-  const drawObject=Boolean(objectPose)||!!held&&!move&&!flinch;
-  const swing=Boolean(move)||flinch,dining=gesture?.type==='sip',seated=gesture?.type==='office-sit';
+  const drawObject=Boolean(objectPose)||!!held&&!move&&!flinch&&!heavy;
+  const swing=Boolean(move)||flinch||heavy,dining=gesture?.type==='sip',seated=gesture?.type==='office-sit';
   const food=gesture?.progress<.54?'sip':'croissant',foodProgress=food==='sip'?(gesture?.progress??0)/.54:((gesture?.progress??0)-.54)/.46;
-  const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):swing?(flinch?0:(gesture.progress<.18?0:gesture.progress<(move.active/move.end)?1:gesture.progress<.72?2:3)):dining?Math.min(3,Math.floor(foodProgress*4)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,rise>=0,swing,gesture?.type,gesture?.face,dining,dining?food:0,drawObject?held:null,objectPose?Math.floor(gesture.progress*30):null,drawObject?(gesture?.face??cafeFacing):null,drawObject&&moving?Math.floor(phaseClock/.095)%6:0].join(':');
+  const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):swing?(heavy?(recovering?Math.min(3,Math.floor((gesture.progress-.60)*10)):Math.min(3,Math.floor(gesture.progress*12))):flinch?(sideFight?Math.min(3,Math.floor(gesture.progress*4)):0):sideFight?(gesture.progress<move.active/move.end?0:gesture.progress<.48?1:gesture.progress<.74?2:3):(gesture.progress<.18?0:gesture.progress<(move.active/move.end)?1:gesture.progress<.72?2:3)):dining?Math.min(3,Math.floor(foodProgress*4)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,rise>=0,swing,gesture?.type,recovering,gesture?.face,dining,dining?food:0,drawObject?held:null,objectPose?Math.floor(gesture.progress*30):null,drawObject?(gesture?.face??cafeFacing):null,drawObject&&moving?Math.floor(phaseClock/.095)%6:0].join(':');
   if(key!==lastKey){
    const ctx=tex.getContext();ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=false;
    if(drawObject){
@@ -347,9 +350,9 @@ function createCharacter(idle,walk,action){
    else if(rise>=0)ctx.drawImage(action,frame*350,8*350,350,350,0,0,w,h);
    else if(swing){
     ctx.save();if((gesture.face??cafeFacing)<0){ctx.translate(w,0);ctx.scale(-1,1);}
-    ctx.drawImage(action,frame*350,(move?.row??7)*350,350,350,0,0,w,h);
+    ctx.drawImage(action,frame*350,(heavy?(recovering?8:7):sideFight&&flinch?5:move?.row??7)*350,350,350,0,0,w,h);
     // Secondary kick/grapple retains the held object's visible off hand.
-    if(held&&!flinch){const x=gesture.type==='kick'?194:179,y=149;paintObject(ctx,held,x+3,y-6,-1.02,held==='stone'?1.5:1.12);}
+    if(held&&!flinch&&!heavy){const x=gesture.type==='kick'?194:179,y=149;paintObject(ctx,held,x+3,y-6,-1.02,held==='stone'?1.5:1.12);}
     ctx.restore();
    }
    else if(dining)drawIgnazioCafeBreakfastSide(ctx,action,index,food,foodProgress,w,h);
@@ -1097,7 +1100,7 @@ function queueCafeInput(key){
   clearTimeout(cafePending.timer);cafePending=null;cafeChordUntil=now+95;runCafeInput('ab');return;
  }
  const pending={key,timer:0};
- pending.timer=setTimeout(()=>{if(cafePending===pending){cafePending=null;runCafeInput(key)}},102);
+ pending.timer=setTimeout(()=>{if(cafePending===pending){cafePending=null;runCafeInput(key)}},phase==='brawl'?85:102);
  cafePending=pending;
 }
 function runCafeInput(key){
@@ -1105,12 +1108,12 @@ function runCafeInput(key){
  if(phase==='brawl'){
   if(brawlBeat!==3)return;
   if(cafeGesture){
-   if(key==='a'&&['stoop','flinch'].includes(cafeGesture.type))brawlBuffered=key;
+   if(cafeGesture.type==='stoop'&&key==='a'||cafeGesture.duration-(phaseClock-cafeGesture.at)<=.115)brawlBuffered=key;
    return;
   }
   const loot=key==='a'?alleyFight.logic.itemAction(pos):null;
   const type=loot?.type==='pickup'?'stoop':loot?.type==='throw'?'toss':loot?.type==='swing'?'tool':laneAction[key],
-        move=heroObjectMotion[type]??laneActionTiming[type];if(!move)return;
+        move=streetMove(type);if(!move)return;
   const a=axes(),v=Math.hypot(a.x,a.y);
   if(v>.2){heading={x:a.x/v,z:a.y/v};if(Math.abs(heading.x)>.25)cafeFacing=Math.sign(heading.x);}
   if(type==='stoop'&&Math.abs(loot.item.x-pos.x)>.03){cafeFacing=Math.sign(loot.item.x-pos.x);heading={x:cafeFacing,z:0};}
@@ -1281,7 +1284,8 @@ function brawlFrame(dt){
    cafeGesture=null;
    if(brawlBuffered){const key=brawlBuffered;brawlBuffered=null;runCafeInput(key);}
   }
-  const gesture=cafeGesture,move=heroObjectMotion[gesture?.type]??laneActionTiming[gesture?.type],a=axes(),v=Math.hypot(a.x,a.y);
+  const gesture=cafeGesture,move=streetMove(gesture?.type),a=axes(),v=Math.hypot(a.x,a.y);
+  if(gesture?.reaction)streetKnockback(pos,gesture.reaction.dir,gesture.reaction.level,phaseClock-gesture.at,dt,canBrawlStand);
   if(move&&!gesture.resolved&&phaseClock-gesture.at>=move.active){
    gesture.resolved=true;
    if(gesture.type==='toss'){
@@ -1296,7 +1300,7 @@ function brawlFrame(dt){
    }
    else if(alleyFight.logic.strike(pos,gesture.heading,gesture.type,canBrawlStand).length)fxCafe('impact');
   }
-  if(v>.01&&!['flinch','stoop','toss'].includes(gesture?.type)){
+  if(v>.01&&!['flinch','street-fall','stoop','toss'].includes(gesture?.type)){
    const u=(move?2.45:3.40)*Math.min(1,v)*dt,dx=a.x/v,dz=a.y/v;
    const before={...pos},nx=pos.x+dx*u,nz=pos.z+dz*u;
    if(canBrawlStand(nx,pos.z))pos.x=nx;if(canBrawlStand(pos.x,nz))pos.z=nz;
@@ -1307,7 +1311,13 @@ function brawlFrame(dt){
   if(alleyFight.logic.impact!==previousImpact&&alleyFight.logic.impact?.hits)fxCafe('impact');
   if(harm){
    if(hurt(harm)==='hit'){
-    if(!['stoop','toss'].includes(cafeGesture?.type))cafeGesture={type:'flinch',at:phaseClock,duration:.24,face:cafeFacing};
+    const reaction=alleyFight.logic.lastThreat;
+    if(reaction.level==='heavy'||!['stoop','toss','street-fall'].includes(cafeGesture?.type)){
+     brawlBuffered=null;
+     cafeFacing=Math.abs(reaction.dir.x)>.15?-Math.sign(reaction.dir.x):cafeFacing;
+     cafeGesture={type:reaction.level==='heavy'?'street-fall':'flinch',at:phaseClock,
+      duration:streetReaction[reaction.level].end,face:cafeFacing,reaction};
+    }
     fxCafe('impact');
    }
    if(phase!=='brawl')return;
