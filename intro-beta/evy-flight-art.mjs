@@ -1,4 +1,4 @@
-import {FW as W,FH as H,MAX_POWER} from './evy-flight.mjs?v=r46';
+import {FW as W,FH as H,MAX_POWER} from './evy-flight.mjs?v=r48';
 const fleet=typeof Image==='undefined'?null:new Image();if(fleet)fleet.src=new URL('./evy-hostile-fleet.webp?v=r47',import.meta.url);
 const fleetKinds={needle:[0,31],wing:[1,36],sentry:[2,36],carrier:[3,48]};
 const frac=x=>x-Math.floor(x), rand=k=>frac(Math.sin(37.728*k+71.318)*12783.73812);

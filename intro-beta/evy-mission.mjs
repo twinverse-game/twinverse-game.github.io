@@ -1,9 +1,9 @@
-import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r47d';
-import {makeMissionArt} from './evy-mission-art.mjs?v=r47d';
-import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r46';
+import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r48';
+import {makeMissionArt} from './evy-mission-art.mjs?v=r48';
+import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r48';
 import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r45';
 import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';
-import {arenaStats,hitDamage} from './evy-balance.mjs?v=r45';
+import {arenaStats,hitDamage} from './evy-balance.mjs?v=r48';
 import {arenaDebris,stepArenaDebris} from './evy-debris.mjs?v=r46';
 export const PORT_DOOR=252,CLIENT_DESK=BUNKER.desk.x;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

@@ -9,8 +9,8 @@ import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r47c';
 import {alienGear} from './alien-equipment.mjs?v=r45';
-import {attachMission,PORT_DOOR,CLIENT_DESK,LETTER_BEATS,letterRoomLive} from './evy-mission.mjs?v=r47d';
-import {drawLetterCel} from './ignazio-letter-cels.mjs?v=r47';
+import {attachMission,PORT_DOOR,CLIENT_DESK,LETTER_BEATS,letterRoomLive} from './evy-mission.mjs?v=r48';
+import {drawLetterCel} from './ignazio-letter-cels.mjs?v=r48';
 import {streetAction} from './street-encounters.mjs?v=r31';
 import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r46';
 import {createVehicleInput} from './vehicle-input.mjs?v=r27';
@@ -24,7 +24,7 @@ import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
 import {loadEngine} from './engine.mjs?v=r34';
-import {createApartment} from './apartment.mjs?v=r47';
+import {createApartment} from './apartment.mjs?v=r48';
 import {createNeighborhood} from './neighborhood.mjs?v=r35';
 import {createDriveFleet,vehicleHull,vehicleFootprint,footprintContact,obstacleFootprint,pointInFootprint,footprintInside,applyCollisionImpact,impactApproach} from './driving.mjs?v=r30';
 
@@ -374,26 +374,10 @@ function createCharacter(idle,walk,action,grapple){
   const drawObject=Boolean(objectPose)||!!held&&!move&&!flinch&&!heavy;
   const swing=Boolean(move)||flinch||heavy,dining=gesture?.type==='sip',seated=gesture?.type==='office-sit';
   const food=gesture?.progress<.54?'sip':'croissant',foodProgress=food==='sip'?(gesture?.progress??0)/.54:((gesture?.progress??0)-.54)/.46;
-  const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):swing?(heavy?(recovering?Math.min(3,Math.floor((gesture.progress-.60)*10)):Math.min(3,Math.floor(gesture.progress*12))):flinch?(sideFight?Math.min(3,Math.floor(gesture.progress*4)):0):sideFight?(gesture.progress<move.active/move.end?0:gesture.progress<.48?1:gesture.progress<.74?2:3):(gesture.progress<.18?0:gesture.progress<(move.active/move.end)?1:gesture.progress<.72?2:3)):dining?Math.min(3,Math.floor(foodProgress*4)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,poseFrame,letter?Math.round(Math.atan2(right,along)*14):0,rise>=0,swing,gesture?.type,recovering,gesture?.face,dining,dining?food:0,drawObject?held:null,objectPose?Math.floor(gesture.progress*30):null,drawObject?(gesture?.face??cafeFacing):null,drawObject&&moving?Math.floor(phaseClock/.095)%6:0].join(':');
+  const frame=rise>=0?Math.min(3,Math.floor(rise/.16)):swing?(heavy?(recovering?Math.min(3,Math.floor((gesture.progress-.60)*10)):Math.min(3,Math.floor(gesture.progress*12))):flinch?(sideFight?Math.min(3,Math.floor(gesture.progress*4)):0):sideFight?(gesture.progress<move.active/move.end?0:gesture.progress<.48?1:gesture.progress<.74?2:3):(gesture.progress<.18?0:gesture.progress<(move.active/move.end)?1:gesture.progress<.72?2:3)):dining?Math.min(3,Math.floor(foodProgress*4)):moving?Math.floor(phaseClock/.095)%6:index,key=[moving,index,frame,poseFrame,rise>=0,swing,gesture?.type,recovering,gesture?.face,dining,dining?food:0,drawObject?held:null,objectPose?Math.floor(gesture.progress*30):null,drawObject?(gesture?.face??cafeFacing):null,drawObject&&moving?Math.floor(phaseClock/.095)%6:0].join(':');
   if(key!==lastKey){
    const ctx=tex.getContext();ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=false;
-   if(letter){
-    const ang=Math.atan2(dx,dz)+Math.PI,Rx=Math.cos(ang),Rz=-Math.sin(ang),norm=Math.hypot(dx,dz)||1;
-    const nx=dx/norm,nz=dz/norm,C=camera.position;
-    const project=(u,y,v)=>{
-     // Stretch forearms to the actual projected keyboard, not to screen-space guesses.
-     const reach=Math.max(0,Math.min(1,(v-.21)/.52));
-     const normalX=pos.x+u*(-heading.z)+v*heading.x,normalZ=pos.z+u*heading.x+v*heading.z;
-     const keyX=.44+u*.90,keyZ=.823;
-     const X=lerp(normalX,keyX,reach*.95),Z=lerp(normalZ,keyZ,reach*.95);
-     const D=(X-C.x)*nx+(Z-C.z)*nz;
-     if(Math.abs(D)<.001)return null;
-     const k=-norm/D;if(k<=0||k>3.1)return null;
-     const qx=C.x+(X-C.x)*k,qz=C.z+(Z-C.z)*k,qy=C.y+(y-C.y)*k;
-     return [Math.max(3,Math.min(w-3,w*.5+((qx-pos.x)*Rx+(qz-pos.z)*Rz)*w/1.60)),Math.max(3,Math.min(h-3,h-qy*h/1.62))];
-    };
-    drawLetterCel(ctx,idle,{frame:poseFrame,dir:index,viewAngle:Math.atan2(right,along),w,h,project});
-   }
+   if(letter)drawLetterCel(ctx,idle,{frame:poseFrame,dir:index,w,h});
    else if(drawObject){
     drawHeroObject(ctx,action,walk,{action:objectPose?gesture.type:'carry',progress:gesture?.progress??0,
      face:gesture?.face??cafeFacing,item:gesture?.type==='stoop'&&!alleyFight.logic.held?null:held,frame:moving?Math.floor(phaseClock/.095)%6:0});
@@ -422,7 +406,7 @@ function createCharacter(idle,walk,action,grapple){
    else ctx.drawImage(moving?walk:idle,frame*215,moving?index*350:0,215,350,0,0,w,h);
    tex.update(true);lastKey=key;
   }
-  plane.scaling.x=letter?1.60/1.04:rise>=0||swing||dining||drawObject?1.53:1;
+  plane.scaling.x=rise>=0||swing||dining||drawObject?1.53:1;
   plane.position.set(pos.x,phase==='brawl'?.94:.81,pos.z);plane.rotation.y=Math.atan2(dx,dz)+Math.PI;
  }};
 }
@@ -524,8 +508,8 @@ function cameraAim(dt){
    [0,base.eye,base.target,base.fov],
    [1.32,new B.Vector3(-1.03,1.95,2.44),new B.Vector3(.13,.96,1.11),.68],
    [2.28,new B.Vector3(-.72,1.49,2.06),new B.Vector3(.14,.94,1.14),.66],
-   [3.15,new B.Vector3(-1.04,1.40,1.05),new B.Vector3(.17,1.00,1.29),.63],
-   [3.98,new B.Vector3(-.30,1.36,.00),new B.Vector3(.14,1.03,1.33),.62],
+   [3.15,new B.Vector3(-1.04,1.40,1.05),new B.Vector3(.06,1.00,1.29),.69],
+   [3.98,new B.Vector3(-.30,1.36,.00),new B.Vector3(-.03,1.03,1.33),.70],
    [4.52,new B.Vector3(.50,1.30,.07),new B.Vector3(.25,1.00,1.22),.58],
    [4.85,new B.Vector3(p.x+.40,p.y+.13,p.z-.41),new B.Vector3(p.x,p.y,p.z),.59],
    [5.37,new B.Vector3(p.x+.145,p.y+.062,p.z-.13),new B.Vector3(p.x-.02,p.y-.008,p.z+.22),.73],

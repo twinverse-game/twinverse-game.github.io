@@ -1,8 +1,8 @@
 import {createBridgeArt} from './twinverse-bridge-art.mjs?v=r47';
-import {drawBunker} from './evy-bunker-art.mjs?v=r47d';
+import {drawBunker} from './evy-bunker-art.mjs?v=r48';
 import {spaceArt} from './evy-space-art.mjs?v=r47';
-import {drawFlight} from './evy-flight-art.mjs?v=r47';
-import {FH} from './evy-flight.mjs?v=r46';
+import {drawFlight} from './evy-flight-art.mjs?v=r48';
+import {FH} from './evy-flight.mjs?v=r48';
 import {alienGear,gearTarget} from './alien-equipment.mjs?v=r45';
 import {equipmentFrames,holdSpriteFrame,evySocket} from './weapon-cels.mjs?v=r44';
 const W=320,H=240;
@@ -257,23 +257,54 @@ export function makeMissionArt(canvas,reduced,beats){
   }
   g.restore();
  }
- function portFront(s){
-  const t=s.stageTime;space(s.t,1.1);
-  art.cliff(237,134,1.59);berth(74,176,.96);
-  const x=s.p.x,y=188+s.p.y*.65;
-  poly('#171a30',[[17,190],[66,172],[245,170],[293,191],[308,220],[24,220]],'#161323',2);
-  poly('#4a4560',[[19,189],[67,171],[245,170],[292,190],[300,212],[28,212]],'#a391ac');
-  for(let i=0;i<9;i++){
-   const k=i*29;poly(null,[[32+k,205],[54+k*.8,178]],'#343348');
-   rect(i%3?'#5eaeba':'#ffd699',33+k,206,7,2);
+ function dockLand(t,phase=0){
+  // Wide lens: dock rail and basalt walls continue beyond all frame edges.
+  const rock=g.createLinearGradient(36,9,274,162);rock.addColorStop(0,'#302b4d');rock.addColorStop(.38,'#50506c');rock.addColorStop(.72,'#594158');rock.addColorStop(1,'#211d36');
+  g.save();g.translate(-phase*6,0);
+  poly(rock,[[109,-47],[294,-58],[392,-12],[388,201],[313,185],[274,171],[185,165],[137,143],[121,108],[86,88],[109,60],[76,37],[128,12]],'#16162b',2);
+  poly('#79718a',[[133,-23],[166,-30],[155,14],[136,28],[148,51],[118,69],[124,105],[96,74],[113,58],[89,39],[130,18]],'#3c334f');
+  poly('#3d3149',[[203,-11],[189,15],[194,47],[171,77],[188,98],[170,145],[221,167],[173,161],[142,135],[159,110],[147,84],[173,40],[168,19]],'#78546b');
+  poly('#815a70',[[274,-20],[241,20],[228,29],[243,57],[225,81],[218,63],[222,30],[247,-1]],'#4e3b57',1);
+  poly('#493b58',[[311,-17],[359,-7],[365,166],[316,159],[307,120],[321,98],[290,54]],'#74617c',2);
+  const cave=g.createLinearGradient(200,70,294,179);cave.addColorStop(0,'#22223f');cave.addColorStop(.57,'#100d23');cave.addColorStop(1,'#070813');
+  poly(cave,[[175,165],[186,128],[194,107],[190,83],[214,70],[227,59],[258,61],[286,66],[298,92],[318,120],[327,170],[291,179],[205,179]],'#978193',1.8);
+  poly('#4d3a53',[[177,166],[191,114],[185,81],[207,74],[221,53],[228,64],[218,89],[208,102],[205,131],[193,174]],'#a87e8a',1.5);
+  poly('#5a4357',[[279,69],[299,75],[315,102],[320,109],[310,96],[308,115],[297,105],[287,91]],'#aa7e86',1);
+  poly('#36253d',[[291,125],[310,121],[321,156],[342,182],[304,178],[278,164]],'#674d63');
+  for(let i=0;i<42;i++){
+   const X=92+seed(i+73)*238,Y=-6+seed(i+87)*181;
+   if(X>314||X<178||Y<58)poly(null,[[X,Y],[X+1+seed(i+92)*9,Y+1+(i%3)]],i%4?'#5c526e75':'#b68a8f80');
   }
-  poly('#453d5d',[[233,128],[244,121],[271,122],[278,131],[278,184],[231,184]],'#ce97ad',1.5);
-  poly('#1c233b',[[240,138],[246,132],[266,132],[271,138],[270,180],[240,180]],'#72adbc');
-  rect('#91ead6',267,160,2,7);rect('#0f1427',239,124,32,8);label('UFFICIO',254,130,6,'#ffe8bc','center');
-  oval('#211a31',x,y+1,12,3);
-  evy(s,x,y,1);
+  // Door lining is part of the rock, deliberately almost black except for its access led.
+  poly('#1c182c',[[219,125],[232,106],[269,106],[281,120],[283,177],[218,179]],'#3b3451',1.6);
+  poly('#070a16',[[224,127],[235,112],[266,112],[277,124],[277,175],[224,175]],'#261e32',1.4);
+  poly(null,[[228,173],[231,128],[240,117],[264,117]],'#30364d',1);
+  rect('#73bebd',272,150,2,6);rect('#84ddce',229,173,44,1);
+  oval('#7ccedc25',252,176,27,6);
+  g.restore();
+  const deckShade=g.createLinearGradient(0,164,0,240);deckShade.addColorStop(0,'#5e677c');deckShade.addColorStop(.42,'#373d54');deckShade.addColorStop(1,'#191a32');
+  poly('#171524',[[-75,207],[-47,183],[100,166],[236,177],[343,172],[406,249],[-68,244]],'#151427',2);
+  poly(deckShade,[[-87,209],[-35,181],[98,164],[219,175],[344,172],[405,245],[-90,244]],'#948094',1.6);
+  for(let i=0;i<12;i++){
+   const X=-40+39*i;poly(null,[[X-46,235],[X,184],[X+8,177]],i%2?'#3e4259':'#8c7c92',1.2);
+   rect(i%3?'#5fb9cb':'#dfaa87',X-10,221,12,2);
+  }
+  poly(null,[[-30,207],[69,195],[238,196],[366,192]],'#84778f',2.5);
+  poly(null,[[-30,210],[71,198],[243,199],[368,195]],'#3e6172',1);
+  for(let i=0;i<9;i++){
+   const X=13+i*37;rect('#141829',X,212,7,5);rect(i%2?'#60c2cf':'#f1ae83',X+1,213,5,1.3);
+   if(i%2===0){poly('#4c4563',[[X-2,210],[X-2,187],[X+3,184],[X+5,186],[X+5,209]],'#181728');rect('#75e9d8',X,186,3,2);}
+  }
+ }
+ function portFront(s){
+  const t=s.stageTime,x=s.p.x,y=188+s.p.y*.65;
+  space(s.t,.75);
+  const far=g.createRadialGradient(64,46,3,64,46,166);far.addColorStop(0,'#64487399');far.addColorStop(1,'#24173600');rect(far,0,0,W,H);
+  for(let i=0;i<9;i++)art.shard((17+i*37+s.t*.65)%338-6,9+seed(i+57)*131,3+seed(i+112)*6,i*.4,'#615677');
+  dockLand(s.t,(x-68)/190);berth(72-(x-68)*.045,173,.91);
+  oval('#1d182d',x,y+1,13,3.8);evy(s,x,y,1);
   ring(252,193,s.t,Math.abs(s.p.x-252)<22);
-  label(Math.abs(s.p.x-252)<22?'A · ENTRA NELL’UFFICIO':'SEGUI LA BANCHINA',160,231,7,'#e6dae8','center');
+  label(Math.abs(s.p.x-252)<22?'A · ENTRA NEL BUNKER':'SEGUI LE LUCI DELLA PASSERELLA',160,232,7,'#e6dae8','center');
   if(t<.22){g.globalAlpha=(1-t/.22)*.62;rect('#101126',0,0,W,H);g.globalAlpha=1;}
  }
  function flightHome(s){
@@ -289,11 +320,8 @@ export function makeMissionArt(canvas,reduced,beats){
    if(t>2.8)label('ROTTA: TANA DI EVY',160,214,8,'#d7f1e8','center');
    return;
   }
-  art.cliff(228,127,1.57);
+  dockLand(s.t,.78);
   const breakT=ease(t/.48),jump=ease((t-.52)/.79);
-  poly('#56516d',[[11,180],[263,173],[293,200],[264,216],[19,218]],'#bd8d9f',2);
-  poly(null,[[26,192],[273,186]],'#a78599',1.5);
-  for(let i=0;i<9;i++)rect('#77c6cf',34+i*27,201,6,2);
   if(t<1.38)berth(69,173,.76);
   else{
    const v=ease((t-1.42)/.62),f=ease((t-1.80)/.42);

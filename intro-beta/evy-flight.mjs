@@ -11,7 +11,7 @@ const SCHEDULE=[
 const PLAN={
  needle:{hp:9,r:10,period:1.55,points:100},wing:{hp:16,r:13,period:1.9,points:180},
  sentry:{hp:23,r:15,period:1.6,points:280},carrier:{hp:39,r:20,period:1.9,points:460},
- rocks:{hp:16,r:14,period:0,points:60},warden:{hp:510,r:42,period:1.50,points:3000}
+ rocks:{hp:16,r:14,period:0,points:60},warden:{hp:600,r:42,period:1.50,points:3000}
 };
 export function resetFlight(s,{resetLives=false}={}){
  s.p.x=160;s.p.y=355;s.p.hp=100;s.p.hit=0;s.p.ko=0;s.p.bank=0;

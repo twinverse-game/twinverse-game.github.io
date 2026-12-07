@@ -212,7 +212,7 @@ export function createApartment(B,scene){
  box('ChairBack',cx,.757,1.705,.46,.43,.045,wood);
  trap(cx,cz,.48,.50);
  // Typewriter Olivetti Lettera 22: shell, black keys, folded page. No emissive properties.
- const writer=node('OlivettiLettera22',.45,.782,.74);writer.rotation.y=Math.PI-.12;
+ const writer=node('OlivettiLettera22',.24,.782,.92);writer.rotation.y=Math.PI-.12;
  const shell=solid('OlivettiShell','#a9aca1',.025), keys=solid('Keys','#292929',.02);
  box('OlivettiShell',0,.052,0,.49,.103,.38,shell,writer);
  box('OlivettiTop',0,.112,.077,.48,.072,.195,shell,writer);
@@ -355,7 +355,7 @@ export function createApartment(B,scene){
  box('LandingSide',-.98,1.31,.53,.11,2.64,1.41,walls,landing);
  const openDoor=(open)=>{doorHinge.rotation.y=-clamp(typeof open==='number'?open:+!!open,0,1)*1.48;};
  const ceiling=(on)=>white.setEnabled(!!on);
- return {root,spawn:{x:-2.08,z:.88},letter:{x:.45,y:.79,z:.74,mesh:writer,sheet:page,pageTexture},door:opening,
+ return {root,spawn:{x:-2.08,z:.88},letter:{x:.24,y:.79,z:.92,mesh:writer,sheet:page,pageTexture},door:opening,
   bounds:{minX:-4.62,maxX:4.62,minZ:-3.20,maxZ:3.54},solids,setDoor:openDoor,ceiling,lights:[light],
   anchors:{eye:{x:-3.24,y:.92,z:2.55},overview:{x:.15,y:7.05,z:-8.15},target:{x:0,y:.85,z:.9},ceilingTarget:{x:-3.20,y:3.04,z:2.55}}};
 }

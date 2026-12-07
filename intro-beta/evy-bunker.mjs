@@ -46,13 +46,14 @@ export function escapeFire(s,dt,{cue,hit}){
  const q=s.bunker,p=s.p;
  q.t+=dt;
  for(const [i,n] of crew.entries()){
-  if(q.t>=q.next[i]-.38&&!q.lock?.[i]){
-   const x=n.x+n.face*7,y=n.y-19;q.lock??=[];
-   q.lock[i]=Math.atan2(p.y-(y+19),p.x-x)+(i%2?.040:-.040);
+  q.lock??=[];
+  if(q.t>=q.next[i]-.38&&!q.lock[i]){
+   const face=Math.sign(p.x-n.x)||n.face,x=n.x+face*16,y=n.y-(i>1?31:37);
+   q.lock[i]={x,y,a:Math.atan2(p.y-19-y,p.x-x)+(i%2?.04:-.04)};
   }
   if(q.t>=q.next[i]-.38)q.tells[i]=Math.max(0,q.next[i]-q.t);
   if(q.t<q.next[i])continue;
-  const x=n.x+n.face*7,y=n.y-19,a=q.lock?.[i]??0;
+  const {x,y,a}=q.lock[i]??{x:n.x+n.face*16,y:n.y-35,a:0};
   q.bolts.push({x,y,vx:Math.cos(a)*(152+i*7),vy:Math.sin(a)*(152+i*7),age:0});
   q.next[i]+=2.55+i*.19;q.tells[i]=0;q.shotsFired++;q.lock[i]=null;
   cue('guard-shot');
