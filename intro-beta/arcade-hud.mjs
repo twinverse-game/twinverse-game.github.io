@@ -38,6 +38,12 @@ export function createArcadeHud(root){
  }
  return {
   show(on){main.hidden=!on},
+  player(person){
+   const isEvy=person?.id==='evy',name=isEvy?'Evy':'Ignazio';main.setAttribute('aria-label','Stato di '+name);
+   health.setAttribute('aria-label','Salute di '+name);
+   main.querySelector('.player-name strong').textContent=name.toUpperCase();
+   main.querySelector('.arcade-face').className='arcade-face '+(isEvy?'evy-face':'ignazio-face');
+  },
   refill(){clearTimeout(refillTimer);main.classList.remove("breakfast-refill");void main.offsetWidth;main.classList.add("breakfast-refill");refillTimer=setTimeout(()=>main.classList.remove("breakfast-refill"),850)},
   paint({health:hp,lives:n}){
    if(healthCache!==hp){healthCache=hp;fill.style.width=hp+'%';digits.textContent=hp;health.setAttribute('aria-valuenow',String(hp));main.dataset.low=String(hp<=30);}
@@ -53,12 +59,12 @@ export function createArcadeHud(root){
   },
   say(text,speaker,atlas){
    const face=portrait(speaker,atlas),ignazio=speaker?.id==='ignazio';
-   const phone=speaker?.symbol==='phone',hasFace=Boolean(ignazio||face||phone);
+   const evy=speaker?.id==='evy',phone=speaker?.symbol==='phone',hasFace=Boolean(ignazio||evy||face||phone);
    caption.classList.toggle('spoken',hasFace);speech.hidden=!hasFace;speechName.hidden=!hasFace;
    speechName.textContent=hasFace?(speaker.name??'Ignazio'):'';
-   speech.className='arcade-face'+(ignazio?' ignazio-face':phone?' phone-face':'');
+   speech.className='arcade-face'+(ignazio?' ignazio-face':evy?' evy-face':phone?' phone-face':'');
    speech.style.backgroundImage=face?'url("'+face+'")':'';
-   if(ignazio){speech.classList.remove('talking');void speech.offsetWidth;speech.classList.add('talking')}
+   if(ignazio||evy){speech.classList.remove('talking');void speech.offsetWidth;speech.classList.add('talking')}
    words.textContent=text;caption.hidden=false;
   },
   go(dx,dy){

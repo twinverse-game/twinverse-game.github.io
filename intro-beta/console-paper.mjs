@@ -3,9 +3,9 @@ export const allowedSavePhases=['room','street','drive','cafe','office'];
 const stories={'evy-writing':'Lettera 22','evy-fight':'Piattaforma','evy-boarding':'Imbarco','evy-flight':'Volo di Evy','evy-safe':'Casa di Evy',wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',brawl:'Via Volta · scontro',office:'L’ufficio',returning:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
 export function mapping(phase,aLabel){
  const row=(k,v)=>[k,v];
- if(phase==='evy-fight')return [row('Croce','Muoviti e cambia corsia'),row('A','Pugno · E / Spazio'),row('B','Calcio · X')];
- if(phase==='evy-flight')return [row('Croce','Pilota · frecce o WASD'),row('A','Tieni premuto per sparare · E / Spazio'),row('B','Schiva · X')];
- if(phase==='evy-boarding')return [row('Croce','Raggiungi la navicella'),row('A','Sali a bordo · E / Spazio')];
+ if(phase==='evy-fight')return [row('Croce','Muoviti e cambia corsia'),row('A','Pugno · E / Spazio'),row('B','Calcio · X'),row('A+B','Presa · E + X'),row('Indietro','Parata a tempo · due tocchi: salto all’indietro')];
+ if(phase==='evy-flight')return [row('Croce','Pilota · frecce o WASD'),row('A','Tieni premuto per sparare · E / Spazio'),row('B','Risonanza: cancella i colpi in arrivo · X')];
+ if(phase==='evy-boarding')return [row('Croce','Raggiungi la navicella'),row('A','Raccogli il frammento o sali a bordo · E / Spazio')];
  if(phase==='evy-retry'||phase==='evy-safe')return [row('A',aLabel+' · E / Spazio')];
  if(phase==='street')return [row('Croce','Muoviti · frecce o WASD'),row('A',aLabel==='Pugno'?'Pugno · E / Spazio':aLabel==='Spara'?'Sparo · E / Spazio':aLabel+' · E / Spazio'),row('B','Provoca a voce · X')];
  if(phase==='drive')return [row('← / →','Sterza'),row('↓','Frena; da fermo rilascia e ripremi per la retro'),row('↑','Scendi da fermo · ↑ / E'),row('A','Accelera · Spazio'),row('B','Non disponibile in questo tratto')];
