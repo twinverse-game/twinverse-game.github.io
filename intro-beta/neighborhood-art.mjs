@@ -169,12 +169,79 @@ function pixelMat(B,scene,name,tex){
  m.emissiveColor=B.Color3.White();m.disableLighting=true;m.specularColor=B.Color3.Black();m.backFaceCulling=false;
  return m;
 }
+/** Side art stays in the car's local space, with separate physical glazing and roof. */
+export function drawCarProfile(g,style,kind,stage=0){
+ const p=CARS[style]??CARS.ignazio,v=kind==='van',long=kind==='sedan';
+ g.clearRect(0,0,96,44);
+ const a=v?5:long?16:12,b=v?62:58,r=v?5:9,y=v?5:9;
+ const silhouette=[[2,24],[a,23],[a+5,r],[b,y],[b+13,22],[89,24],[94,27],[95,36],[91,39],[3,39],[1,35]];
+ raster(g,'#1a1b1d',silhouette);
+ raster(g,p.body,[[4,25],[a+1,24],[a+7,r+2],[b-1,y+2],[b+13,24],[89,26],[93,28],[93,35],[90,37],[5,37],[3,33]]);
+ raster(g,p.mid,[[4,25],[a+1,24],[b+13,24],[88,26],[91,28],[5,28]]);
+ raster(g,p.glass,v?[[40,10],[61,10],[72,23],[41,23]]:[[a+8,12],[b-2,12],[b+9,22],[a+4,22]]);
+ raster(g,p.glint,v?[[42,12],[58,12],[62,15],[42,15]]:[[a+8,13],[b-3,13],[b,15],[a+7,15]]);
+ if(!v){rect(g,p.shade,38,12,3,14);rect(g,p.shade,a+4,22,b-a+7,2);}
+ else{rect(g,'#a35248',6,25,82,3);rect(g,'#a35248',19,14,9,3);rect(g,'#a35248',22,11,3,9);}
+ rect(g,p.shade,39,26,1,9);rect(g,p.shade,61,24,1,12);
+ rect(g,p.hi,27,29,55,1);rect(g,p.hi,44,26,6,1);
+ rect(g,'#252426',4,35,88,3);rect(g,'#b27451',4,27,4,3);
+ rect(g,'#d7cba7',88,27,5,3);rect(g,'#767a71',88,30,6,1);
+ for(const x of [19,76]){
+  raster(g,'#151616',[[x-9,38],[x-8,32],[x-5,28],[x+5,28],[x+8,32],[x+9,38],[x+6,42],[x-6,42]]);
+  raster(g,'#48494b',[[x-5,35],[x-3,32],[x+3,32],[x+5,35],[x+5,38],[x+3,40],[x-3,40],[x-5,38]]);
+  rect(g,'#898984',x-2,34,4,2);rect(g,'#303236',x-1,36,2,2);
+ }
+ if(style==='ignazio'){stripe(g,p.rust,8,31,[[0,0],[1,1],[2,1],[3,2],[4,2],[6,2]]);rect(g,'#73665b',63,32,5,1);}
+ if(stage){
+  raster(g,'#332c2c',[[80,28],[93,26],[95,33],[85,32],[82,31],[78,32]]);
+  stripe(g,'#9b8c81',80,27,[[0,0],[2,0],[4,1],[6,2],[8,2]]);
+ }
+ if(stage>=2){stripe(g,'#b3b0a1',59,14,[[0,0],[-1,1],[-1,2],[-2,3],[-1,4],[0,5],[1,5]]);rect(g,'#373132',66,32,6,2);}
+ if(stage>=3){raster(g,'#211d1e',[[75,24],[94,26],[95,34],[87,35],[83,31],[77,32]]);rect(g,'#59483d',83,28,8,2);}
+}
+
+function addCarProfile(B,scene,parent,w,d,kind,style){
+ const root=new B.TransformNode('Volumi della vettura '+parent.name,scene);root.parent=parent;
+ const tx=new B.DynamicTexture('Fiancata pixel '+parent.name,{width:96,height:44},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
+ const mat=pixelMat(B,scene,'Fiancata '+parent.name,tx);
+ const palette=CARS[style]??CARS.ignazio,van=kind==='van',sedan=kind==='sedan',h=van?1.50:1.04;
+ const c=(s)=>B.Color3.FromHexString(s);
+ function surface(name,color){
+  const m=new B.StandardMaterial(name+' '+parent.name,scene);
+  m.diffuseColor=c(color);m.emissiveColor=c(color).scale(.64);m.specularColor=B.Color3.Black();m.backFaceCulling=false;return m;
+ }
+ const lacquer=surface('Lamiera laterale',palette.mid),glass=surface('Cristalli inclinati',palette.glass),trim=surface('Paraurti',palette.shade);
+ const ww=w*.43, sideX=w*.465;
+ function quad(name,points,m,uv=[0,0,1,0,1,1,0,1]){
+  const o=new B.Mesh(name+' '+parent.name,scene);o.parent=root;o.material=m;o.isPickable=false;
+  o.setVerticesData('position',points.flat());o.setVerticesData('uv',uv);o.setVerticesData('normal',Array.from({length:4},()=>[0,1,0]).flat());o.setIndices([0,1,2,0,2,3]);return o;
+ }
+ for(const s of [-1,1])quad('Fiancata disegnata',[[s*sideX,0,-d*.51],[s*sideX,0,d*.51],[s*sideX,h,d*.51],[s*sideX,h,-d*.51]],mat);
+ const rear=-d*(van?.39:sedan?.27:.34),front=d*.103,top=h*.81,deck=h*.48;
+ quad('Tetto in lamiera',[[-ww,top,rear],[ww,top,rear],[ww,top,front],[-ww,top,front]],lacquer);
+ quad('Parabrezza',[[-ww,top,front],[ww,top,front],[ww,deck,d*.255],[-ww,deck,d*.255]],glass);
+ quad('Lunotto',[[-ww,deck,-d*.44],[ww,deck,-d*.44],[ww,top,rear],[-ww,top,rear]],glass);
+ quad('Cofano completo',[[-ww,deck,d*.247],[ww,deck,d*.247],[ww,deck,d*.445],[-ww,deck,d*.445]],lacquer);
+ quad('Portellone completo',[[-ww,deck,-d*.45],[ww,deck,-d*.45],[ww,deck,-d*.40],[-ww,deck,-d*.40]],lacquer);
+ for(const s of [-1,1]){
+  const o=B.MeshBuilder.CreateBox('Paraurti fisico '+s+' '+parent.name,{width:w*.88,height:.12,depth:.11},scene);o.parent=root;o.position.set(0,.27,s*d*.459);o.material=trim;o.isPickable=false;
+  const lamp=surface('Fanale '+s,s===1?'#cec29b':'#9e4947');
+  for(const k of [-1,1]){
+   const o=B.MeshBuilder.CreateBox('Fanale '+s+' '+k+' '+parent.name,{width:w*.19,height:.093,depth:.041},scene);o.parent=root;o.position.set(k*w*.286,.40,s*d*.469);o.material=lamp;o.isPickable=false;
+  }
+ }
+ let last=-1;
+ root.setEnabled(false);
+ return {root,paint(stage){if(stage!==last){last=stage;drawCarProfile(tx.getContext(),style,kind,stage);tx.update(true);}}};
+}
+
 export function attachCarArt(B,scene,root,kind,own,w,d,paintStyle){
  const tex=new B.DynamicTexture('Sprite vettura '+root.name,{width:36,height:64},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
  const mat=pixelMat(B,scene,'Vernice pixel '+root.name,tex);
  const art=B.MeshBuilder.CreateGround('Sprite alto '+root.name,{width:w*1.21,height:d*1.16},scene);
  art.material=mat;art.parent=root;art.position.y=kind==='van'?1.43:.94;art.isPickable=false;
  const style=own?'ignazio':paintStyle??kind,palette=CARS[style]??CARS.ignazio;
+ const profile=addCarProfile(B,scene,root,w,d,kind,style);
  const doorTex=new B.DynamicTexture('Sportello '+root.name,{width:8,height:26},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
  const q=doorTex.getContext();
  raster(q,'#141718',[[2,0],[6,0],[8,5],[8,24],[6,26],[0,26],[0,4]]);
@@ -188,7 +255,7 @@ export function attachCarArt(B,scene,root,kind,own,w,d,paintStyle){
  door.parent=hinge;door.position.z=-d*.135;door.material=pixelMat(B,scene,'Vernice sportello '+root.name,doorTex);door.isPickable=false;
  door.setEnabled(false);
  const ambulance=kind==='van'?emergencyRig(B,scene,root,art.position.y,w,d):null;
- let stage=-1,damage=0,opening=0,side=-1,lastPaint='';
+ let stage=-1,damage=0,opening=0,side=-1,lastPaint='',sideView=false;
  const paint=()=>{
   const openSide=opening>.14?side:0,rear=ambulance&&ambulance.getRearDoors()>.14,key=[stage,openSide,rear].join('|');
   if(lastPaint===key)return;
@@ -196,12 +263,12 @@ export function attachCarArt(B,scene,root,kind,own,w,d,paintStyle){
  };
  const setDamage=value=>{
   damage=Math.max(0,Math.min(1,Number(value)||0));
-  stage=damage>=.79?3:damage>=.49?2:damage>=.18?1:0;paint();
+  stage=damage>=.79?3:damage>=.49?2:damage>=.18?1:0;paint();if(sideView)profile.paint(stage);
  };
  const setDoor=(value,which=-1)=>{
   opening=Math.max(0,Math.min(1,Number(value)||0));side=which>0?1:-1;
   hinge.position.x=side*w*.343;hinge.rotation.y=-side*opening*1.22;door.scaling.x=-side;
-  door.setEnabled(opening>.035);paint();
+  door.setEnabled(!sideView&&opening>.035);paint();
  };
  setDamage(0);
  const doorAccess=(which=-1)=>({x:(which>0?1:-1)*w*.88,z:d*.04});
@@ -211,7 +278,12 @@ export function attachCarArt(B,scene,root,kind,own,w,d,paintStyle){
   setRearDoors:value=>{ambulance.setRearDoors(value);paint()},getRearDoors:ambulance.getRearDoors,
   setEmergency:ambulance.setEmergency,getEmergency:ambulance.getEmergency,emergencyFrame:ambulance.emergencyFrame
  }:{};
- return {art,door,driverAccess:doorAccess(),doorAccess,setDamage,getDamage:()=>damage,setDoor,getDoor:()=>opening,getDoorSide:()=>side,...rear};
+ const setSideView=(value,hidden=false)=>{
+  sideView=value;art.setEnabled(!value);door.setEnabled(!value&&opening>.035);
+  profile.root.setEnabled(value&&!hidden);root.setEnabled(!hidden);
+  if(value&&!hidden)profile.paint(stage);
+ };
+ return {art,door,setSideView,driverAccess:doorAccess(),doorAccess,setDamage,getDamage:()=>damage,setDoor,getDoor:()=>opening,getDoorSide:()=>side,...rear};
 }
 export function smokeForCar(B,scene,root,own){
  const tex=new B.DynamicTexture('Fumo da radiatore',{width:20,height:20},scene,false,B.Texture.NEAREST_SAMPLINGMODE);

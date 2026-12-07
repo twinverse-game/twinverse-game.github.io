@@ -1,11 +1,12 @@
 import {createRoundedRoute} from './driving.mjs?v=r15';
-import {attachCarArt,smokeForCar} from './neighborhood-art.mjs?v=r14';
+import {attachCarArt,smokeForCar} from './neighborhood-art.mjs?v=r35';
 /** Compact 1990s/2000s Italian district, +Z north; all dimensions in world metres. */
 export function createNeighborhood(B,scene){
  const root=new B.TransformNode('Quartiere',scene),solids=[],props=[],decor=[],parked=[];
  const bounds={minX:-32,maxX:32,minZ:-29,maxZ:29};
  const spawn={x:-13,z:-5.4},destination={x:13,z:5.5,label:'Caffè Aurora',park:{x:12,z:2.84}};
  const hospital={x:11,z:25.85,label:'Pronto Soccorso',approach:{x:11,z:24.06,yaw:-Math.PI/2}};
+ const foreground=new B.TransformNode("Via Volta · arredi di primo piano",scene);foreground.parent=root;
  const staticBatches=new Map(), TAU=Math.PI*2;
  let seq=0,seed=7871;
  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
@@ -292,8 +293,11 @@ export function createNeighborhood(B,scene){
  }
  flat(11,24.06,.24,.68,hospitalStripe,.034);flat(11,24.06,.69,.22,hospitalStripe,.034);
  const lampBase=material('Pali verniciati','#5e6263','#292d30'),lampShade=material('Vetro di lampione','#bdb398','#81755c');
+ const baseBox=bx;
  function lamppost(x,z){
-  props.push({minX:x-.16,maxX:x+.16,minZ:z-.16,maxZ:z+.16,kind:'lamp',label:'Lampione'});
+  const brawlForeground=z< -4.90&&z> -6.1&&x> -21&&x< -6;
+  const bx=(...q)=>brawlForeground?box('Lampione di primo piano',...q,foreground):baseBox(...q);
+  props.push({minX:x-.16,maxX:x+.16,minZ:z-.16,maxZ:z+.16,kind:'lamp',brawlForeground,label:'Lampione'});
   bx(x,.15,z,.26,.23,.26,drain);bx(x,1.11,z,.075,1.94,.075,lampBase);
   bx(x+.13,2.08,z,.35,.075,.08,lampBase);bx(x+.34,2.04,z,.34,.105,.17,lampBase);
   bx(x+.34,1.978,z,.27,.03,.125,lampShade);
@@ -307,7 +311,9 @@ export function createNeighborhood(B,scene){
  }
  const bins=material('Bidoni del quartiere','#404849','#242828'),binLid=material('Coperchi anneriti','#5c5a51','#242929');
  for(const [x,z] of [[-10.63,-5.24],[5.35,-8.6],[20.7,-10.0],[-20.86,8.43],[-4.8,13.4],[19.9,5.6]]){
-  props.push({minX:x-.35,maxX:x+.35,minZ:z-.34,maxZ:z+.34,kind:'bin',label:'Cassonetto'});
+  const brawlForeground=z< -4.90&&z> -6.1&&x> -21&&x< -6;
+  const bx=(...q)=>brawlForeground?box('Cassonetto di primo piano',...q,foreground):baseBox(...q);
+  props.push({minX:x-.35,maxX:x+.35,minZ:z-.34,maxZ:z+.34,kind:'bin',brawlForeground,label:'Cassonetto'});
   bx(x,.44,z,.65,.66,.63,bins);bx(x,.82,z,.71,.12,.68,binLid);
   for(const i of [-1,1])bx(x+i*.23,.49,z-.322,.065,.42,.055,binLid);
  }
@@ -401,5 +407,5 @@ export function createNeighborhood(B,scene){
    car.mesh.position.x=car.x;car.mesh.position.z=car.z;car.mesh.rotation.y=car.yaw;
   }
  }
- return {root,spawn,ownCar,parked,solids,props,bounds,destination,hospital,ambulance,decor,traffic,trafficNow:()=>traffic,update};
+ return {root,setForegroundHidden:hidden=>foreground.setEnabled(!hidden),spawn,ownCar,parked,solids,props,bounds,destination,hospital,ambulance,decor,traffic,trafficNow:()=>traffic,update};
 }

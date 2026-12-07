@@ -33,10 +33,12 @@ export function createAfterAurora(B,scene,town,{minimal=false}={}){
  const M=B.MeshBuilder, C=x=>B.Color3.FromHexString(x);
  const mat=(name,color,light=null)=>{const a=new B.StandardMaterial(name,scene);a.diffuseColor=C(color);if(light)a.emissiveColor=C(light);a.specularColor=B.Color3.Black();a.backFaceCulling=false;return a;};
  const rock=mat('Aurora · cemento freddo','#747175'),chip=mat('Aurora · mattone','#77534e'),cut=mat('Aurora · fondo della faglia','#211e24','#19161a'),lip=mat('Aurora · bordo slabbrato','#504b51'),iron=mat('Aurora · ferro torto','#3e4544'),wood=mat('Aurora · frammenti di assi','#94795e'),red=mat('Aurora · nastro sporco','#994e58','#3c1822');
- const batches=new Map();
+ const batches=new Map(),foreground=new B.TransformNode('Via Volta · facciata davanti alla camera',scene);foreground.parent=root;
+ let cutawayPart=false;
  function box(label,m,x,y,z,w,h,d,yaw=0,tilt=0){
   const q=M.CreateBox(label,{width:w,height:h,depth:d},scene);q.material=m;q.position.set(x,y,z);q.rotation.set(tilt,yaw,tilt*.5);
-  q.parent=root;q.isPickable=false;
+  q.parent=cutawayPart?foreground:root;q.isPickable=false;
+  if(cutawayPart)return q;
   if(!batches.has(m))batches.set(m,[]);batches.get(m).push(q);return q;
  }
  let seed=414;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32;};
@@ -71,11 +73,13 @@ export function createAfterAurora(B,scene,town,{minimal=false}={}){
  }
  // Facade plaque and an actual door on the existing Via Volta building.
  const glass=mat('Ufficio · vetro grigio','#354046','#253035'),frame=mat('Ufficio · alluminio','#92928a'),shade=mat('Ufficio · porta scura','#191f24');
+ cutawayPart=true;
  box('Soglia di Via Volta 8',rock,workDoor.x,.15,-5.56,2.35,.17,.80);
  box('Porta ufficio',shade,workDoor.x,1.22,-5.66,1.52,2.16,.124);
  for(const d of [-.69,0,.69])box('Divisione alluminio',frame,workDoor.x+d,1.32,-5.565,.06,2.15,.048);
  for(const d of [-.36,.36])box('Vetro ingresso',glass,workDoor.x+d,1.51,-5.58,.58,1.49,.045);
  box('Maniglia ufficio',frame,workDoor.x+.13,1.06,-5.49,.13,.048,.12);
+ cutawayPart=false;
  const sign=new B.DynamicTexture('UFFICIO / Via Volta 8',{width:256,height:84},scene,false),ctx=sign.getContext();
  ctx.fillStyle='#25262a';ctx.fillRect(0,0,256,84);ctx.strokeStyle='#ccc3a7';ctx.strokeRect(4,4,248,76);
  ctx.font='bold 34px monospace';ctx.fillStyle='#eee4c6';ctx.textAlign='center';ctx.fillText('UFFICIO',128,39);
@@ -88,5 +92,5 @@ export function createAfterAurora(B,scene,town,{minimal=false}={}){
  function set(on){root.setEnabled(on);light.setEnabled(on);clock=0;}
  function update(dt){clock+=dt;if(!minimal)light.intensity=.18+.055*Math.sin(clock*1.3)+(.025*Math.sin(clock*6.2));}
  set(false);
- return {root,set,update};
+ return {root,set,update,setForegroundHidden:hidden=>foreground.setEnabled(!hidden)};
 }
