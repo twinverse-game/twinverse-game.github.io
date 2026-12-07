@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#131412">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r36">
+<link rel="stylesheet" href="./intro.css?v=r40">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -47,6 +47,7 @@
       <p class="subtitle">Il mondo grigio di Ignazio</p>
       <p class="pitch">Una mattina come le altre. Almeno per Ignazio.</p>
       <button id="startButton" class="primary" type="button" disabled>Caricamento…</button>
+      <button id="preview-evy" class="quiet" type="button" hidden>Prova la nuova scena</button>
       <button id="resume-saved" class="quiet" type="button" hidden>Continua la partita salvata</button>
       <p class="footnote">Console touch su smartphone · Tastiera su desktop.</p>
       <a class="quiet" href="../demo-6/">Vai alla Demo 6 ↗</a>
@@ -138,7 +139,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r39').catch(blocked);
+import('./intro.mjs?v=r40').catch(blocked);
 </script>
 </body>
 </html>

@@ -265,3 +265,10 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 #player-hud.breakfast-refill #health-fill{transition:width 620ms cubic-bezier(.18,.62,.33,1);animation:breakfast-refill 820ms ease-out}
 @keyframes breakfast-refill{0%,100%{filter:none}35%{filter:brightness(1.75)}}
 @media(prefers-reduced-motion:reduce){#player-hud.breakfast-refill #health-fill{transition:none;animation:none}}
+
+#preview-evy{display:block;margin:.52rem auto 0}
+#evy-mission{object-fit:contain;background:#0e1022}
+#evy-mission[data-paper]{object-fit:fill}
+#game[data-mission] #hint,#game[data-mission] #caption,#game[data-mission] #mini,#game[data-mission] #player-hud{display:none!important}
+#game[data-mission] #chapter{display:none}
+#game[data-mission] #hud .toolbox{transform:scale(.84);transform-origin:top right}
