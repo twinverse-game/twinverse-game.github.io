@@ -1,23 +1,30 @@
-import {makeMissionArt} from './evy-mission-art.mjs?v=r46';
+import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r47d';
+import {makeMissionArt} from './evy-mission-art.mjs?v=r47d';
 import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r46';
 import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r45';
 import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';
 import {arenaStats,hitDamage} from './evy-balance.mjs?v=r45';
 import {arenaDebris,stepArenaDebris} from './evy-debris.mjs?v=r46';
-export const PORT_DOOR=252,CLIENT_DESK=204;
+export const PORT_DOOR=252,CLIENT_DESK=BUNKER.desk.x;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const beats={room:0,typing:1.26,rift:4.15,pov:5.35,swing:8.7};
+export const LETTER_BEATS=Object.freeze({room:0,typing:1.55,orbit:2.55,rift:4.83,flash:5.88,pov:6.16,swing:9.51});
+export const letterRoomLive=s=>s?.stage==='writing'&&s.stageTime<LETTER_BEATS.pov;
+const beats=LETTER_BEATS;
 export function writingBeat(t){return Object.keys(beats).reverse().find(k=>t>=beats[k])??'room'}
 export const cast=Object.freeze([
  {id:'raptor',name:'Turok',hp:arenaStats.raptor.resistance,strength:arenaStats.raptor.strength,x:204,y:17,speed:45,wind:.64,range:58},
  {id:'shark',name:'Sharek',hp:arenaStats.shark.resistance,strength:arenaStats.shark.strength,x:264,y:6,speed:53,wind:.76,range:131},
  {id:'squid',name:'Pyoverskj',hp:arenaStats.squid.resistance,strength:arenaStats.squid.strength,x:299,y:38,speed:37,wind:.84,range:57},
 ]);
-export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.random}={}){
+export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rng=Math.random}={}){
  let state;
- const fresh=(stage='writing')=>({stage,t:0,stageTime:0,beat:'room',p:{x:55,y:26,face:1,hp:arenaStats.evy.resistance,max:arenaStats.evy.resistance,strength:arenaStats.evy.strength,lives:3,attack:null,hit:0,ko:0,guard:0,dash:0,dodge:0,lastBack:-3,wasBack:false,combo:0,moving:false,held:null},enemies:cast.map((e,i)=>({...e,max:e.hp,tell:0,wait:1.55+i*.43,down:0,lift:0,hit:0,strike:0,armed:true,variant:0,n:0,stagger:0,face:-1,moving:false})),turn:0,projectiles:[],shots:[],wave:0,score:0,cd:0,started:false,typing:0,timer:0,fragment:{x:235,y:20},berth:{x:275,y:23},loot:[],alliedShots:[],fragmentTaken:['flight','launch','arrive','port','office','safe'].includes(stage),firstStrike:false,freeze:0,impact:null,input:null,flight:null,debris:arenaDebris()});
- const stationPosition=(s,stage)=>{if(['port','office','safe'].includes(stage)){s.p.x=stage==='port'?68:stage==='office'?48:157;s.p.y=14;s.p.face=1;}};
- const reset=(stage='writing')=>{state=fresh(stage);stationPosition(state,stage);if(stage==='flight')resetFlight(state);if(stage==='fight')addArenaGear(state);mode(stage);return state;};
+ const fresh=(stage='writing')=>({stage,t:0,stageTime:0,beat:'room',p:{x:55,y:26,face:1,hp:arenaStats.evy.resistance,max:arenaStats.evy.resistance,strength:arenaStats.evy.strength,lives:3,attack:null,hit:0,ko:0,guard:0,dash:0,dodge:0,lastBack:-3,wasBack:false,combo:0,moving:false,held:null},enemies:cast.map((e,i)=>({...e,max:e.hp,tell:0,wait:1.55+i*.43,down:0,lift:0,hit:0,strike:0,armed:true,variant:0,n:0,stagger:0,face:-1,moving:false})),turn:0,projectiles:[],shots:[],wave:0,score:0,cd:0,started:false,typing:0,timer:0,fragment:{x:235,y:20},berth:{x:275,y:23},loot:[],alliedShots:[],fragmentTaken:['flight','launch','arrive','port','office','deal','escape','warp','lair','reprise','demo6','safe'].includes(stage),firstStrike:false,freeze:0,impact:null,input:null,flight:null,debris:arenaDebris(),bunker:makeBunker(stage),knobTaken:false});
+ const stationPosition=(s,stage)=>{
+  if(stage==='port'){s.p.x=68;s.p.y=14;s.p.face=1;}
+  if(stage==='office'){s.p.x=45;s.p.y=157;s.p.face=1;s.bunker=makeBunker(stage);}
+  if(stage==='safe'){s.p.x=49;s.p.y=166;s.p.face=1;}
+ };
+ const reset=(stage='writing')=>{state=fresh(stage);stationPosition(state,stage);if(stage==='escape'){state.p.x=BUNKER.desk.x;state.p.y=119;state.fragmentTaken=false;}if(stage==='flight')resetFlight(state);if(stage==='fight')addArenaGear(state);mode(stage);return state;};
  function addArenaGear(s){
   for(const [id,x,y] of [['shard',166,8],['rod',114,44]])if(!s.loot.some(q=>q.id===id))s.loot.push({id,owner:null,uses:alienGear[id].uses,x,y,status:'ground',fall:0});
  }
@@ -57,7 +64,18 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.rando
    else if(key==='a'&&target?.type==='pickup'){pocket(s,target.item);}
   }
   else if(key==='a'&&s.stage==='port'&&Math.abs(s.p.x-PORT_DOOR)<22){switchTo('office');cue('clear');}
-  else if(key==='a'&&s.stage==='office'&&Math.abs(s.p.x-CLIENT_DESK)<26){s.delivered=true;switchTo('safe');cue('clear');}
+  else if(key==='a'&&s.stage==='office'&&!s.p.ko&&bunkerTarget(s)?.kind==='deal'){
+   switchTo('deal');s.bunker.dealBeat=0;talk(...dealLines[0],2.20);
+  }else if(key==='a'&&s.stage==='escape'&&!s.p.ko){
+   const b=bunkerTarget(s);if(!b)return;
+   if(b.kind==='door'){switchTo('warp');cue('landing');}
+   else if(b.kind==='knob'){
+    s.bunker.collect={kind:'knob',t:0,duration:.72};s.p.moving=false;s.p.face=Math.sign(BUNKER.knob.x-s.p.x)||1;
+   }else{
+    s.bunker.loot.fragment=true;s.fragmentTaken=true;s.bunker.stolen='fragment';
+    s.bunker.direction=7;cue('clear');talk('evy','«E questo viene con me.»',2.1);
+   }
+  }
   else if(s.stage==='flight')flightAction(s,key,cue);
   else if(s.stage==='retry')reset(s.retry);
  };
@@ -97,7 +115,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.rando
  }
  function hit(s,amount,source=null){
   const p=s.p;
-  if(p.ko||p.hit>0||p.dodge>0)return false;
+  if(p.ko||p.hit>0||p.dodge>0||s.stage==='retry')return false;
   if(s.stage==='fight'&&p.guard>0&&!source?.debris){
    p.guard=0;s.freeze=.072;s.impact={x:p.x,y:p.y,t:.19,kind:'guard'};
    if(source){source.hit=.44;source.tell=0;source.wait=.88;}
@@ -202,10 +220,10 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.rando
   if(s.stage==='writing'){
    const t=s.stageTime,b=writingBeat(t);
    if(b!==s.beat){s.beat=b;if(b==='rift'||b==='pov')cue(b);}
-   if(b==='typing'){const count=Math.floor((t-1.26)*10);if(count>s.typing){s.typing=count;cue('type');}}
-   if(t>=7.32&&!s.introImpact){s.introImpact=true;cue('landing');}
-   if(t>=8.16&&!s.introBlast){s.introBlast=true;cue('enemy-shot');}
-   if(t>=10.26)switchTo('fight');
+   if(b==='typing'||b==='orbit'&&t<4.52){const count=Math.floor((t-LETTER_BEATS.typing)*8);if(count>s.typing){s.typing=count;cue('type');}}
+   if(t>=LETTER_BEATS.pov+1.97&&!s.introImpact){s.introImpact=true;cue('landing');}
+   if(t>=LETTER_BEATS.pov+2.81&&!s.introBlast){s.introBlast=true;cue('enemy-shot');}
+   if(t>=LETTER_BEATS.pov+4.91)switchTo('fight');
   }else if(s.stage==='fight'){
    fight(s,dt,axes);
    if(s.stage==='fight')stepArenaDebris(s.debris,dt,p,s.enemies,{
@@ -219,13 +237,43 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},rng=Math.rando
   else if(s.stage==='flight')stepFlight(s,dt,axes,{cue,hit:n=>hit(s,n),done:()=>{switchTo('arrive');cue('clear');}});
   else if(s.stage==='arrive'&&s.stageTime>3.45)switchTo('port');
   else if(s.stage==='port')move(s,axes,dt,93,[33,271,0,20]);
-  else if(s.stage==='office')move(s,axes,dt,82,[30,206,0,22]);
+  else if(s.stage==='office')moveBunker(s,axes,dt);
+  else if(s.stage==='deal'){
+   const beat=s.stageTime>4.32?2:s.stageTime>2.16?1:0;
+   if(beat!==s.bunker.dealBeat){s.bunker.dealBeat=beat;talk(...dealLines[beat],2.15);}
+   if(s.stageTime>6.48){
+    s.fragmentTaken=false;s.bunker=makeBunker('escape');
+    switchTo('escape');cue('alarm');
+   }
+  }else if(s.stage==='escape'){
+   moveBunker(s,axes,dt);escapeFire(s,dt,{cue,hit:n=>hit(s,n)});
+   const c=s.bunker.collect;
+   if(c&&s.stage==='escape'&&!s.p.ko&&(c.t+=dt)>=c.duration){
+    s.bunker.collect=null;s.bunker.loot.knob=true;s.knobTaken=true;s.bunker.stolen='knob';cue('clear');
+   }
+  }else if(s.stage==='warp'){
+   if(!s.bunker.warpCue&&s.stageTime>1.82){s.bunker.warpCue=true;cue('launch');}
+   if(s.stageTime>3.64){s.bunker.finish=true;switchTo('lair');}
+  }else if(s.stage==='lair'){
+   if(!s.musicStarted&&s.stageTime>=2.38){s.musicStarted=true;cue('fonembalo');}
+   if(s.stageTime>7.90)switchTo('reprise');
+  }else if(s.stage==='reprise'){
+   if(s.stageTime<2.78){const count=Math.floor(s.stageTime*8);if(count>s.typing){s.typing=count;cue('type');}}
+   if(!s.bridgeSpark&&s.stageTime>=2.78){s.bridgeSpark=true;cue('rift');}
+   if(s.stageTime>8.34)switchTo('demo6');
+  }
   render(s);
  }
- return {reset,attack,update,get target(){return gearTarget(state)},get state(){return state}};
+ return {reset,attack,update,get target(){return ['office','escape'].includes(state.stage)?bunkerTarget(state):gearTarget(state)},get state(){return state}};
 }
-export function attachMission({host,mode,cue,reduced}){
+export function attachMission({host,mode,cue,reduced,talk}){
  const canvas=document.createElement('canvas');canvas.id='evy-mission';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;image-rendering:pixelated';host.append(canvas);
- const paint=makeMissionArt(canvas,reduced);
- return makeMission({mode(stage){canvas.hidden=stage==='writing';mode(stage);},cue,render(s){canvas.hidden=s.stage==='writing'&&s.beat==='room';if(!canvas.hidden){canvas.toggleAttribute('data-paper',s.stage==='writing'&&['typing','rift'].includes(s.beat));paint(s);}}});
+ const paint=makeMissionArt(canvas,reduced,LETTER_BEATS);
+ return makeMission({mode(stage){canvas.hidden=stage==='writing';mode(stage);},cue,talk,render(s){
+  const overlay=s.stage==='writing'&&(s.beat==='rift'||s.beat==='flash');
+  canvas.hidden=s.stage==='writing'&&s.stageTime<LETTER_BEATS.rift;
+  canvas.toggleAttribute('data-letter-overlay',overlay);
+  canvas.toggleAttribute('data-reprise-overlay',s.stage==='reprise');
+  if(!canvas.hidden)paint(s);
+ }});
 }

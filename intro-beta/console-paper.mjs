@@ -1,6 +1,6 @@
 const KEY='twinverse.intro.checkpoint.v1';
 export const allowedSavePhases=['room','street','drive','cafe','office'];
-const stories={'evy-writing':'Lettera 22','evy-fight':'Piattaforma','evy-boarding':'Imbarco','evy-flight':'Volo di Evy','evy-safe':'Casa di Evy',wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',brawl:'Via Volta · scontro',office:'L’ufficio',returning:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
+const stories={'evy-writing':'Lettera 22','evy-fight':'Piattaforma','evy-boarding':'Imbarco','evy-flight':'Volo di Evy','evy-launch':'Fuga dall’anello','evy-arrive':'Attracco tra gli asteroidi','evy-port':'Passerella del bunker','evy-office':'La bottega di Chank-Cki X','evy-deal':'La trattativa','evy-escape':'Fuga dal bunker','evy-warp':'Ritorno alla tana','evy-safe':'Tana di Evy',wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',brawl:'Via Volta · scontro',office:'L’ufficio',returning:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
 export function mapping(phase,aLabel){
  const row=(k,v)=>[k,v];
  if(phase==='evy-fight')return [row('Croce','Muoviti e cambia corsia'),row('A','Pugno · E / Spazio'),row('B','Calcio · X'),row('A+B','Presa · E + X oppure G'),row('Indietro','Parata a tempo · due tocchi: salto all’indietro')];

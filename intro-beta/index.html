@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./twinverse-touch-v2.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./twinverse-favicon-v2.png">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r43">
+<link rel="stylesheet" href="./intro.css?v=r47d">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -30,7 +30,7 @@
       </div>
      </aside>
      <div id="chapter">01 / IL RISVEGLIO</div>
-     <div class="toolbox"><button id="sound" type="button" aria-pressed="false" title="Audio">Audio: sì</button><button id="pause" type="button" title="Pausa">Pausa</button></div>
+     <div class="toolbox"><button id="sound" type="button" aria-pressed="false" title="Audio">Audio: sì</button><button id="pause" type="button" title="Pausa">Pausa</button><button id="narration-voice" type="button" aria-pressed="false" hidden>Voci: no</button></div>
     </header>
     <aside id="mini" hidden aria-label="Mappa del quartiere">
      <canvas id="map" width="160" height="128"></canvas><p id="distance"></p>
@@ -50,7 +50,11 @@
       <p class="subtitle">Il mondo grigio di Ignazio</p>
       <p class="pitch">Una mattina come le altre. Almeno per Ignazio.</p>
       <button id="startButton" class="primary" type="button" disabled>Caricamento…</button>
-      <button id="preview-evy" class="quiet" type="button" hidden>Prova la nuova scena</button>
+      <details id="spoiler-scene" hidden>
+       <summary class="quiet">Spoiler</summary>
+       <p id="spoiler-note">Scorciatoia per beta tester: salta il prologo.</p>
+       <button id="preview-evy" class="quiet" type="button" aria-describedby="spoiler-note">Gioca la nuova scena</button>
+      </details>
       <button id="resume-saved" class="quiet" type="button" hidden>Continua la partita salvata</button>
       <p class="footnote">Console touch su smartphone · Tastiera su desktop.</p>
       <a class="quiet" href="../demo-6/">Vai alla Demo 6 ↗</a>
@@ -142,7 +146,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r46').catch(blocked);
+import('./intro.mjs?v=r47d').catch(blocked);
 </script>
 </body>
 </html>

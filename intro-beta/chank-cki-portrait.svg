@@ -1,11 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
- <defs><linearGradient id="hood" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b58caa"/><stop offset="1" stop-color="#322944"/></linearGradient><radialGradient id="bg"><stop stop-color="#5a436b"/><stop offset="1" stop-color="#201e36"/></radialGradient></defs>
+ <defs>
+  <radialGradient id="bg"><stop stop-color="#54426b"/><stop offset="1" stop-color="#222238"/></radialGradient>
+  <linearGradient id="skin" x2="1" y2="1"><stop stop-color="#aeb483"/><stop offset="1" stop-color="#56706a"/></linearGradient>
+  <linearGradient id="coat" x1="0" x2="1"><stop stop-color="#624437"/><stop offset="1" stop-color="#987057"/></linearGradient>
+ </defs>
  <rect width="64" height="64" fill="url(#bg)"/>
- <path d="M4 64l4-13 12-10 2-23 11-11 13 3 10 13-1 22 9 10v9" fill="#211e33" stroke="#1b1729" stroke-width="3"/>
- <path d="M7 64l6-14 10-7 1-24 10-10 11 3 8 12-1 23 10 11v6" fill="url(#hood)" stroke="#d3a9ba" stroke-width="1.4"/>
- <path d="m27 25 6-7 10 0 9 9-5 15-10 8-11-8z" fill="#171c34" stroke="#787895" stroke-width="1.7"/>
- <path d="m31 29 7 1m5 1 5 1" stroke="#b3ffea" stroke-width="2.1" stroke-linecap="round"/>
- <path d="m32 40 6 3 5-2m-5-7-2 2 3 1" fill="none" stroke="#96728c" stroke-width="1.4"/>
- <path d="M14 52l9-10 3 9 12 7 18-11 6 9v8H12z" fill="#4a3457" stroke="#ac7994" stroke-width="1.4"/>
- <path d="m49 54 3 2-3 5-3-3z" fill="#f3bf98"/>
+ <path d="M7 64l4-13 12-8 7-5 9 2 6 6 11 5 5 13z" fill="url(#coat)" stroke="#252234" stroke-width="2"/>
+ <path d="M22 48l10-7 12 7-5 16H27z" fill="#584039" stroke="#382a32"/>
+ <path d="m27 48 9-5 7 4-5 9z" fill="#ded6c0" stroke="#3b2d36"/>
+ <path d="m33 48 6-1-2 5 3 12-7 0 1-12z" fill="#b63f4e" stroke="#5b263b"/>
+ <path d="m19 45 8 2 1 17-11-10 4-4zM46 46l-4 3-2 15 11-11-5-3z" fill="#ad7e5d" stroke="#4a3640"/>
+ <path d="M28 34l-2 11 6 5 8-2 2-12z" fill="#7f8e71" stroke="#29283a" stroke-width="1.5"/>
+ <path d="M21 21q0-12 11-14 11-3 17 7l2 11-4 8-1 6-8 5-10-4-5-6z" fill="url(#skin)" stroke="#252334" stroke-width="2"/>
+ <path d="m22 27-4 4 4 3-3 4 7-2 4 4 0-5-5-2zm28 0 4 4-4 4 3 2-7-1-3 4 0-5 5-3z" fill="#c6c3b0" stroke="#4e4d54" stroke-width="1.15"/>
+ <path d="M24 24l9-2 4 2 2-1 10-1 0 7-9 2-3-4-2 4-10-1z" fill="#242437" stroke="#dbc8a7" stroke-width="1.3"/>
+ <ellipse cx="30" cy="27" rx="3" ry="1.7" fill="#e9566a"/><ellipse cx="44" cy="26.5" rx="2.8" ry="1.65" fill="#e9566a"/>
+ <path d="M30 25.8v2.4m14-3v2.5" stroke="#ffdf72" stroke-width="1.4"/>
+ <path d="m34 31 4 2 2-1m-8 5 7 1 5-2" fill="none" stroke="#404451" stroke-width="1.2"/>
+ <path d="M48 54c-2 6-6 7-9 3" fill="none" stroke="#e1b877" stroke-width="1.3" stroke-dasharray="1.15 .6"/>
+ <circle cx="47.8" cy="55" r="2.25" fill="#ebc885" stroke="#624633"/><path d="M48 54v1l1 1" stroke="#664733" stroke-width=".58"/>
 </svg>

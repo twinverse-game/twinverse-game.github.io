@@ -1,8 +1,10 @@
 import {FW as W,FH as H,MAX_POWER} from './evy-flight.mjs?v=r46';
+const fleet=typeof Image==='undefined'?null:new Image();if(fleet)fleet.src=new URL('./evy-hostile-fleet.webp?v=r47',import.meta.url);
+const fleetKinds={needle:[0,31],wing:[1,36],sentry:[2,36],carrier:[3,48]};
 const frac=x=>x-Math.floor(x), rand=k=>frac(Math.sin(37.728*k+71.318)*12783.73812);
 const stars=Array.from({length:155},(_,i)=>({x:rand(i)*W,y:rand(i+155)*H,z:rand(i+310),h:rand(i+500)}));
 const limit=(a,l,h)=>Math.max(l,Math.min(h,a));
-export function drawFlight(g,s,{rect,poly,oval,label,bar,art}){
+export function drawFlight(g,s,{rect,poly,oval,label,bar,art,ship}){
  const f=s.flight,p=s.p,t=f.elapsed;
  const sky=g.createLinearGradient(0,0,W,H);sky.addColorStop(0,'#1b1641');sky.addColorStop(.52,'#131936');sky.addColorStop(1,'#0c1024');rect(sky,0,0,W,H);
  const cloud=g.createRadialGradient(57,185,10,57,185,235);cloud.addColorStop(0,'#71335a80');cloud.addColorStop(.36,'#472e6066');cloud.addColorStop(1,'#321b4400');rect(cloud,0,0,W,H);
@@ -36,6 +38,11 @@ export function drawFlight(g,s,{rect,poly,oval,label,bar,art}){
    poly('#bb8e8d',[[-k+2,-4],[-6,-k+2],[7,-k+3],[3,0],[-7,2]]);
    poly('#493957',[[3,0],[k-2,2],[4,k-2],[-7,k-4],[-4,3]]);rect('#f4a19a',-3,-8,3,2);
   }else if(e.kind==='warden'){art.flagship(e,blink,warning);
+  }else if(fleet?.complete&&fleet.naturalWidth&&fleetKinds[e.kind]){
+   const [frame,size]=fleetKinds[e.kind];g.imageSmoothingEnabled=true;
+   g.drawImage(fleet,frame*192,0,192,192,-size*.5,-size*.5,size,size);
+   if(warning){oval('#ff945bb0',0,size*.28,4,3);oval('#ffeea0',0,size*.29,2.1,1.3);}
+   if(blink){g.globalAlpha=.6;art.flash(0,0,.26,7);g.globalAlpha=1;}
   }else if(e.kind==='carrier'||e.kind==='sentry'){
    const carrier=e.kind==='carrier',k=carrier?20:14;
    poly('#211a37',[[-k,-13],[-k*.64,-18],[-5,-13],[0,-22],[5,-13],[k*.64,-18],[k,-13],[k,5],[k-2,15],[8,12],[0,17],[-8,12],[-k+2,15],[-k,5]],'#826482',1);
@@ -81,9 +88,7 @@ export function drawFlight(g,s,{rect,poly,oval,label,bar,art}){
  }
  for(const q of s.effects){
   const pct=q.t/q.life,a=1-pct;g.globalAlpha=a;
-  const colors=q.tint==='rift'?['#c275ff','#873fb9','#fff0e7']:['#f8805b','#9c4871','#ffedb2'];
-  oval(colors[1],q.x,q.y,q.r*(.28+pct*.73),q.r*(.25+pct*.74));oval(colors[0],q.x,q.y,q.r*(.23+pct*.42),q.r*(.20+pct*.38));
-  for(let j=0;j<9;j++){const k=j*2.39+q.r,d=q.r*(.24+pct*(.56+rand(j+q.r)*.90));rect(colors[j%3],q.x+Math.cos(k)*d,q.y+Math.sin(k)*d,2+(j%3),2);}
+  art.flash(q.x,q.y,pct,q.r,q.tint);
   g.globalAlpha=1;
  }
  if(f.pulse>0){
@@ -92,7 +97,7 @@ export function drawFlight(g,s,{rect,poly,oval,label,bar,art}){
  }
  if(!p.ko){
   if(p.hit>0&&Math.floor(p.hit*22)%2)g.globalAlpha=.35;
-  g.save();g.translate(p.x,p.y);art.player(g,t,p.bank,f.power,f.scar,f.muzzle??0);g.restore();g.globalAlpha=1;
+  g.save();g.translate(p.x,p.y);g.rotate(p.bank*.16);ship(0,0,.82,t,1);if(f.muzzle>0){g.globalAlpha=Math.min(1,f.muzzle*12);for(const d of f.power>1?[-10,0,10]:[0])art.flash(d,-21,.24,4.4);g.globalAlpha=1;}g.restore();g.globalAlpha=1;
  }
  const current=s.enemiesAir.find(x=>x.kind==='warden');
  if(current){label('AMMIRAGLIA ALIENA',W/2,36,7,'#f1c0cf','center');bar(90,41,140,current.hp/current.max,'#e795a8');}
