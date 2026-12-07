@@ -261,3 +261,7 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 .thug-hp::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--energy,100%);background:linear-gradient(to bottom,#ffe0a2 0 33%,#efac64 33% 73%,#b95c51 73%);transition:width .13s linear}
 .thug-meter.ko{opacity:.55}
 @media(prefers-reduced-motion:reduce){.thug-hp::before{transition:none}}
+
+#player-hud.breakfast-refill #health-fill{transition:width 620ms cubic-bezier(.18,.62,.33,1);animation:breakfast-refill 820ms ease-out}
+@keyframes breakfast-refill{0%,100%{filter:none}35%{filter:brightness(1.75)}}
+@media(prefers-reduced-motion:reduce){#player-hud.breakfast-refill #health-fill{transition:none;animation:none}}

@@ -1,6 +1,6 @@
 // Canon: there is an office after Aurora. This playable route ends at its door;
 // the nature and cause of the damage are deliberately not explained.
-export const workDoor=Object.freeze({x:-16.33,z:-5.28,label:'Ufficio',park:{x:-16.6,z:-1.55}});
+export const workDoor=Object.freeze({x:7,z:8.25,label:'Ufficio',exit:Object.freeze({x:7,z:7.88}),park:Object.freeze({x:12,z:2.84})});
 export const afterAuroraSpawn=Object.freeze({x:13,z:4.9});
 export const streetDamage=Object.freeze([
  {id:'macerie-aurora',kind:'object',x:7.15,z:2.86,w:4.2,d:1.55},
@@ -22,9 +22,9 @@ export function getAftermathRoles(n=aftermathPaths.length,rng=Math.random){
  return roles;
 }
 export function approachGuide(p){
- if(p.x>8.85&&p.x<16.2&&p.z>-.85)return {x:9.55,z:-1.48};
- if(p.x>=-3.1&&p.z>-.75)return {x:p.x,z:-1.60};
- if(p.x>-13.85&&p.z> -5.9)return {x:-15.6,z:-1.52};
+ if(p.x>8.35&&p.z>5.72&&p.x<17.80)return {x:p.x,z:5.38};
+ if(p.x>8.35&&p.z<5.13)return {x:p.x,z:5.38};
+ if(p.x>8.35)return {x:7,z:5.38};
  return workDoor;
 }
 
@@ -71,21 +71,21 @@ export function createAfterAurora(B,scene,town,{minimal=false}={}){
   box('Cenere radente',soot,x,.057,z,1.7,.012,.51,rng()*Math.PI);
   for(let k=0;k<8;k++)box('Scheggia d’intonaco',k%2?rock:chip,x+(rng()-.5)*2.5,.12,z+(rng()-.5)*1.5,.06+rng()*.14,.06,.10+rng()*.18,rng()*Math.PI,.4);
  }
- // Facade plaque and an actual door on the existing Via Volta building.
+ // Facade plaque and an actual door on the existing Piazza 5 building.
  const glass=mat('Ufficio · vetro grigio','#354046','#253035'),frame=mat('Ufficio · alluminio','#92928a'),shade=mat('Ufficio · porta scura','#191f24');
  cutawayPart=true;
- box('Soglia di Via Volta 8',rock,workDoor.x,.15,-5.56,2.35,.17,.80);
- box('Porta ufficio',shade,workDoor.x,1.22,-5.66,1.52,2.16,.124);
- for(const d of [-.69,0,.69])box('Divisione alluminio',frame,workDoor.x+d,1.32,-5.565,.06,2.15,.048);
- for(const d of [-.36,.36])box('Vetro ingresso',glass,workDoor.x+d,1.51,-5.58,.58,1.49,.045);
- box('Maniglia ufficio',frame,workDoor.x+.13,1.06,-5.49,.13,.048,.12);
+ box('Soglia di Piazza 5',rock,workDoor.x,.15,8.57,2.35,.17,.80);
+ box('Porta ufficio',shade,workDoor.x,1.22,8.66,1.52,2.16,.124);
+ for(const d of [-.69,0,.69])box('Divisione alluminio',frame,workDoor.x+d,1.32,8.58,.06,2.15,.048);
+ for(const d of [-.36,.36])box('Vetro ingresso',glass,workDoor.x+d,1.51,8.56,.58,1.49,.045);
+ box('Maniglia ufficio',frame,workDoor.x+.13,1.06,8.49,.13,.048,.12);
  cutawayPart=false;
- const sign=new B.DynamicTexture('UFFICIO / Via Volta 8',{width:256,height:84},scene,false),ctx=sign.getContext();
+ const sign=new B.DynamicTexture('UFFICIO / Piazza 5',{width:256,height:84},scene,false),ctx=sign.getContext();
  ctx.fillStyle='#25262a';ctx.fillRect(0,0,256,84);ctx.strokeStyle='#ccc3a7';ctx.strokeRect(4,4,248,76);
  ctx.font='bold 34px monospace';ctx.fillStyle='#eee4c6';ctx.textAlign='center';ctx.fillText('UFFICIO',128,39);
- ctx.font='18px monospace';ctx.fillText('VIA VOLTA 8',128,63);sign.update();
+ ctx.font='18px monospace';ctx.fillText('PIAZZA 5',128,63);sign.update();
  const plaque=mat('Ufficio · targa fotografica','#ffffff','#aab0a6');plaque.diffuseTexture=sign;
- const board=M.CreateGround('Targa ufficio leggibile dall’alto',{width:2.36,height:.79},scene);board.parent=root;board.position.set(workDoor.x,.128,-4.73);board.material=plaque;board.isPickable=false;
+ const board=M.CreateGround('Targa ufficio leggibile dall’alto',{width:2.36,height:.79},scene);board.parent=root;board.position.set(workDoor.x,.128,7.38);board.material=plaque;board.isPickable=false;
  const light=new B.PointLight('Riflesso di un lampione guasto',new B.Vector3(-3.9,3.9,-1.55),scene);light.diffuse=C('#eeb8ae');light.range=10;light.intensity=.22;light.setEnabled(false);
  for(const [m,list] of batches){if(list.length<2)continue;const q=B.Mesh.MergeMeshes(list,true,true);if(q){q.parent=root;q.material=m;q.isPickable=false;}}
  let clock=0;

@@ -7,6 +7,7 @@ export function createRunVitals(){
   reset(){health=100;lives=3;invulnerableUntil=0},
   restore(hp,n){health=hp;lives=n;invulnerableUntil=0},
   retry(now){health=100;lives=3;invulnerableUntil=now+3},
+  refill(){if(!lives)return false;health=100;return true},
   hit(points,now){
    if(!lives||now<invulnerableUntil||!Number.isFinite(points)||points<=0)return null;
    health=Math.max(0,health-Math.max(1,Math.round(points)));
@@ -21,6 +22,7 @@ export function createArcadeHud(root){
  const get=id=>document.getElementById(id);
  const main=get('player-hud'),fill=get('health-fill'),health=get('health-meter'),digits=get('health-value'),lives=get('life-gems');
  const caption=get('caption'),speech=get('caption-face'),speechName=get('caption-name'),words=get('caption-words'),arrow=get('arcade-go');
+ let refillTimer;
  let lifeCache=3,healthCache=100,dirCache='';
  const cache=new Map();
  function portrait(speaker,atlas){
@@ -36,6 +38,7 @@ export function createArcadeHud(root){
  }
  return {
   show(on){main.hidden=!on},
+  refill(){clearTimeout(refillTimer);main.classList.remove("breakfast-refill");void main.offsetWidth;main.classList.add("breakfast-refill");refillTimer=setTimeout(()=>main.classList.remove("breakfast-refill"),850)},
   paint({health:hp,lives:n}){
    if(healthCache!==hp){healthCache=hp;fill.style.width=hp+'%';digits.textContent=hp;health.setAttribute('aria-valuenow',String(hp));main.dataset.low=String(hp<=30);}
    if(lifeCache!==n){
