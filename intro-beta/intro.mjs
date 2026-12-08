@@ -1564,7 +1564,7 @@ function eveningFrame(preview=false){
  chapter.textContent='06 / DI NUOVO A CASA';
  say('Di nuovo a casa.',1.65);
 }
-function beginEvyScene(stage='writing',seated=false){
+function beginEvyScene(stage='writing',seated=false,{fromEvyIntro=false}={}){
  if(!mission)return;
  crossing=false;paused=false;walking=false;officeReturn=2;eveningHome=true;officeWorkDone=true;wakeSound();
  town.root.setEnabled(false);aurora.root.setEnabled(false);office.hide();room.root.setEnabled(true);room.ceiling?.(false);
@@ -1581,9 +1581,15 @@ function beginEvyScene(stage='writing',seated=false){
  shadow.setEnabled(true);insideAvatar.plane.setEnabled(true);
  $('pause').textContent='Pausa';$('pause').setAttribute('aria-pressed','false');
  setPhase('evy');const s=mission.reset(stage);
+ if(stage==='writing'&&fromEvyIntro){
+  // The original Turok reveal is the last beat of writing; skip only the preceding room.
+  s.stageTime=LETTER_BEATS.pov;
+  chapter.textContent='PRIMA SCENA DI EVY';$('console-phase').textContent=chapter.textContent;
+  display.player(evySpeaker);
+ }
  if(stage==='boarding'){s.enemies=[];s.p.x=233;s.p.y=19;}
- if(stage==='writing')insideAvatar.draw(0,false,-1,{type:'letter',time:0});
- camSwitch=!seated;mission.update(0);if(stage==='writing')cameraAim(seated?1/60:.1);
+ if(stage==='writing'&&!fromEvyIntro)insideAvatar.draw(0,false,-1,{type:'letter',time:0});
+ camSwitch=!seated;mission.update(0);if(stage==='writing'&&!fromEvyIntro)cameraAim(seated?1/60:.1);
 }
 function evyMode(stage){
  game.dataset.mission=stage;clearInput();
@@ -1752,7 +1758,16 @@ for(const [el,key] of [[act,'a'],[brake,'b']])el.addEventListener('pointerdown',
  pressBattle(key,e.pointerId,evy?k=>mission.attack(k):townFight?queueTopDown:queueCafeInput);
 });
 brake.addEventListener('click',e=>{if(!$('modal').hidden)dismiss(false);else if(phase==='drive'){if(!e.detail)driveFire();}else if(phase==='street'){if(modeTarget?.kind)streetFoot('voice');else if(!e.detail||performance.now()-(recentCafeTap.get('b')??-Infinity)>850)queueTopDown('b');}else if(phase==='evy'){if(!paused&&(!e.detail||performance.now()-lastMissionTap.b>780))mission.attack('b');}else if(fighting()){if(!e.detail||performance.now()-(recentCafeTap.get('b')??-Infinity)>850)queueCafeInput('b');}else if(phase!=='drive')togglePause()});
-act.addEventListener('click',e=>{if(phase==='street'&&!modeTarget?.kind&&e.detail&&performance.now()-(recentCafeTap.get('a')??-Infinity)<850)return;if(phase==='evy'&&mission.state.stage==='fight'&&e.detail&&performance.now()-lastMissionTap.a<780)return;if(phase==='drive'){if(!e.detail&&!paused&&!crossing)gasPulse=.14;return;}if(!fighting()||!e.detail||performance.now()-(recentCafeTap.get('a')??-Infinity)>850)action();});btn.addEventListener('click',startGame);$('preview-evy').addEventListener('click',()=>{if(phase==='title'&&mission&&$('spoiler-scene').open){$('spoiler-scene').open=false;wakeSound();enterHomeRoom(true);}});$('restart').addEventListener('click',startGame);$('retry-checkpoint').addEventListener('click',()=>recoverAtCheckpoint(true));
+act.addEventListener('click',e=>{if(phase==='street'&&!modeTarget?.kind&&e.detail&&performance.now()-(recentCafeTap.get('a')??-Infinity)<850)return;if(phase==='evy'&&mission.state.stage==='fight'&&e.detail&&performance.now()-lastMissionTap.a<780)return;if(phase==='drive'){if(!e.detail&&!paused&&!crossing)gasPulse=.14;return;}if(!fighting()||!e.detail||performance.now()-(recentCafeTap.get('a')??-Infinity)>850)action();});btn.addEventListener('click',startGame);function startSpoilerCheckpoint(id){
+ if(phase!=='title'||!mission||!$('spoiler-scene').open||paper.opened)return;
+ $('spoiler-scene').open=false;
+ paper.resetLog();
+ clearInput();
+ if(id==='evy')beginEvyScene('writing',false,{fromEvyIntro:true});
+ else if(id==='chank')beginEvyScene('office');
+}
+$('preview-evy').addEventListener('click',()=>startSpoilerCheckpoint('evy'));
+$('preview-chank').addEventListener('click',()=>startSpoilerCheckpoint('chank'));$('restart').addEventListener('click',startGame);$('retry-checkpoint').addEventListener('click',()=>recoverAtCheckpoint(true));
 $('modalClose').addEventListener('click',()=>dismiss(true));$('modalCancel').addEventListener('click',()=>dismiss(false));$('sound').addEventListener('click',toggleMute);$('pause').addEventListener('click',togglePause);
 $('narration-voice').addEventListener('click',()=>{
  if(voice.toggle()&&!muted&&!caption.hidden){

@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./twinverse-touch-v2.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./twinverse-favicon-v2.png">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r47d">
+<link rel="stylesheet" href="./intro.css?v=r48-checkpoints">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -52,8 +52,11 @@
       <button id="startButton" class="primary" type="button" disabled>Caricamento…</button>
       <details id="spoiler-scene" hidden>
        <summary class="quiet">Spoiler</summary>
-       <p id="spoiler-note">Scorciatoia per beta tester: salta il prologo.</p>
-       <button id="preview-evy" class="quiet" type="button" aria-describedby="spoiler-note">Gioca la nuova scena</button>
+       <p id="spoiler-note">Checkpoint per beta tester</p>
+       <div class="spoiler-checkpoints" aria-describedby="spoiler-note">
+        <button id="preview-evy" class="quiet" type="button">01 · Prima scena di Evy</button>
+        <button id="preview-chank" class="quiet" type="button">02 · Arrivo da Chank-Cki X</button>
+       </div>
       </details>
       <button id="resume-saved" class="quiet" type="button" hidden>Continua la partita salvata</button>
       <p class="footnote">Console touch su smartphone · Tastiera su desktop.</p>
@@ -146,7 +149,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r48').catch(blocked);
+import('./intro.mjs?v=r48-checkpoints').catch(blocked);
 </script>
 </body>
 </html>
