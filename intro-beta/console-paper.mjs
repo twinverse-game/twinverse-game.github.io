@@ -1,8 +1,10 @@
 const KEY='twinverse.intro.checkpoint.v1';
 export const allowedSavePhases=['room','street','drive','cafe','office'];
-const stories={'evy-writing':'Lettera 22','evy-fight':'Piattaforma','evy-boarding':'Imbarco','evy-flight':'Volo di Evy','evy-launch':'Fuga dall’anello','evy-arrive':'Attracco tra gli asteroidi','evy-port':'Passerella del bunker','evy-office':'La bottega di Chank-Cki X','evy-deal':'La trattativa','evy-escape':'Fuga dal bunker','evy-warp':'Ritorno alla tana','evy-safe':'Tana di Evy',wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',brawl:'Via Volta · scontro',office:'L’ufficio',returning:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
+const stories={'evy-demo6':'La tana di Evy','evy-demo6-duel':'Duello nella tana','evy-writing':'Lettera 22','evy-fight':'Piattaforma','evy-boarding':'Imbarco','evy-flight':'Volo di Evy','evy-launch':'Fuga dall’anello','evy-arrive':'Attracco tra gli asteroidi','evy-port':'Passerella del bunker','evy-office':'La bottega di Chank-Cki X','evy-deal':'La trattativa','evy-escape':'Fuga dal bunker','evy-warp':'Ritorno alla tana','evy-safe':'Tana di Evy',wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',brawl:'Via Volta · scontro',office:'L’ufficio',returning:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
 export function mapping(phase,aLabel){
  const row=(k,v)=>[k,v];
+ if(phase==='evy-demo6-duel')return [row('Croce','Muoviti; in alto salti'),row('A','Pugno · E / Spazio'),row('B','Calcio · X'),row('A+B','Presa · G'),row('Indietro','Parata a tempo; due tocchi: saltello indietro')];
+ if(phase==='evy-demo6')return [row('Croce','Muoviti · frecce o WASD'),row('A','Interagisci, avanza una battuta o colpisci · E / Spazio'),row('B','Tieni premuto per parare; tocca per schivare · X'),row('A+B','Presa nel duello · G'),row('Visuale','Trascina sulla scena · Q / C')];
  if(phase==='evy-fight')return [row('Croce','Muoviti e cambia corsia'),row('A','Pugno · E / Spazio'),row('B','Calcio · X'),row('A+B','Presa · E + X oppure G'),row('Indietro','Parata a tempo · due tocchi: salto all’indietro')];
  if(phase==='evy-flight')return [row('Croce','Pilota · frecce o WASD'),row('A','Tieni premuto per sparare · E / Spazio'),row('B','Risonanza: cancella i colpi in arrivo · X')];
  if(phase==='evy-boarding')return [row('Croce','Raggiungi la navicella'),row('A','Raccogli il frammento o sali a bordo · E / Spazio')];
@@ -31,7 +33,7 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
  const name=(phase,after=false)=>after&&['street','drive'].includes(phase)?'Dopo l’Aurora · verso l’ufficio':stories[phase];
  function refresh(){
   const data=read();loadTitle.hidden=!data;loadButton.disabled=!data;
-  get('paper-save-info').textContent=data?'Salvataggio: '+name(data.phase,data.afterAurora)+' · '+new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(data.at):'Nessun salvataggio su questo dispositivo.';
+  get('paper-save-info').textContent=data?'Salvataggio: '+name(data.evyCheckpoint==='demo6'?'evy-demo6':data.phase,data.afterAurora)+' · '+new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(data.at):'Nessun salvataggio su questo dispositivo.';
  }
  function append(name,text){
   if(!name||!text)return;
@@ -39,7 +41,7 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
   recent.push({name,text});if(recent.length>20)recent.shift();
  }
  function render(){
-  const phase=getPhase(),canSave=allowedSavePhases.includes(phase)||phase==='brawl'||['evy-writing','evy-fight','evy-boarding','evy-flight','evy-safe'].includes(phase);
+  const phase=getPhase(),canSave=allowedSavePhases.includes(phase)||phase==='brawl'||['evy-writing','evy-fight','evy-boarding','evy-flight','evy-safe','evy-demo6','evy-demo6-duel'].includes(phase);
   get('paper-context').textContent=name(phase,document.body.dataset.afterAurora==='true')??'TwinVerse';
   get('paper-title').textContent=current==='select'?'Comandi':'Foglio di Ignazio';
   main.hidden=current!=='start';controls.hidden=current!=='select';

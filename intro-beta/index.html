@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./twinverse-touch-v2.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./twinverse-favicon-v2.png">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r48-checkpoints">
+<link rel="stylesheet" href="./intro.css?v=r49">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -43,6 +43,8 @@
     <div id="caption" role="status" hidden><span id="caption-face" class="arcade-face" hidden aria-hidden="true"></span><div><strong id="caption-name" hidden></strong><span id="caption-words"></span></div></div>
     <div id="hint" role="status" hidden></div>
     <div id="spots" aria-hidden="true"></div>
+    <aside id="continuation-opponent" hidden><span>EVY</span><i></i></aside>
+    <div id="continuation-status" role="status" hidden></div>
     <section id="start" class="screen" aria-label="Menu introduttivo">
      <div class="title-card">
       <div class="eyebrow"><span></span> BETA GIOCABILE / PROLOGO 01</div>
@@ -60,7 +62,6 @@
       </details>
       <button id="resume-saved" class="quiet" type="button" hidden>Continua la partita salvata</button>
       <p class="footnote">Console touch su smartphone · Tastiera su desktop.</p>
-      <a class="quiet" href="../demo-6/">Vai alla Demo 6 ↗</a>
      </div>
     </section>
     <section id="modal" class="screen compact" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
@@ -82,7 +83,7 @@
     </section>
     <section id="defeat" class="screen compact" aria-label="Partita terminata" hidden><div class="panel"><div class="eyebrow">TWINVERSE / 0 VITE</div><h2>Game over</h2><button id="retry-checkpoint" class="primary" type="button">Riprova dal checkpoint</button></div></section>
     <section id="finish" class="screen compact" aria-label="Fine della sequenza" hidden>
-     <div class="panel"><div class="eyebrow">PROLOGO / FINE DELLA SEQUENZA GIOCABILE</div><h2>Non era una mattina come le altre.</h2><p>La scena successiva comincia qui.</p><div class="finish-actions"><button id="restart" class="primary" type="button">Rigioca l’introduzione</button><a class="quiet" href="../demo-6/">Apri la Demo 6 ↗</a></div></div>
+     <div class="panel"><div class="eyebrow">PROLOGO / FINE DELLA SEQUENZA GIOCABILE</div><h2>Non era una mattina come le altre.</h2><p>La scena successiva comincia qui.</p><div class="finish-actions"><button id="restart" class="primary" type="button">Rigioca l’introduzione</button></div></div>
     </section>
    </div>
    <div id="frame-mark" aria-hidden="true"><span>T</span><span>V</span></div>
@@ -149,7 +150,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r48-checkpoints').catch(blocked);
+import('./intro.mjs?v=r49').catch(blocked);
 </script>
 </body>
 </html>

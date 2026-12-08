@@ -1,0 +1,98 @@
+/* Native Demo 6 continuation: its actual director, physics and renderer reuse
+ * the Beta's WebGL engine, screen, buttons, save paper and accessibility UI. */
+export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFail,isPaused,isMuted,axes,prefersReduced}){
+ const {Stage,Director,Audio}=B.Demo6??{};
+ const duel=window.__twinVerseDuel;
+ let stage,director,audio,ownedAudio=false,active=false,failed=false,ready=false,completed=false,hud=null,tick=0,pendingA=false,pendingB=false,pendingGrapple=false,heldA=false,heldB=false,bDown=0,error=null;
+ const stopped=()=>!active||!ready||isPaused()||completed||failed||document.hidden;
+ const clear=()=>{pendingA=pendingB=pendingGrapple=heldA=heldB=false;bDown=0;duel?.reset();};
+ const sound=()=>{
+  if(!audio||isMuted())return;
+  const shared=audioContext();
+  if(shared&&audio.ctx!==shared){if(ownedAudio)audio.ctx?.close?.().catch(()=>{});audio.ctx=shared;ownedAudio=false;}
+  if(!audio.ctx){audio.unlock();ownedAudio=Boolean(audio.ctx);}
+  else if(audio.ctx.state==='suspended')audio.unlock();
+ };
+ function preload(retry=false){
+  if(stage)return true;
+  if(failed&&!retry)return false;
+  failed=false;error=null;
+  try{
+   if(!Stage||!Director||!Audio)throw Error('Motore della tana non disponibile');
+   window.__twinVerseEntrance.installEntranceAudio();
+   audio=new Audio();const shared=audioContext();if(shared)audio.ctx=shared;
+   audio.muted=isMuted();
+   director=new Director(audio);
+   stage=new Stage(canvas,audio,engine);
+   return true;
+  }catch(e){failed=true;error=e;console.error('Continuazione della tana non disponibile',e);return false;}
+ }
+ function enter(startAt=1){
+  if(!preload(true)){onFail(error);return false;}
+  active=true;ready=false;completed=false;hud=null;tick=0;clear();
+  if(Number.isInteger(startAt)&&startAt>1&&startAt<=5)director.resetToPhase(startAt);
+  document.body.dataset.state='playing';
+  sound();
+  return true;
+ }
+ function leave(){
+  if(!active&&!stage)return;
+  active=false;clear();ready=false;completed=false;
+  delete document.body.dataset.state;
+  if(director){window.__twinVerseEntrance.disposeEntrance(director);window.__twinVerseGrapple.reset(director);}
+  stage?.dispose();
+  if(audio?.ctx&&ownedAudio)audio.ctx.close().catch(()=>{});
+  ownedAudio=false;stage=director=audio=hud=null;
+  failed=false;error=null;
+ }
+ function press(which){
+  if(stopped())return;
+  sound();
+  if(which==='g'){if(duel.isDuel(director))pendingGrapple=true;return;}
+  if(duel.isDuel(director)){duel.press(director,which.toUpperCase(),which);return;}
+  if(which==='a'){
+   if(heldA)return;
+   heldA=true;
+   pendingA=true;
+  }else if(which==='b'){
+   if(heldB)return;
+   heldB=true;bDown=performance.now();
+  }
+ }
+ function release(which,normal=true){
+  if(duel?.isDuel(director)){duel.release(director,which.toUpperCase(),which,!normal);return;}
+  if(which==='a')heldA=false;
+  if(which==='b'){
+   if(!stopped()&&normal&&heldB&&bDown>0&&performance.now()-bDown<230)pendingB=true;
+   heldB=false;bDown=0;
+  }
+ }
+ function tap(which){press(which);release(which);}
+ function rotate(delta){if(stopped()||hud?.phase!==1)return;director.rotateExploreCamera(delta);}
+ function draw(dt){
+  if(!active||!stage||failed)return;
+  audio.muted=isMuted();
+  director.paused=isPaused()||document.hidden;
+  document.body.dataset.state=director.paused?'paused':completed?'gameover':'playing';
+  director.syncLoadingState(stage.isReady,stage.loadingProgress,stage.loadingLabel);
+  if(!stopped()){
+   const {x,y}=axes(),chord=duel.sample(director,true,director.hitstopTimer<=0);
+   director.step(dt,{moveX:x,moveY:y,action1JustPressed:!chord&&pendingA,action2JustPressed:!chord&&pendingB,action2Held:!chord&&heldB,duelStrike:chord?.strike,arcadeGrapple:pendingGrapple||!!chord?.grapple});
+   pendingA=pendingB=pendingGrapple=false;
+  }
+  window.__twinVerseEntrance.tickEntrance(director,stage.isReady);
+  if(stage.isReady){
+   try{stage.renderFrame(director.getStageSnapshot(),dt);}
+   catch(e){failed=true;error=e;console.error('Errore nella continuazione della tana',e);onFail(e);return;}
+  }
+  tick+=dt;
+  const justReady=stage.isReady&&!ready;
+  ready=stage.isReady;
+  if(tick>=.06||!hud||justReady){
+   tick=0;hud={...director.getHUDState(),ready,loadingProgress:stage.loadingProgress,loadingLabel:stage.loadingLabel};
+   completed=Boolean(hud.demoCompleted);
+   onHud(hud);
+  }
+ }
+ return {get active(){return active;},get ready(){return ready;},get completed(){return completed;},get state(){return hud;},get failed(){return failed;},preload,enter,leave,clear,press,release,tap,rotate,draw,wake:sound};
+}

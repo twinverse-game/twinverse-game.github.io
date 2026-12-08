@@ -1,5 +1,5 @@
 import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r48';
-import {makeMissionArt} from './evy-mission-art.mjs?v=r48';
+import {makeMissionArt} from './evy-mission-art.mjs?v=r49';
 import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r48';
 import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r45';
 import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';

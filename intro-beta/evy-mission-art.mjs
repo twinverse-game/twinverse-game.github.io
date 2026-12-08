@@ -1,5 +1,7 @@
 import {createBridgeArt} from './twinverse-bridge-art.mjs?v=r47';
-import {drawBunker} from './evy-bunker-art.mjs?v=r48';
+import {drawBunker} from './evy-bunker-art.mjs?v=r49';
+import {isBunkerStage,stepBunkerCamera} from './evy-bunker-camera.mjs?v=r49';
+import {bunkerTarget} from './evy-bunker.mjs?v=r49';
 import {spaceArt} from './evy-space-art.mjs?v=r47';
 import {drawFlight} from './evy-flight-art.mjs?v=r48';
 import {FH} from './evy-flight.mjs?v=r48';
@@ -357,24 +359,60 @@ export function makeMissionArt(canvas,reduced,beats){
   const x=mix(44,121,ease(s.stageTime/.83));evy({...s,p:{...s.p,moving:s.stageTime<.83,face:1,artDir:2}},x,174,1.06);
   label('TANA DI EVY',160,214,9,'#ffd9e8','center');label('FINE ANTEPRIMA   ·   A: RIVEDI LA SCENA',160,230,6,'#a8cbd8','center');
  }
+ let bunkerCamera=null;
+ function bunkerFrame(s,height){
+  bunkerCamera=stepBunkerCamera(bunkerCamera,s,W,height,reduced);
+  const c=bunkerCamera;
+  g.setTransform(1,0,0,1,0,0);
+  const dark=g.createLinearGradient(0,0,0,height);
+  dark.addColorStop(0,'#1b1529');dark.addColorStop(.38,'#2d253b');dark.addColorStop(.76,'#202538');dark.addColorStop(1,'#141521');
+  rect(dark,0,0,W,height);
+  // The cutaway's outer rock is an extension of the set, not empty padding.
+  g.save();
+  g.setTransform(c.z,0,0,c.zy,c.offsetX,c.offsetY);
+  const above=g.createLinearGradient(0,-95,0,0);above.addColorStop(0,'#1b1529');above.addColorStop(1,'#3f3044');
+  rect(above,-3,-120,W+6,121);
+  for(let i=0;i<17;i++){
+   const x=i*26-51,y=-12-seed(i+404)*83,d=14+seed(i+497)*23;
+   poly('#272133',[[x,y],[x+11,y-11],[x+27,y-7],[x+37,y+12],[x+9,y+19]],i%2?'#4b394e':'#3b3148');
+   poly(null,[[x+2,y],[x+11,y-d*.31],[x+26,y-d*.15]],'#6f51684a',1);
+  }
+  const below=g.createLinearGradient(0,238,0,350);below.addColorStop(0,'#292d3e');below.addColorStop(1,'#191725');
+  rect(below,-3,238,W+6,130);
+  for(let i=0;i<5;i++){
+   const yy=242+i*i*3;poly(null,[[0,yy],[320,yy]],i%2?'#50425b':'#1f2234',1);
+  }
+  for(let i=-6;i<=6;i++)poly(null,[[160+i*39,240],[160+i*66,360]],'#161c2e69',1);
+  drawBunker(g,s,{rect,poly,oval,label,hud:false,evy:(v,x,y,k)=>{
+   const pick=v.bunker.collect;
+   evy({...v,p:{...v.p,artDir:[2,3,4,5,6,7,0,1][v.bunker.direction??6],attack:pick?{key:'pickup',t:pick.t*.40}:null}},x,y,k);
+  },ring,knobImage:bridge.knobImage});
+  g.restore();
+  g.setTransform(1,0,0,1,0,0);
+  if(s.stage==='deal')return;
+  const alarm=s.stage==='escape',q=s.bunker,at=bunkerTarget(s);
+  rect('#151524ef',0,height-17,W,17);rect(alarm?'#b5739c':'#719f9d',0,height-17,W,1);
+  if(alarm){
+   label(q.loot.fragment?'✓ FRAMMENTO':'· FRAMMENTO',12,height-6,7,q.loot.fragment?'#8aebc8':'#f9d1f6');
+   label(q.loot.knob?'✓ POMELLO':'· POMELLO',89,height-6,7,q.loot.knob?'#8aebc8':'#f5d6a2');
+   const action=at?.kind==='door'?'A · SFONDA':at?.kind==='knob'?'A · APRI LA VETRINA':
+    at?'A · RACCOGLI':q.loot.fragment&&q.loot.knob?'VERSO L’USCITA':'EVITA I COLPI';
+   label(action,W-12,height-6,7,'#ffd3dd','right');
+  }else label(at?'A · MOSTRA IL FRAMMENTO':'AVVICINATI A CHANK-CKI X',W*.5,height-6,7,'#f1dae6','center');
+ }
  return s=>{
   const paperMode=canvas.hasAttribute('data-letter-overlay'),ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight);
   const hh=['flight','launch'].includes(s.stage)?FH:ratio>0?Math.round(Math.max(H,Math.min(640,W/ratio))):H;
   if(canvas.height!==hh)canvas.height=hh;
   const margin=['flight','launch'].includes(s.stage)?0:(hh-H)/2;
   g.setTransform(1,0,0,1,0,margin);g.globalAlpha=1;g.imageSmoothingEnabled=false;
+  if(isBunkerStage(s.stage)){bunkerFrame(s,hh);return;}
+  bunkerCamera=null;
   if(s.stage==='lair'){bridge.lair(s,W,hh,margin);return;}
   if(s.stage==='reprise'){bridge.reprise(s,W,hh,margin);return;}
   if(s.stage==='demo6'){rect('#100e21',0,-margin,W,hh);return;}
   if(paperMode){letterRift(s,hh,margin);return;}
-  if(margin>0&&['office','deal','escape'].includes(s.stage)){
-   const stoneback=g.createLinearGradient(0,-margin,0,0);stoneback.addColorStop(0,'#1c1729');stoneback.addColorStop(1,'#342436');rect(stoneback,0,-margin,W,margin);
-   for(let i=0;i<9;i++){
-    const x=i*41-10,Y=-margin+seed(i+150)*margin;
-    poly(null,[[x,-margin],[x+10,Y],[x+22,Y+7],[x+28,-2]],i%2?'#473245':'#31283c',1);
-   }
-   rect('#21182d',0,H,W,margin);
-  }else if(margin>0){
+  if(margin>0){
    const b=g.createLinearGradient(0,-margin,0,hh-margin);b.addColorStop(0,'#14152c');b.addColorStop(.4,'#19152e');b.addColorStop(.65,'#201e35');b.addColorStop(1,'#111528');
    rect(b,0,-margin,W,hh);
    for(const [x,y,z] of stars){if(y<H/2)rect(z>.87?'#b18fb7':'#4e4b74',x,-margin+(y/(H/2))*margin,1,1);if(s.stage==='flight'&&y>H/2)rect('#4e5676',x,H+(y-H/2)/(H/2)*margin,1,1);}
@@ -493,10 +531,6 @@ export function makeMissionArt(canvas,reduced,beats){
    art.outpost(t,ease(t/3.20),berth,ship);
    title('PORTO TRA GLI ASTEROIDI','APPUNTAMENTO CON CHANK-CKI X');
   }else if(s.stage==='port')portFront(s);
-  else if(['office','deal','escape'].includes(s.stage))drawBunker(g,s,{rect,poly,oval,label,evy:(v,x,y,k)=>{
-   const c=v.bunker.collect;
-   evy({...v,p:{...v.p,artDir:[2,3,4,5,6,7,0,1][v.bunker.direction??6],attack:c?{key:'pickup',t:c.t*.40}:null}},x,y,k);
-  },ring,knobImage:bridge.knobImage});
   else if(s.stage==='warp')flightHome(s);
   else if(s.stage==='safe')homeReturn(s);
  };

@@ -20,9 +20,11 @@ const gang=[
 const blue='#24477c',blueShadow='#1c2956',blueLight='#5276b4',brass='#d5a77d';
 const crewAtlas=typeof Image==='undefined'?null:new Image();
 if(crewAtlas)crewAtlas.src=new URL('./chank-crew-atlas.webp?v=r48',import.meta.url);
+const chankSprite=typeof Image==='undefined'?null:new Image();
+if(chankSprite)chankSprite.src=new URL('./chank-cki-seated.webp?v=r49',import.meta.url);
 const deep='#141523',ink='#10111d';
 const noise=i=>{const f=Math.sin(i*12.9898+23.93)*43758.5453;return f-Math.floor(f);};
-export function drawBunker(g,s,{rect,poly,oval,label,evy,ring,knobImage}){
+export function drawBunker(g,s,{rect,poly,oval,label,evy,ring,knobImage,hud=true}){
  const t=s.t??0, state=s.bunker, alarm=s.stage==='escape', deal=s.stage==='deal';
  const wash=g.createLinearGradient(0,7,0,229);wash.addColorStop(0,'#1a1529');wash.addColorStop(.31,'#282032');wash.addColorStop(1,'#1b2436');rect(wash,0,0,320,240);
  const path=(c,p,w=1)=>poly(null,p,c,w);
@@ -338,30 +340,13 @@ export function drawBunker(g,s,{rect,poly,oval,label,evy,ring,knobImage}){
   // Chank-Cki X, seated; tailored earth-brown suit against the cobalt guards.
   poly('#2c2230',[[140,92],[137,84],[139,76],[144,72],[180,72],[185,77],[184,90]],'#7d5869',2);
   poly('#5a4653',[[140,87],[142,77],[180,77],[183,86],[172,91],[143,91]],'#433040');
-  poly(grade(143,85,175,105,[[0,'#a88067'],[.47,'#725042'],[.75,'#684637'],[1,'#4e3439']]),[[142,112],[143,97],[149,88],[154,85],[165,85],[172,87],[178,97],[180,112]],'#302334',1.6);
-  poly('#50333b',[[150,91],[157,89],[162,92],[167,88],[173,92],[170,110],[153,110]],'#b08769');
-  poly('#c9b0a3',[[153,87],[159,89],[163,89],[168,87],[167,95],[162,101],[156,94]],'#65464c',.8);
-  poly('#aa4053',[[158,91],[163,91],[164,94],[162,96],[164,105],[160,108],[158,105],[160,96],[157,94]],'#592d3b');
-  path('#ac826a',[[153,88],[150,92],[154,94],[150,97],[157,106]]);
-  path('#b28d75',[[169,88],[173,91],[170,95],[174,98],[167,106]]);
-  path('#d09177a0',[[145,95],[147,91],[153,89]],1.15);
-  path('#931e3e55',[[174,94],[177,98],[177,104]],1.3);
-  path('#e4bc81',[[162,104],[165,107],[168,108],[171,105]],.9);
-  oval('#e3b481',172,105,1.45,1.12);
-  rect('#a9856d',155,103,1,1);rect('#a9856d',155,106,1,1);
-  const talk=deal&&state.dealBeat===1, jaw=talk&&Math.sin(t*13)>.05?1.4:0;
-  // Slim bald lizard head, sparse ashy wisps immediately below the cheek–ear seam.
-  poly('#697c68',[[150,76],[149,69],[152,64],[154,59],[159,57],[165,57],[169,62],[171,72],[175,77],[172,82],[168,85+jaw],[159,86+jaw],[155,83+jaw],[152,80]],'#263537',1.5);
-  poly(grade(151,57,171,84,[[0,'#eee0aa'],[.38,'#b3b081'],[.7,'#8a9678'],[1,'#68796e']]),[[153,70],[154,64],[157,60],[163,60],[167,63],[168,70],[168,73],[173,77],[171,81],[167,84+jaw],[160,84+jaw],[154,80]],'#7d806e');
-  poly('#7a8a74',[[154,72],[158,74],[159,77],[157,81],[154,79]],'#7a806e');
-  path('#9fa097',[[153,75],[151,77],[152,81]],1);path('#d3c7b1',[[152,77],[150,78],[150,80]],.7);
-  path('#b6aca2',[[156,77],[154,80],[154,82]],.8);path('#d5c7b1',[[171,75],[172,76],[172,79]],.7);
-  path('#472f46',[[152,69],[158,69],[159,72],[157,74],[153,73],[152,69]],1);
-  path('#472f46',[[161,69],[169,69],[169,73],[166,74],[163,73],[161,69]],1);
-  path('#785b67',[[158,70],[163,70]]);
-  oval('#ab3a4b',155.5,71,1.05,1.2);oval('#ab3a4b',165.5,71,1.05,1.2);
-  rect('#ffe28d',155.5,70.82,.8,.8);rect('#ffe28d',165.6,70.82,.8,.8);
-  path('#5e4247',[[163,79+jaw*.5],[168,80+jaw],[171,79]],.65);rect('#e1ba91',172,76,1,1);
+  if(chankSprite?.complete&&chankSprite.naturalWidth){
+   const H=88,W=H*chankSprite.naturalWidth/chankSprite.naturalHeight;
+   const speaking=deal&&state.dealBeat===1,tilt=speaking?Math.sin(t*7.8)*.026:Math.sin(t*2.35)*.007;
+   g.save();g.translate(160,115);g.rotate(tilt);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+   g.drawImage(chankSprite,-W*.50,-H,W,H);
+   g.restore();
+  }
  }
  function desk(){
   oval('#15152475',160,122,57,11);
@@ -459,7 +444,7 @@ export function drawBunker(g,s,{rect,poly,oval,label,evy,ring,knobImage}){
  const target=bunkerTarget(s);
  if(s.stage==='office'&&target?.kind==='deal')ring(BUNKER.desk.x,BUNKER.desk.y+2,t,true);
  // Quest ribbon deliberately uses readable, quiet geometry, not spoken dialogue.
- if(!deal){
+ if(hud&&!deal){
   rect('#151524',0,225,320,15);rect(alarm?'#b5739c':'#719f9d',0,225,320,1);
   if(alarm){
    label(state.loot.fragment?'✓ FRAMMENTO':'· FRAMMENTO',12,235,6,state.loot.fragment?'#8aebc8':'#f9d1f6');
