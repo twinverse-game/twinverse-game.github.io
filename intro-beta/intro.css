@@ -234,9 +234,13 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 #game.office-evening #grain{background:radial-gradient(ellipse at 42% 42%,#bd926d1b,transparent 58%),radial-gradient(ellipse at center,transparent 40%,#080b19a4 100%)}
 #game.office-evening.evening-home #view{filter:brightness(.72) saturate(.80)}
 #office-flash{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;color:#c092f4;background:radial-gradient(ellipse at 63% 36%,#9a56d474,transparent 58%);animation:office-strike .76s linear both}
-#office-flash path{fill:none;stroke-linecap:square;stroke-linejoin:miter}.violet-halo{stroke:#7040b2;stroke-width:11;opacity:.62}.violet-core{stroke:#e2c7ff;stroke-width:3.3;filter:drop-shadow(0 0 4px #a663ff)}
-@keyframes office-strike{0%{opacity:.80}19%{opacity:.65}100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){#office-flash{animation:none;background:none;opacity:.56}.violet-halo{opacity:.36}}
+#office-flash path{fill:none;stroke-linecap:butt;stroke-linejoin:miter;stroke-dasharray:100;animation:office-leader .24s cubic-bezier(.44,.07,.63,1) both}
+.violet-halo{stroke:#874ad7;stroke-width:11;opacity:.49}.violet-core{stroke:#f2dfff;stroke-width:2.9;filter:drop-shadow(0 0 3px #a663ff)}
+#office-flash .violet-branch{stroke:#dbb4fe;stroke-width:1.38;animation-delay:.11s;opacity:.76}
+#office-flash .violet-echo{stroke:#b7aaff;stroke-width:1.22;animation-delay:.21s;opacity:.5}
+@keyframes office-leader{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes office-strike{0%{opacity:.35}35%{opacity:.85}53%{opacity:.69}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#office-flash{animation:none;background:none;opacity:.44}#office-flash path{animation:none}.violet-halo{opacity:.28}}
 #brawl-goal{position:absolute;z-index:8;top:64px;left:8px;display:grid;grid-template-columns:auto auto;gap:.22rem .45rem;align-items:baseline;color:#fff4ec;background:#261b20ed;border-left:2px solid #d88cb4;padding:5px 8px;pointer-events:none}
 #brawl-goal span{font-size:.52rem;letter-spacing:.08em;color:#e5a5c1}#brawl-goal strong{font-size:.71rem}#brawl-goal small{grid-column:1/-1;font:600 .64rem monospace;color:#f4cce6}
 #game.office-reading #office-flash{z-index:24}
@@ -296,3 +300,6 @@ body[data-intro-state=cafe] #caption:not(.spoken){border-left-color:#aaa2b0}
 #continuation-status{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:#100b1b;color:#e8c9ec;font:700 clamp(12px,3vw,16px)/1.2 monospace}
 #continuation-opponent{position:absolute;z-index:8;right:9px;top:51px;display:grid;gap:4px;width:clamp(72px,18vw,138px);padding:5px 7px;background:#1a1025ed;border:1px solid #82738a;color:#f6cbf9;font:800 10px/1 monospace;letter-spacing:.07em;pointer-events:none}
 #continuation-opponent i{width:100%;height:8px;display:block;border:1px solid #82738a;background:linear-gradient(to right,#db69e8 0 var(--opponent-hp,100%),#3c253f var(--opponent-hp,100%) 100%)}
+/* Lettera 22: keep the lower caption lane below the paper. */
+#letter-continue{position:absolute;z-index:11;bottom:clamp(8px,6%,32px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;color:#f8eedf;background:#141119f2;border:1px solid #827484;border-left:3px solid #e49ce0;box-shadow:2px 4px 0 #0b0810b8;padding:8px 11px;font:700 clamp(11px,3.1vw,14px)/1.3 monospace}
+#letter-continue kbd{display:inline-block;border:1px solid #d173b8;background:#572048;color:#fff4fb;border-radius:4px;padding:0 4px;font:inherit}

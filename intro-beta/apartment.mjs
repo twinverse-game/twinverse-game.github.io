@@ -237,11 +237,8 @@ export function createApartment(B,scene){
  popup('OlivettiLettering',0,.061,-.193,.27,.030,label,writer);
  const pageTexture=texture('InMachineLetter',96,112,(g,w,h)=>{
   fill(g,0,0,w,h,'#d4d4d4');fill(g,0,0,3,h,'#a7a7a7');fill(g,3,2,w-5,h-3,'#dcdcdc');
-  const r=rng(103);
-  for(let j=0;j<12;j++){const y=16+j*6;let x=10;
-   while(x<82-r()*17){const l=4+Math.floor(r()*7);fill(g,x,y,l,1,'#797979');x+=l+3+Math.floor(r()*5);}}
-  fill(g,10,87,29,1,'#8a8a8a');fill(g,10,93,15,1,'#8a8a8a');grit(g,w,h,962,93,.055);
- },{res:3,bright:.16,back:false});
+  grit(g,w,h,962,93,.055);
+ },{res:5,bright:.16,back:false});
  const page=plane('SheetInTypewriter',0,.265,.133,.28,.31,pageTexture,writer);
  page.rotation.x=-.19;
  // Small everyday objects on the desk. A weak, single warm cone on the work surface.

@@ -1,5 +1,5 @@
 import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r48';
-import {makeMissionArt} from './evy-mission-art.mjs?v=r49';
+import {makeMissionArt} from './evy-mission-art.mjs?v=r56';
 import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r48';
 import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r45';
 import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';
@@ -7,7 +7,7 @@ import {arenaStats,hitDamage} from './evy-balance.mjs?v=r48';
 import {arenaDebris,stepArenaDebris} from './evy-debris.mjs?v=r46';
 export const PORT_DOOR=252,CLIENT_DESK=BUNKER.desk.x;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export const LETTER_BEATS=Object.freeze({room:0,typing:1.55,orbit:2.55,rift:4.83,flash:5.88,pov:6.16,swing:9.51});
+export const LETTER_BEATS=Object.freeze({room:0,dolly:.86,typing:1.55,eyes:3.18,reading:8,rift:9.48,plunge:9.56,flash:10.15,pov:10.18,swing:13.53});
 export const letterRoomLive=s=>s?.stage==='writing'&&s.stageTime<LETTER_BEATS.pov;
 const beats=LETTER_BEATS;
 export function writingBeat(t){return Object.keys(beats).reverse().find(k=>t>=beats[k])??'room'}
@@ -53,6 +53,12 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
  };
  const attack=key=>{
   const s=state;if(!s)return;
+  if(s.stage==='writing'){
+   if(key==='a'&&s.letterWaiting){
+    s.letterWaiting=false;s.stageTime=LETTER_BEATS.rift;s.beat='rift';cue('rift');
+   }
+   return;
+  }
   if(s.stage==='fight'&&!s.p.ko){
    if(key==='ab'){s.input=null;if(s.p.attack)s.p.buffer='grapple';else beginAttack(s,'grapple');return;}
    if(s.input&&s.input.key!==key&&s.t-s.input.at<=.17){s.input=null;beginAttack(s,'grapple');}
@@ -213,14 +219,24 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
  }
  function update(dt,axes={x:0,y:0}){
   const s=state;if(!s)return;dt=clamp(dt,0,.05);
-  s.t+=dt;s.stageTime+=dt;const p=s.p;for(const q of s.loot)q.fall=Math.max(0,q.fall-dt);
+  s.t+=dt;
+  const before=s.stageTime;
+  s.stageTime+=dt;
+  if(s.stage==='writing'&&before<=LETTER_BEATS.reading&&s.stageTime>=LETTER_BEATS.reading){
+   s.stageTime=LETTER_BEATS.reading;s.letterWaiting=true;
+  }
+  const p=s.p;for(const q of s.loot)q.fall=Math.max(0,q.fall-dt);
   p.hit=Math.max(0,p.hit-dt);p.dodge=Math.max(0,p.dodge-dt);
   if(p.ko){p.ko=Math.max(0,p.ko-dt);if(!p.ko){p.hp=arenaStats.evy.resistance;if(s.stage==='flight'){p.x=160;p.y=355;}cue('clear');}}
 
   if(s.stage==='writing'){
-   const t=s.stageTime,b=writingBeat(t);
+   const t=s.stageTime,b=writingBeat(t),lineStart=LETTER_BEATS.eyes+.27;
+   if(!s.letterLine&&t>=lineStart&&t<LETTER_BEATS.rift){
+    s.letterLine=true;
+    talk('ignazio','Che mondo strano… tutta ispirazione per la mia creazione!',4.55);
+   }
    if(b!==s.beat){s.beat=b;if(b==='rift'||b==='pov')cue(b);}
-   if(b==='typing'||b==='orbit'&&t<4.52){const count=Math.floor((t-LETTER_BEATS.typing)*8);if(count>s.typing){s.typing=count;cue('type');}}
+   if(t>=LETTER_BEATS.typing&&t<LETTER_BEATS.eyes+.24){const count=Math.floor((t-LETTER_BEATS.typing)*8);if(count>s.typing){s.typing=count;cue('type');}}
    if(t>=LETTER_BEATS.pov+1.97&&!s.introImpact){s.introImpact=true;cue('landing');}
    if(t>=LETTER_BEATS.pov+2.81&&!s.introBlast){s.introBlast=true;cue('enemy-shot');}
    if(t>=LETTER_BEATS.pov+4.91)switchTo('fight');
@@ -266,14 +282,15 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
  }
  return {reset,attack,update,get target(){return ['office','escape'].includes(state.stage)?bunkerTarget(state):gearTarget(state)},get state(){return state}};
 }
-export function attachMission({host,mode,cue,reduced,talk}){
+export function attachMission({host,mode,cue,reduced,beforePaint,talk}){
  const canvas=document.createElement('canvas');canvas.id='evy-mission';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;image-rendering:pixelated';host.append(canvas);
  const paint=makeMissionArt(canvas,reduced,LETTER_BEATS);
  return makeMission({mode(stage){canvas.hidden=stage==='writing';mode(stage);},cue,talk,render(s){
-  const overlay=s.stage==='writing'&&(s.beat==='rift'||s.beat==='flash');
+  const overlay=s.stage==='writing'&&s.stageTime>=LETTER_BEATS.rift&&s.stageTime<LETTER_BEATS.pov;
   canvas.hidden=s.stage==='writing'&&s.stageTime<LETTER_BEATS.rift;
   canvas.toggleAttribute('data-letter-overlay',overlay);
   canvas.toggleAttribute('data-reprise-overlay',s.stage==='reprise');
+  beforePaint?.(s);
   if(!canvas.hidden)paint(s);
  }});
 }

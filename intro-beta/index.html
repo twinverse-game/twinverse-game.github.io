@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./twinverse-touch-v2.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./twinverse-favicon-v2.png">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r49">
+<link rel="stylesheet" href="./intro.css?v=r54">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -17,7 +17,7 @@
   <div id="diegetic-frame">
    <div id="game-window">
     <canvas id="view" aria-label="Scena di TwinVerse"></canvas>
-    <svg id="office-flash" viewBox="0 0 360 480" preserveAspectRatio="none" hidden aria-hidden="true"><path class="violet-halo" d="M259 95l-35 42 17 11-68 34 19 13-38 34m38-48-46-5-21 17m65 6 22 17-11 20"/><path class="violet-core" d="M259 95l-35 42 17 11-68 34 19 13-38 34m38-48-46-5-21 17m65 6 22 17-11 20"/></svg>
+    <svg id="office-flash" viewBox="0 0 360 480" preserveAspectRatio="none" hidden aria-hidden="true"><path class="violet-halo" pathLength="100" d="M316 -18 290 21 302 40 270 61 279 81 233 108 245 125 205 146 218 162 169 188 182 211 137 238 147 260 107 291"/><path class="violet-core" pathLength="100" d="M316 -18 290 21 302 40 270 61 279 81 233 108 245 125 205 146 218 162 169 188 182 211 137 238 147 260 107 291"/><path class="violet-branch" pathLength="100" d="M270 61l-30-13-22 8-21-19-24 8m60 63-39-11-34 20-20-4-25 16m102 33 37 2 17 20 24-4 22 17m-148-9-33-4-28 25-35-5-23 21m127-13 25 14-7 21 33 24m-75-33-23 21 2 18-21 25"/><path class="violet-echo" pathLength="100" d="M345 -10 319 28 324 45 293 81 303 92 267 117 277 134 244 145 236 174 205 191"/></svg>
     <div id="grain" aria-hidden="true"></div>
     <div id="fade" aria-hidden="true"></div>
     <div id="lids" aria-hidden="true"><div></div><div></div></div>
@@ -42,6 +42,7 @@
     <div id="arcade-go" hidden aria-hidden="true"><b>GO!</b><svg viewBox="0 0 30 24" aria-hidden="true"><path d="M1 7h15V1h5v4h4v4h4v6h-4v4h-4v4h-5v-6H1z"/></svg></div>
     <div id="caption" role="status" hidden><span id="caption-face" class="arcade-face" hidden aria-hidden="true"></span><div><strong id="caption-name" hidden></strong><span id="caption-words"></span></div></div>
     <div id="hint" role="status" hidden></div>
+    <div id="letter-continue" role="status" aria-live="polite" hidden>Premi <kbd>A</kbd> per continuare</div>
     <div id="spots" aria-hidden="true"></div>
     <aside id="continuation-opponent" hidden><span>EVY</span><i></i></aside>
     <div id="continuation-status" role="status" hidden></div>
@@ -150,7 +151,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='Una mattina come le altre. Almeno per Ignazio.';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r49').catch(blocked);
+import('./intro.mjs?v=r56').catch(blocked);
 </script>
 </body>
 </html>

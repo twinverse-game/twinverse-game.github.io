@@ -1,3 +1,4 @@
+import {dimensionalBolt} from './dimensional-bolt.mjs?v=r50';
 const clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x)),mix=(a,b,x)=>a+(b-a)*x;
 const joints=[[.52,.62],[.48,.57],[.54,.48],[.64,.42],[.61,.37],[.76,.30],[.71,.25],[.90,.17]];
 const hue=['#f992c9','#ad8bf4','#81e9fc','#ffcc92'];
@@ -57,10 +58,6 @@ export function createBridgeArt(g,{rect,poly,oval,evy,reduced}){
    if(t>7.38){g.save();g.globalAlpha=ease((t-7.38)/.52);rect('#121021',0,-margin,W,H);g.restore();}
   }
  }
- function lightning(pts,t,ink,outline){
-  const q=pts.map(([x,y],i)=>i===0||i===pts.length-1?[x,y]:[x+Math.sin(t*22+i*12)*3,y+Math.cos(t*18+i*47)*2]);
-  poly(null,q,outline,reduced?2:4);poly(null,q,ink,1);
- }
  function reprise(s,W,H,margin){
   const t=s.stageTime;
   g.clearRect(0,-margin,W,H);
@@ -68,20 +65,48 @@ export function createBridgeArt(g,{rect,poly,oval,evy,reduced}){
   if(t0<1){g.globalAlpha=1-t0;rect('#121021',0,-margin,W,H);g.globalAlpha=1;}
   if(t>1.82&&t<3.41){
    const Y=H*.49-margin,center=[W*.56,Y],reach=ease((t-1.82)/.96),tail=ease((3.41-t)/.35);
-   const from=(origin,p)=>[...p.map(([x,y])=>[mix(origin[0],x,reach),mix(origin[1],y,reach)])];
-   g.globalAlpha=tail;
-   lightning(from([W*.05,Y+H*.23],[[W*.05,Y+H*.23],[W*.26,Y+H*.13],[W*.21,Y+H*.10],[W*.40,Y+H*.09],[W*.38,Y+3],center]),t,'#fff9ed','#bbbaca');
-   lightning(from([W*.99,Y-H*.28],[[W*.99,Y-H*.28],[W*.77,Y-H*.16],[W*.82,Y-H*.12],[W*.69,Y-H*.07],[W*.73,Y-2],center]),t,'#fff1c8','#f087ee');
-   if(t>2.70&&t<2.96){const k=ease((t-2.70)/.12)*(1-ease((t-2.86)/.10));g.globalAlpha=k*(reduced?.39:.70);rect('#fff3ed',0,-margin,W,H);}
+   const wave=t-1.82,fade=tail*(.63+.37*ease(wave/.52)),after=ease((wave-.93)/.10)*(1-ease((wave-1.08)/.25));
+   dimensionalBolt(g,{from:[W*.025,Y+H*.24],to:center,t,seed:41,reach,alpha:fade,width:2.1,color:'#b3b0d1',core:'#fffdf3',reduced,forks:6});
+   dimensionalBolt(g,{from:[W*.994,Y-H*.28],to:center,t,seed:86,reach,alpha:fade,width:2.5,color:'#e277f0',core:'#ffebfb',reduced,forks:6});
+   if(after>0){
+    dimensionalBolt(g,{from:[W*.08,Y+H*.27],to:center,t,seed:46,reach:1,alpha:after*.74,color:'#afaee3',reduced,width:1.35});
+    dimensionalBolt(g,{from:[W*.94,Y-H*.21],to:center,t,seed:83,reach:1,alpha:after*.81,color:'#7eecff',reduced,width:1.55});
+    const r=28+10*after,glow=g.createRadialGradient(center[0],Y,1,center[0],Y,r);
+    glow.addColorStop(0,'#fff1dde5');glow.addColorStop(.22,'#fde1fa8f');glow.addColorStop(1,'#b586ff00');
+    g.globalAlpha=after*(reduced?.44:.79);rect(glow,center[0]-r,Y-r,r*2,r*2);g.globalAlpha=1;
+   }
    if(t>=2.78){for(let j=0;j<25;j++){const v=clamp((t-2.78)*2.1),a=sample(j)*6.283,d=v*(12+sample(j+43)*53);g.globalAlpha=tail*(1-v*.57);rect(hue[j%4],center[0]+Math.cos(a)*d,center[1]+Math.sin(a)*d,1+j%2,1.7);}}
    g.globalAlpha=1;
   }
-  if(t>=6.20&&t<8.30){
-   const s0=ease((t-6.20)/2);g.globalAlpha=(1-s0)*.62;
-   for(let j=0;j<19;j++){const x=sample(j+21)*W,y=sample(j+45)*H-margin;poly(null,[[x,y],[mix(x,W*.53,s0*.52),mix(y,H*.59-margin,s0*.52)]],hue[j%4],1);}
+  if(t>=6.04&&t<7.84){
+   const q=s.bridgeScreen??{x:.64,y:.50},cx=q.x*W,cy=q.y*H-margin;
+   const pull=clamp((t-6.04)/1.80),tail=1-ease((t-7.60)/.24);
+   for(let j=0;j<(reduced?8:28);j++){
+    const a=sample(j+43)*Math.PI*2;
+    const d=(1-(sample(j+21)+pull*(1.15+sample(j+57)*.7))%1)**1.7;
+    const dx=Math.cos(a)*W*.72*d,dy=Math.sin(a)*H*.71*d;
+    const len=.018+d*.085;
+    g.globalAlpha=tail*(.28+sample(j+9)*.32)*(1-d*.7);
+    poly(null,[[cx+dx,cy+dy],[cx+dx*(1+len),cy+dy*(1+len)]],hue[j%4],1+j%3*.45);
+   }
    g.globalAlpha=1;
   }
-  if(t>7.86){const u=ease((t-7.86)/.45);g.globalAlpha=u;rect('#100e21',0,-margin,W,H);g.globalAlpha=1;}
+  if(t>=7.75&&t<8.23){
+   const q=s.bridgeScreen??{x:.64,y:.50},cx=q.x*W,cy=q.y*H-margin;
+   const a=ease((t-7.75)/.055)*(1-ease((t-7.805)/.40));
+   const span=Math.min(W,H),r=span*(.055+.285*ease((t-7.75)/.24));
+   const gl=g.createRadialGradient(cx,cy,1,cx,cy,Math.max(2,r));
+   gl.addColorStop(0,'#fff2fd');gl.addColorStop(.14,'#ffb1ffed');
+   gl.addColorStop(.42,'#ed28cabe');gl.addColorStop(.70,'#514aff93');gl.addColorStop(1,'#2c7dff00');
+   g.save();g.globalAlpha=a*(reduced?.49:.88);rect(gl,cx-r,cy-r,2*r,2*r);
+   for(const [color,f,alpha] of [['#498aff',1,.84],['#ff45d4',.77,1],['#fff2fd',.43,1]]){
+    const l=span*(.065+.17*a)*f,k=l*.19;
+    g.globalAlpha=a*alpha*(reduced?.59:.88);
+    poly(color,[[cx,cy-l],[cx+k,cy-k],[cx+l*1.10,cy],[cx+k,cy+k],[cx,cy+l],[cx-k,cy+k],[cx-l*1.10,cy],[cx-k,cy-k]]);
+   }
+   g.restore();
+  }
+  if(t>8.12){const u=ease((t-8.12)/.22);g.globalAlpha=u;rect('#100e21',0,-margin,W,H);g.globalAlpha=1;}
  }
  return {lair,reprise,knobImage,near};
 }
