@@ -1,10 +1,10 @@
-// Each cell is a finished sprite, including hands and equipment. No layering,
-// arm transforms, cropping of existing actors or in-between skeletal poses.
+// Separate inked body and grip/weapon cels composited at matching anchors.
 export const viaVoltaCels=Object.freeze({
  idle:[0,1],walk:[1,8],attackA:[9,8],attackB:[17,8],
  recoil:[25,3],stagger:[28,3],fall:[31,4],down:[35,1],recover:[36,5]
 });
 const w=144,h=120,cols=8,sideRows=6;
+export const validateViaVoltaKit=a=>a?.naturalWidth===w*cols&&a?.naturalHeight===h*sideRows*2;
 export const validateViaVoltaSprite=a=>a?.naturalWidth===w*cols&&a?.naturalHeight===h*sideRows*4;
 const bounded=(p,n)=>Math.max(0,Math.min(n-1,Math.floor(p*n)));
 export function viaVoltaCell(pose,progress,walkPhase,variant=0,face=1,armed=true){
@@ -15,13 +15,13 @@ export function viaVoltaCell(pose,progress,walkPhase,variant=0,face=1,armed=true
  const n=first+i;
  return {name,frame:i,sx:(n%cols)*w,sy:(Math.floor(n/cols)+(face<0?sideRows:0)+(armed?0:sideRows*2))*h};
 }
-export function createViaVoltaSprite(B,scene,image,id){
+export function createViaVoltaSprite(B,scene,image,id,kit){
  const width=1.905,height=id===0?1.70:1.60,foot=110;
  const mesh=B.MeshBuilder.CreatePlane('Via Volta · tavola '+id,{width,height},scene);
  const tex=new B.DynamicTexture('Via Volta · fotogramma '+id,{width:w,height:h},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
  const mat=new B.StandardMaterial('Via Volta · pixel art '+id,scene);
  tex.hasAlpha=true;mat.diffuseTexture=tex;mat.useAlphaFromDiffuseTexture=true;mat.emissiveColor=B.Color3.White();mat.disableLighting=true;
- mat.specularColor=B.Color3.Black();mat.alphaCutOff=.42;mat.transparencyMode=1;mesh.material=mat;mesh.isPickable=false;
+ mat.specularColor=B.Color3.Black();mat.alphaCutOff=.29;mat.transparencyMode=3;mesh.material=mat;mesh.isPickable=false;
  let last=null,stride=0,key='',face=id===0?1:-1;
  function setEnabled(on){if(!on){last=null;stride=0;}mesh.setEnabled(on);}
  function update(pos,heading,moving,pose,progress,variant=0,armed=true){
@@ -31,7 +31,9 @@ export function createViaVoltaSprite(B,scene,image,id){
   const cell=viaVoltaCell(pose,progress,stride,variant,face,armed),k=cell.sx+':'+cell.sy;
   if(k!==key){
    const ctx=tex.getContext();ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=false;
-   ctx.drawImage(image,cell.sx,cell.sy,w,h,0,0,w,h);tex.update(true);key=k;
+   ctx.drawImage(image,cell.sx,cell.sy,w,h,0,0,w,h);
+   if(armed&&!['fall','down','recover'].includes(pose))ctx.drawImage(kit,cell.sx,cell.sy,w,h,0,0,w,h);
+   tex.update(true);key=k;
   }
   const camera=scene.activeCamera?.position;
   mesh.position.set(pos.x,(pos.y??0)+height*(foot/h-.5),pos.z);

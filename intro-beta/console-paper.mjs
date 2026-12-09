@@ -22,7 +22,7 @@ export function normalizeSave(d){
  if(!okPoint(d.pos)||!okPoint(d.heading)||!Number.isInteger(d.health)||d.health<1||d.health>100||!Number.isInteger(d.lives)||d.lives<1||d.lives>3)return null;
  return {...d,log:Array.isArray(d.log)?d.log.slice(-20).filter(x=>typeof x?.name==='string'&&typeof x?.text==='string').map(x=>({name:x.name.slice(0,70),text:x.text.slice(0,400)})):[]};
 }
-export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,onClose}){
+export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,onClose,onIndex,canWrite=()=>true}){
  const get=id=>document.getElementById(id);
  const dialog=get('console-paper'),main=get('paper-main'),controls=get('paper-controls'),saveView=get('paper-save'),logView=get('paper-log'),saveButton=get('paper-save-button'),loadButton=get('paper-load-button'),status=get('paper-status'),loadTitle=get('resume-saved');
  const recent=[];
@@ -33,7 +33,7 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
  const name=(phase,after=false)=>after&&['street','drive'].includes(phase)?'Dopo l’Aurora · verso l’ufficio':stories[phase];
  function refresh(){
   const data=read();loadTitle.hidden=!data;loadButton.disabled=!data;
-  get('paper-save-info').textContent=data?'Salvataggio: '+name(data.evyCheckpoint==='demo6'?'evy-demo6':data.phase,data.afterAurora)+' · '+new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(data.at):'Nessun salvataggio su questo dispositivo.';
+  get('paper-save-info').textContent=!canWrite()?'Modalità Dev: il salvataggio normale non verrà modificato.':data?'Salvataggio: '+name(data.evyCheckpoint==='demo6'?'evy-demo6':data.phase,data.afterAurora)+' · '+new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(data.at):'Nessun salvataggio su questo dispositivo.';
  }
  function append(name,text){
   if(!name||!text)return;
@@ -45,7 +45,7 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
   get('paper-context').textContent=name(phase,document.body.dataset.afterAurora==='true')??'TwinVerse';
   get('paper-title').textContent=current==='select'?'Comandi':'Foglio di Ignazio';
   main.hidden=current!=='start';controls.hidden=current!=='select';
-  if(current==='start'){saveButton.disabled=!canSave;switchTab(false);}
+  if(current==='start'){saveButton.disabled=!canSave||!canWrite();switchTab(false);}
   if(current==='select'){
    const rows=get('paper-map');rows.replaceChildren();
    for(const [key,value] of mapping(phase,getALabel())){
@@ -89,7 +89,7 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
  saveButton.addEventListener('click',()=>{
   try{
    const data=normalizeSave({v:1,at:Date.now(),...snapshot(),log:recent});
-   if(!data)throw Error('invalid checkpoint');
+   if(!data||!canWrite())throw Error('invalid checkpoint');
    localStorage.setItem(KEY,JSON.stringify(data));refresh();
    status.textContent='Partita salvata su questo dispositivo.';
   }catch{status.textContent='Non è stato possibile salvare in questo browser.';}
@@ -97,9 +97,10 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
  loadButton.addEventListener('click',resume);loadTitle.addEventListener('click',resume);
  get('console-start').addEventListener('click',()=>toggle('start'));
  get('console-select').addEventListener('click',()=>toggle('select'));
+ get('paper-index').addEventListener('click',()=>{close();onIndex?.();});
  get('paper-close').addEventListener('click',close);
  get('paper-tab-save').addEventListener('click',()=>switchTab(false));
  get('paper-tab-log').addEventListener('click',()=>switchTab(true));
  refresh();
- return {get opened(){return current!==null},toggle,close,append,ready:refresh,resetLog(){recent.length=0;}};
+ return {get opened(){return current!==null},toggle,close,append,read,ready:refresh,resetLog(){recent.length=0;}};
 }

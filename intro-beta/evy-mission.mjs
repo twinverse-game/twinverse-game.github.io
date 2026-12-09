@@ -1,9 +1,9 @@
 import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r48';
-import {makeMissionArt} from './evy-mission-art.mjs?v=r56';
+import {makeMissionArt} from './evy-mission-art.mjs?v=r62';
 import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r48';
 import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r45';
 import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';
-import {arenaStats,hitDamage} from './evy-balance.mjs?v=r48';
+import {arenaStats,hitDamage} from './evy-balance.mjs?v=r59';
 import {arenaDebris,stepArenaDebris} from './evy-debris.mjs?v=r46';
 export const PORT_DOOR=252,CLIENT_DESK=BUNKER.desk.x;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -59,7 +59,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
    }
    return;
   }
-  if(s.stage==='fight'&&!s.p.ko){
+  if(s.stage==='fight'&&!s.p.ko&&!s.arenaHold){
    if(key==='ab'){s.input=null;if(s.p.attack)s.p.buffer='grapple';else beginAttack(s,'grapple');return;}
    if(s.input&&s.input.key!==key&&s.t-s.input.at<=.17){s.input=null;beginAttack(s,'grapple');}
    else if(!s.input)s.input={key,at:s.t};
@@ -143,6 +143,18 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
  }
  function fight(s,dt,a){
   const p=s.p;
+  if(s.arenaHold){
+   s.arenaHold.time-=dt;
+   if(s.arenaHold.kind==='rise'){
+    const boss=s.enemies[0];boss.revive=Math.max(0,s.arenaHold.time-2.98);
+    if(!boss.revive&&!s.arenaHold.spoken){
+     s.arenaHold.spoken=true;
+     talk('turok','Nnno… non è possibile! Noi portiamo la morte!!!',3.05);
+    }
+    if(s.arenaHold.time<=0){boss.revive=0;boss.wait=.58;s.arenaHold=null;}
+   }else if(s.arenaHold.time<=0){switchTo('boarding');cue('clear');}
+   return;
+  }
   if(s.impact)s.impact.t=Math.max(0,s.impact.t-dt);
   if(s.freeze>0){s.freeze-=dt;return;}
   if(s.input&&s.t-s.input.at>=.12){const input=s.input;s.input=null;beginAttack(s,input.key);}
@@ -215,7 +227,19 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
   }
   s.alliedShots=s.alliedShots.filter(b=>b.time>0&&b.x>-14&&b.x<334);
   s.projectiles=s.projectiles.filter(b=>b.life>0);
-  if(s.stage==='fight'&&s.enemies.every(e=>!e.hp&&!e.down)){p.attack=null;switchTo('boarding');cue('clear');}
+  if(s.stage==='fight'&&s.enemies.every(e=>!e.hp&&!e.down&&!e.throwBeat)&&!p.ko){
+   p.attack=null;p.buffer=null;p.moving=false;s.input=null;s.projectiles=[];s.alliedShots=[];
+   s.debris=arenaDebris();
+   if(!s.secondRound){
+    const boss=s.enemies[0];s.secondRound=true;
+    Object.assign(boss,{hp:boss.max/2,revive:1.10,hit:0,stagger:0,down:0,wait:.58,tell:0,strike:0,lift:0,n:0,variant:0});
+    s.turn=0;s.firstStrike=true;s.arenaHold={kind:'rise',time:4.08};
+    cue('landing');
+   }else{
+    s.arenaHold={kind:'last-word',time:3.15};
+    talk('evy','Ieri portavi la morte, oggi la morte porta te!',3.15);
+   }
+  }
  }
  function update(dt,axes={x:0,y:0}){
   const s=state;if(!s)return;dt=clamp(dt,0,.05);
@@ -242,7 +266,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
    if(t>=LETTER_BEATS.pov+4.91)switchTo('fight');
   }else if(s.stage==='fight'){
    fight(s,dt,axes);
-   if(s.stage==='fight')stepArenaDebris(s.debris,dt,p,s.enemies,{
+   if(s.stage==='fight'&&!s.arenaHold)stepArenaDebris(s.debris,dt,p,s.enemies,{
     hit:(n,src)=>hit(s,n,{...src,debris:true}),
     hurt:(enemy,n)=>wound(s,enemy,n,{heavy:false,dir:Math.sign(enemy.x-p.x)||1}),
     sound:()=>cue('debris')

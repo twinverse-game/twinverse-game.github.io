@@ -1,7 +1,8 @@
+import {drawDeckRim} from './station-deck-view.mjs?v=r59';
 import {dimensionalBolt} from './dimensional-bolt.mjs?v=r50';
 import {createBridgeArt} from './twinverse-bridge-art.mjs?v=r56';
 import {drawBunker} from './evy-bunker-art.mjs?v=r49';
-import {isBunkerStage,stepBunkerCamera} from './evy-bunker-camera.mjs?v=r49';
+import {isBunkerStage,stepBunkerCamera} from './evy-bunker-camera.mjs?v=r62';
 import {bunkerTarget} from './evy-bunker.mjs?v=r49';
 import {spaceArt} from './evy-space-art.mjs?v=r47';
 import {drawFlight} from './evy-flight-art.mjs?v=r48';
@@ -32,7 +33,8 @@ export function makeMissionArt(canvas,reduced,beats){
  }
  function enemyFrame(e,t,x,y){
   let row=3,col=0;
-  if(!e.hp){col=e.down>.42?2:3;}
+  if(e.revive>0){col=e.revive>.76?3:e.revive>.48?2:e.revive>.21?1:0;}
+  else if(!e.hp){col=e.down>.42?2:3;}
   else if(e.down>0){col=e.down>.25?2:1;}
   else if(e.hit>0){col=1;}
   else if(e.tell>0){row=1+e.variant;col=e.tell/(e.windMax||1)>.55?0:1;}
@@ -105,7 +107,7 @@ export function makeMissionArt(canvas,reduced,beats){
   g.beginPath();g.ellipse(x,y,10+u*2.9,3.8+u*1.05,0,0,Math.PI*2);g.stroke();g.restore();
  }
  function deck(t){
-  space(t);oval('#27223c',267,45,46,46);oval('#332546',268,43,43,44);art.ringWreck(171,59,.66,t);
+  space(t);oval('#27223c',267,45,46,46);oval('#332546',268,43,43,44);drawDeckRim(g,{poly,rect,flash:art.flash,shard:art.shard,reduced},t);
   rect('#0c1527',0,94,W,14);rect('#647b8a',0,95,W,2);rect('#275266',0,101,W,3);
   for(let i=0;i<9;i++){const x=i*42-4;poly('#26273d',[[x,96],[x+13,96],[x+25,68],[x+25,58],[x+19,58],[x+15,72]],'#38394f');rect(i%2?'#f572a6':'#53d4dc',x+2,96,7,2);}
   poly('#353c53',[[0,105],[W,105],[W,223],[0,223]],'#202736');
@@ -420,6 +422,7 @@ export function makeMissionArt(canvas,reduced,beats){
  function bunkerFrame(s,height){
   bunkerCamera=stepBunkerCamera(bunkerCamera,s,W,height,reduced);
   const c=bunkerCamera;
+  s.bunkerView={x:c.x,y:c.y,zoom:c.z,scaleY:c.zy,offsetX:c.offsetX,offsetY:c.offsetY,height};
   g.setTransform(1,0,0,1,0,0);
   const dark=g.createLinearGradient(0,0,0,height);
   dark.addColorStop(0,'#1b1529');dark.addColorStop(.38,'#2d253b');dark.addColorStop(.76,'#202538');dark.addColorStop(1,'#141521');

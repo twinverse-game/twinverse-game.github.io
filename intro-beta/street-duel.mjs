@@ -1,7 +1,6 @@
-import {arcadeItems,paintObject} from './street-object-art.mjs?v=r38';
-import {createViaVoltaSprite} from './via-volta-sprites.mjs?v=r39';
-import {createDriverNpc} from './driver-npc.mjs?v=r29';
-import {createAmbulanceActors} from './ambulance-actors.mjs?v=r14';
+import {arcadeItems,paintObject} from './street-object-art.mjs?v=r64';
+import {createViaVoltaSprite} from './via-volta-sprites.mjs?v=r64';
+import {createVoltaOverhead} from './via-volta-overhead.mjs?v=r64';
 export const alley=Object.freeze({minX:-17.6,maxX:-9.40,minZ:-5.37,maxZ:-3.48});
 export const goHomePoint=Object.freeze({x:-11.84,z:-5.18,label:'Casa'});
 export const approachRadius=6.7,contactRadius=3.15;
@@ -68,10 +67,10 @@ export function streetKnockback(pos,dir,level,elapsed,dt,clear){
 }
 // Distinct R39 sequences; the impact marker is within the authored contact cell.
 export const thugAttacks=Object.freeze([
- [{variant:0,name:'traverso',damage:15,reach:1.84,warning:.44,level:'medium',swing:.26,contact:.13,width:.63},
-  {variant:1,name:'fendente',damage:15,reach:1.68,warning:.53,level:'heavy',swing:.27,contact:.29,width:.52}],
- [{variant:0,name:'spinta',damage:18,reach:1.85,warning:.45,level:'medium',swing:.24,contact:.12,width:.61},
-  {variant:1,name:'dall’alto',damage:18,reach:1.96,warning:.56,level:'heavy',swing:.28,contact:.29,width:.60}]
+ [{variant:0,name:'diretto',damage:15,reach:1.84,warning:.44,level:'medium',swing:.26,contact:.13,width:.63},
+  {variant:1,name:'spazzata bassa',damage:15,reach:1.75,warning:.66,level:'heavy',swing:.33,contact:.31,width:.57}],
+ [{variant:0,name:'diretto',damage:18,reach:1.85,warning:.45,level:'medium',swing:.24,contact:.12,width:.61},
+  {variant:1,name:'fendente dall’alto',damage:18,reach:1.96,warning:.66,level:'heavy',swing:.32,contact:.33,width:.60}]
 ]);
 const moves={punch:{r:1.55,damage:20,level:'light'},kick:{r:1.79,damage:24,level:'medium'},grapple:{r:1.28,damage:31,level:'heavy'},...Object.fromEntries(Object.entries(arcadeItems).map(([id,item])=>[id,{r:item.reach,damage:item.damage,level:id==='pipe'?'medium':'heavy'}]))};
 const approach=(a,b)=>{const d=dist(a,b)||1;return {x:(b.x-a.x)/d,z:(b.z-a.z)/d};};
@@ -239,19 +238,19 @@ export function createAlleyLogic({playerLeft=false}={}){
 
 }
 
-export function createAlleyEncounter(B,scene,town,sheets){
+export function createAlleyEncounter(B,scene,town,{body,kits,overhead:overheadAtlas}){
  const root=new B.TransformNode('Via Volta · incontro sul marciapiede',scene);root.parent=town.root;
- const avatars=sheets.map((sheet,id)=>createViaVoltaSprite(B,scene,sheet,id));
+ const avatars=body.map((sheet,id)=>createViaVoltaSprite(B,scene,sheet,id,kits[id]));
  const names=['Primo teppista','Secondo teppista'];
- const tops=names.map(()=>createDriverNpc(B,scene));
+ const tops=names.map((_,i)=>createVoltaOverhead(B,scene,overheadAtlas,i));
  for(const q of tops)q.mesh.parent=root;
- const art=avatars.map((avatar,i)=>({avatar,speaker:{archetype:i===0?'casual':'student',variant:i===0?4:2,name:names[i],id:'alley-'+i}}));
- const proneFactory=createAmbulanceActors(B,scene),prone=names.map(()=>proneFactory.createProne());
+ const art=avatars.map((avatar,i)=>({avatar,speaker:{portrait:'./via-volta-r64-'+(i?'asse':'tubo')+'-volto.webp',name:names[i],id:'alley-'+i}}));
+ const prone=names.map((_,i)=>createVoltaOverhead(B,scene,overheadAtlas,i,true));
  const ringMaterial=new B.StandardMaterial('Via Volta · preparazione attacco',scene);
  ringMaterial.emissiveColor=B.Color3.FromHexString('#f496dc');ringMaterial.disableLighting=true;
  const rings=names.map((n,i)=>{const ring=B.MeshBuilder.CreateTorus('Preavviso '+i,{diameter:.84,thickness:.045,tessellation:20},scene);
  ring.parent=root;ring.material=ringMaterial;ring.isPickable=false;return ring;});
- for(const v of [...avatars,...prone,...proneFactory.params,proneFactory.stretcher]){v.mesh.parent=root;v.setEnabled(false);}
+ for(const v of [...avatars,...prone]){v.mesh.parent=root;v.setEnabled(false);}
  const logic=createAlleyLogic({playerLeft:true});
  const groundArt=new Map();
  function sprite(id,projectile=false){
@@ -310,7 +309,7 @@ export function createAlleyEncounter(B,scene,town,sheets){
    const tr=a.reaction?.trip?a.reaction.age:1.0,
     lift=tr<.25?.14*Math.sin(Math.PI*tr/.25):tr<.47?.08*Math.sin(Math.PI*(tr-.25)/.22):0;
    q.update({...a.pos,y:.12+lift},a.heading,a.moving,a.pose,a.progress,a.variant,a.armed);
-   rings[i].setEnabled(a.pose==='windup');rings[i].position.set(a.pos.x,.14,a.pos.z);
+   rings[i].setEnabled(a.pose==='windup'&&!a.armed);rings[i].position.set(a.pos.x,.14,a.pos.z);
    prone[i].setEnabled(false);
   }
  }
