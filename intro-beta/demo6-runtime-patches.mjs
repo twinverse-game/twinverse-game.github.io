@@ -81,6 +81,7 @@ export async function adaptDemo6Bundle(originalText) {
   let s=dimension.patchDimension(originalText,replaceOnce);
   s=patchPorthole(s,replaceOnce);
   s=patchCorridor(s,replaceOnce);
+  s=replaceOnce(s,'this.camera.position.set(this.currentCamPos.x+s,this.currentCamPos.y+c,this.currentCamPos.z)','this.camera.position.set(this.currentCamPos.x+(e.fixedDuelCamera?0:s),this.currentCamPos.y+(e.fixedDuelCamera?0:c),this.currentCamPos.z)');
   s=replaceOnce(s,'let i=e===`Ignazio`?this.ignazioExternalSheet:this.evyExternalSheet;return Y$.updateDynamicTexture(e,t,n,r,i)','let i=e===`Ignazio`?this.ignazioExternalSheet:this.evyExternalSheet;if(e===`Evy`){this.__evyArcadeApplied=window.__twinVerseEvyArcade.render(this,M,e,n,t);if(this.__evyArcadeApplied)return `evy-arcade-r1`;}if(e===`Ignazio`){this.__ignArcadeApplied=window.__twinVerseEvyArcade.render(this,M,e,n,t)||window.__twinVerseIgnazioArcade.render(this,M,n,t);if(this.__ignArcadeApplied)return `arcade-r1`;}return Y$.updateDynamicTexture(e,t,n,r,i)');
   s=replaceOnce(s,'this.ignazioPlane.scaling.x=e.ignazio.facing===`right`?1:-1','this.ignazioPlane.scaling.x=this.__ignArcadeApplied?(this.__ignArcadeScale??1):(e.ignazio.facing===`right`?1:-1)');
   s=replaceOnce(s,'this.ignazio.attackTimer=e?.34:.29,this.ignazio.attackHasHit','this.ignazio.arcadeStrike=e?`special`:[`punch`,`low-punch`,`kick`][this.comboStep%3],this.ignazio.attackTimer=e?.34:.29,this.ignazio.attackHasHit');

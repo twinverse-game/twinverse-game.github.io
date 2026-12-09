@@ -5,12 +5,24 @@ const CUES=Object.freeze({
  evy:{file:'score-evy.mp3',volume:.30},
  combat:{file:'score-combat.mp3',volume:.35},
 });
-const fadeIn=.27,fadeOut=.21;
+const IGNAZIO=new Set(['wake','room','inspect','street','drive','arrival','cafe','office','unrest','brawl','returning']);
+const EVY=new Set(['boarding','arrive','port','office','deal','warp','lair','reprise','demo6','safe']);
+const COMBAT=new Set(['fight','launch','flight','escape']);
+export function scoreCueForScene({phase,stage,retry,demoPhase,reveal}){
+ if(phase==='title')return null;
+ if(IGNAZIO.has(phase))return 'ignazio';
+ if(phase!=='evy')return undefined; // transitional or end-card: retain current cue
+ if(stage==='retry')stage=retry;
+ if(stage==='writing')return reveal?'combat':'ignazio';
+ if(stage==='demo6'&&demoPhase===4)return 'combat';
+ return COMBAT.has(stage)?'combat':EVY.has(stage)?'evy':undefined;
+}
+const fadeIn=.50,fadeOut=.55;
 const own=(o,k)=>Object.hasOwn(o,k);
 export function createAdaptiveScore(){
  let ctx=null,bus=null,opened=false,ownedCtx=false,disposed=false,volume=-1;
  let desired=null,muted=false,paused=false,dialogue=false,voice=null;
- const positions=new Map(),assets=new Map(),pending=new Map(),failures=new Set();
+ const positions=new Map(),assets=new Map(),pending=new Map(),failures=new Set(),fading=new Set();
  const heard=()=>!disposed&&opened&&ctx?.state==='running'&&!muted&&!paused&&!document.hidden&&desired;
  function ramp(param,target,seconds){
   const t=ctx.currentTime;
@@ -20,7 +32,7 @@ export function createAdaptiveScore(){
  }
  function stopVoice(seconds=fadeOut,remember=false){
   if(!voice)return;
-  const old=voice;voice=null;
+  const old=voice;voice=null;fading.add(old);
   const t=ctx.currentTime;
   if(remember)positions.set(old.cue,((t-old.at+old.offset)%old.duration+old.duration)%old.duration);
   else positions.delete(old.cue);
@@ -34,7 +46,7 @@ export function createAdaptiveScore(){
   source.buffer=buffer;source.loop=true;source.loopStart=0;source.loopEnd=buffer.duration;
   gain.gain.value=0;
   source.connect(gain);gain.connect(bus);
-  source.onended=()=>{source.disconnect();gain.disconnect();};
+  source.onended=()=>{for(const tail of fading)if(tail.source===source)fading.delete(tail);source.disconnect();gain.disconnect();};
   source.start(at,offset);
   ramp(gain.gain,CUES[cue].volume,fadeIn);
   voice={cue,source,gain,at,offset,duration:buffer.duration};
@@ -67,7 +79,7 @@ export function createAdaptiveScore(){
  function sync(){
   if(!ctx||!bus||disposed)return;
   const shouldPlay=heard();
-  const g=shouldPlay?(dialogue?.36:1):0;
+  const g=shouldPlay?1:0;
   if(volume!==g){ramp(bus.gain,g,g<volume?.095:.21);volume=g;}
   if(!shouldPlay){
    stopVoice(.11,voice?.cue===desired);
@@ -75,7 +87,7 @@ export function createAdaptiveScore(){
   }
   if(voice?.cue===desired)return;
   if(!assets.has(desired)){
-   if(voice?.cue!==desired)stopVoice();
+   // Slow decoding must never break the current music. Fade only once the next buffer is ready.
    load(desired);
    return;
   }
@@ -101,12 +113,13 @@ export function createAdaptiveScore(){
    if(ctx.state!=='running')ctx.resume()?.then(sync,()=>{});
    if(desired)failures.delete(desired);
    sync();
+   for(const cue of Object.keys(CUES))load(cue);
    return true;
   }catch{return false;}
  }
  function set(next={}){
   const prior=desired;
-  if(own(next,'cue'))desired=own(CUES,next.cue)?next.cue:null;
+  if(own(next,'cue')&&next.cue!==undefined)desired=own(CUES,next.cue)?next.cue:null;
   if(own(next,'muted'))muted=!!next.muted;
   if(own(next,'paused'))paused=!!next.paused;
   if(own(next,'dialogue'))dialogue=!!next.dialogue;
@@ -116,7 +129,7 @@ export function createAdaptiveScore(){
  document.addEventListener('visibilitychange',sync);
  return {
   unlock,set,
-  get state(){return Object.freeze({cue:desired,unlocked:opened&&ctx?.state==='running',playing:voice?.cue??null,muted,paused,dialogue,hidden:document.hidden,loading:pending.has(desired),failed:failures.has(desired)});},
+  get state(){return Object.freeze({cue:desired,unlocked:opened&&ctx?.state==='running',playing:voice?.cue??null,playhead:voice?((ctx.currentTime-voice.at+voice.offset)%voice.duration):null,fading:[...fading].map(x=>x.cue),busTarget:Math.max(0,volume),muted,paused,dialogue,hidden:document.hidden,loading:pending.has(desired),failed:failures.has(desired)});},
   dispose(){
    if(disposed)return;
    document.removeEventListener('visibilitychange',sync);

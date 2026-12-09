@@ -1,8 +1,10 @@
+import {demo6DuelFrame} from './volta-camera.mjs?v=r68';
 /* Native Demo 6 continuation: its actual director, physics and renderer reuse
  * the Beta's WebGL engine, screen, buttons, save paper and accessibility UI. */
 export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFail,isPaused,isMuted,axes,prefersReduced}){
  const {Stage,Director,Audio}=B.Demo6??{};
  const duel=window.__twinVerseDuel;
+ let lockedDuel=null;
  let stage,director,audio,ownedAudio=false,active=false,failed=false,ready=false,completed=false,hud=null,tick=0,pendingA=false,pendingB=false,pendingGrapple=false,heldA=false,heldB=false,bDown=0,error=null;
  const stopped=()=>!active||!ready||isPaused()||completed||failed||document.hidden;
  const clear=()=>{pendingA=pendingB=pendingGrapple=heldA=heldB=false;bDown=0;duel?.reset();};
@@ -37,7 +39,7 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
  }
  function leave(){
   if(!active&&!stage)return;
-  active=false;clear();ready=false;completed=false;
+  active=false;lockedDuel=null;clear();ready=false;completed=false;
   delete document.body.dataset.state;
   if(director){window.__twinVerseEntrance.disposeEntrance(director);window.__twinVerseGrapple.reset(director);}
   stage?.dispose();
@@ -82,14 +84,34 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
   }
   window.__twinVerseEntrance.tickEntrance(director,stage.isReady);
   if(stage.isReady){
-   try{stage.renderFrame(director.getStageSnapshot(),dt);}
+   try{
+    if(director.phase===4&&director.cameraProfile==='INDOOR_DUEL'){
+     lockedDuel??=demo6DuelFrame(canvas.clientWidth/Math.max(1,canvas.clientHeight));
+     // Keep the real physics body within the same screen edges as the sprite.
+     for(const name of ['ignazio','evy']){
+      const body=director.physicsArena[name+'Body'],x=body.position.x;
+      body.position.x=Math.max(-lockedDuel.half,Math.min(lockedDuel.half,x));
+      if(x!==body.position.x&&Math.sign(body.velocity.x)===Math.sign(x))body.velocity.x=0;
+      director[name].x=body.position.x;
+     }
+     const snapshot=director.getStageSnapshot(),f=lockedDuel;
+     snapshot.cameraCue={...snapshot.cameraCue,cameraTarget:f,dampingSpeed:0};snapshot.screenShakeTrauma=0;
+     stage.currentCamPos.set(f.posX,f.posY,f.posZ);stage.currentCamTarget.set(f.targetX,f.targetY,f.targetZ);stage.currentFov=f.fovRadians;
+     // Keep the flash itself; the only suppressed effect is its camera offset.
+     snapshot.fixedDuelCamera=true;
+     stage.renderFrame(snapshot,dt);
+    }else{
+     lockedDuel=null;
+     stage.renderFrame(director.getStageSnapshot(),dt);
+    }
+   }
    catch(e){failed=true;error=e;console.error('Errore nella continuazione della tana',e);onFail(e);return;}
   }
   tick+=dt;
   const justReady=stage.isReady&&!ready;
   ready=stage.isReady;
   if(tick>=.06||!hud||justReady){
-   tick=0;hud={...director.getHUDState(),ready,loadingProgress:stage.loadingProgress,loadingLabel:stage.loadingLabel};
+   tick=0;hud={...director.getHUDState(),ready,loadingProgress:stage.loadingProgress,loadingLabel:stage.loadingLabel,camera:lockedDuel?{x:stage.camera.position.x,y:stage.camera.position.y,z:stage.camera.position.z,fov:stage.camera.fov}:null};
    completed=Boolean(hud.demoCompleted);
    onHud(hud);
   }

@@ -1,30 +1,36 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-// Same low, lateral arcade optics as the group staging on Evy's bridge.
-// Centering and framing margins vary with the size of the playable scene.
 export const GROUP_COMBAT_LENS=Object.freeze({eyeY:2.55,aimY:1.55,setback:6.60,vertHalf:2.85});
 export const VOLTA_LENS=Object.freeze({lane:-4.41,...GROUP_COMBAT_LENS});
 export const AURORA_LENS=Object.freeze({lane:-2.45,...GROUP_COMBAT_LENS});
 export const groupBaseFov=2*Math.atan(GROUP_COMBAT_LENS.vertHalf/GROUP_COMBAT_LENS.setback);
-function groupShot(points,r,aspect,preferred,padding){
- const left=Math.min(...points.map(p=>p.x)),right=Math.max(...points.map(p=>p.x));
- const closest=r.setback+Math.min(r.lane,...points.map(p=>p.z))-r.lane;
- const ratio=Math.max(.48,aspect);
- const base=r.vertHalf*ratio*(closest/r.setback);
- const half=Math.max(base,(right-left)/2+padding);
- const slack=Math.max(0,half-padding-(right-left)/2),center=(left+right)/2;
- const x=Number.isFinite(preferred)?clamp(preferred,center-slack,center+slack):center;
- const fov=2*Math.atan(Math.max(r.vertHalf/r.setback,half/(closest*ratio)));
- return {x,fov,eyeY:r.eyeY,targetY:r.aimY,eyeZ:r.lane-r.setback,targetZ:r.lane};
+const pose=(r,x,fov=groupBaseFov)=>({x,fov,eyeY:r.eyeY,targetY:r.aimY,eyeZ:r.lane-r.setback,targetZ:r.lane});
+const aspectRatio=a=>Math.max(.32,a||.60);
+function groundDepth(r,z){
+ const dy=r.aimY-r.eyeY;
+ return (r.setback*(z-r.lane+r.setback)+dy*(.29-r.eyeY))/Math.hypot(dy,r.setback);
 }
-export function voltaFrame({player,enemies,aspect,previous=null}){
- const living=enemies.filter(e=>e.hp===undefined||e.hp>0);
- return groupShot([player,...living.map(e=>e.pos??e)],VOLTA_LENS,aspect,previous,.83);
+export function sideEdges(frame,aspect,nearZ,padding=.28){
+ const dy=frame.targetY-frame.eyeY,dz=frame.targetZ-frame.eyeZ;
+ const depth=(dz*(nearZ-frame.eyeZ)+dy*(.29-frame.eyeY))/Math.hypot(dy,dz);
+ const half=depth*Math.tan(frame.fov/2)*aspectRatio(aspect)-padding;
+ return {minX:frame.x-half,maxX:frame.x+half};
 }
-const THREAT=new Set(['tell','retaliate','startle']);
-export function auroraGroupFrame({player,crowd,aspect,checkout=false}){
- const nearby=crowd.filter(e=>THREAT.has(e.pose)&&Math.abs(e.x-player.x)<2.7&&Math.abs(e.z-player.z)<2.3);
- const points=[player,...nearby];
- if(checkout)points.push({x:22,z:-1.55});
- const lead=checkout?20.25:clamp(player.x+.62,-3.3,21.1);
- return groupShot(points,AURORA_LENS,aspect,lead,.75);
+// Called once at the cut from the overhead approach. Never fed live actors.
+export function voltaFrame({player,enemies,aspect,nearZ}){
+ const at=[player,...enemies.map(e=>e.pos??e)];
+ const left=Math.min(...at.map(p=>p.x)),right=Math.max(...at.map(p=>p.x));
+ const x=(left+right)*.5,depth=groundDepth(VOLTA_LENS,nearZ??Math.min(...at.map(p=>p.z)));
+ const fov=Math.max(groupBaseFov,2*Math.atan(((right-left)*.5+.54)/(depth*aspectRatio(aspect))));
+ return Object.freeze(pose(VOLTA_LENS,x,fov));
+}
+const CHECKOUT_X=20.25;
+export function auroraGroupFrame({player,checkout=false}){
+ // Only the player's lateral position controls the dolly; no crowd-dependent optics.
+ const lead=1.10*clamp((player.x+2.50)/2.4,0,1);
+ return pose(AURORA_LENS,checkout?CHECKOUT_X:clamp(player.x+lead,-2.50,CHECKOUT_X));
+}
+export function demo6DuelFrame(aspect){
+ const posZ=-9.6,fovRadians=35*Math.PI/180;
+ const half=Math.min(3.55,-posZ*Math.tan(fovRadians/2)*aspectRatio(aspect)-.50);
+ return {posX:0,posY:1.62,posZ,targetX:0,targetY:1.18,targetZ:0,fovRadians,half};
 }
