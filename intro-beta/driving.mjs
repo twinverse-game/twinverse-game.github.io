@@ -139,7 +139,7 @@ export function createDrive(spawn={},options={}){
     const desired=pedal>=0?rules.maxForward*pedal:rules.maxReverse*pedal;
     const opposite=pedal!==0&&oldSpeed*pedal<0;
     const slowing=pedal!==0&&Math.abs(desired)<Math.abs(oldSpeed);
-    const acceleration=braking||opposite?rules.brake:pedal===0?rules.coast:slowing?rules.brake*.72:pedal>0?rules.forwardAccel:rules.reverseAccel;
+    const acceleration=input?.autoCoast?rules.coast*1.35:braking||opposite?rules.brake:pedal===0?rules.coast:slowing?rules.brake*.72:pedal>0?rules.forwardAccel:rules.reverseAccel;
     // Brake to exactly zero before applying reverse torque on subsequent substeps.
     this.speed=approach(oldSpeed,opposite?0:desired,acceleration*t);
     if(Math.abs(this.speed)<.0001)this.speed=0;

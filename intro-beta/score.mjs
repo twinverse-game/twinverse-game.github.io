@@ -1,6 +1,8 @@
 /* Approved arrangements. This only handles the new score: existing sound
    effects, speech and the continuation's music remain on their own tracks. */
 const CUES=Object.freeze({
+ alarm:{volume:.31},
+ morning:{file:'score-ignazio-mattino.mp3',volume:.29},
  ignazio:{file:'score-ignazio.mp3',volume:.29},
  evy:{file:'score-evy.mp3',volume:.30},
  combat:{file:'score-combat.mp3',volume:.35},
@@ -8,8 +10,10 @@ const CUES=Object.freeze({
 const IGNAZIO=new Set(['wake','room','inspect','street','drive','arrival','cafe','office','unrest','brawl','returning']);
 const EVY=new Set(['boarding','arrive','port','office','deal','warp','lair','reprise','demo6','safe']);
 const COMBAT=new Set(['fight','launch','flight','escape']);
-export function scoreCueForScene({phase,stage,retry,demoPhase,reveal}){
+export function scoreCueForScene({phase,stage,retry,demoPhase,reveal,morning=false,wakeCue=null}){
  if(phase==='title')return null;
+ if(phase==='wake')return wakeCue;
+ if(morning&&(phase==='room'||phase==='inspect'))return 'morning';
  if(IGNAZIO.has(phase))return 'ignazio';
  if(phase!=='evy')return undefined; // transitional or end-card: retain current cue
  if(stage==='retry')stage=retry;
@@ -54,6 +58,16 @@ export function createAdaptiveScore(){
  }
  function load(cue){
   if(assets.has(cue)||pending.has(cue)||failures.has(cue)||disposed)return;
+  if(cue==='alarm'){
+   const sr=ctx.sampleRate,b=ctx.createBuffer(1,Math.round(sr*1.18),sr),a=b.getChannelData(0);
+   for(let i=0;i<a.length;i++){
+    const t=i/sr,q=t<.30?t:t-.30;
+    if(q<0||q>.21)continue;
+    const envelope=Math.min(1,q/.019)*Math.min(1,(.21-q)/.075);
+    a[i]=envelope*(.30*Math.sin(2*Math.PI*920*t)+.18*Math.sin(2*Math.PI*1420*t)+.075*Math.sin(2*Math.PI*1860*t));
+   }
+   assets.set(cue,b);return;
+  }
   const url=new URL('./'+CUES[cue].file,import.meta.url);
   const c=ctx;
   const promise=fetch(url).then(r=>{
@@ -90,7 +104,7 @@ export function createAdaptiveScore(){
   if(!assets.has(desired)){
    // Slow decoding must never break the current music. Fade only once the next buffer is ready.
    load(desired);
-   return;
+   if(!assets.has(desired))return;
   }
   stopVoice();
   start(desired,assets.get(desired));

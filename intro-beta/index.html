@@ -91,7 +91,7 @@
         <section id="paper-save"><p id="paper-save-info"></p><div class="paper-actions"><button id="paper-save-button" type="button">Salva partita</button><button id="paper-load-button" type="button">Carica salvataggio</button></div><p class="paper-note">Un salvataggio locale. Le azioni in corso si interrompono.</p><p id="paper-status" role="status"></p></section>
         <section id="paper-log" hidden><p id="paper-empty">Nessuna battuta, per ora.</p><ol id="paper-lines"></ol></section>
        </div>
-       <section id="paper-controls" hidden><dl id="paper-map"></dl><p class="paper-note">START · Partita e battute<br>START · Indice nel menu<br>SELECT · Questo promemoria</p></section>
+       <section id="paper-controls" hidden><dl id="paper-map"></dl><button id="paper-drive-mode" type="button" hidden>Guida: Direzionale</button><p class="paper-note">START · Partita e battute<br>START · Indice nel menu<br>SELECT · Questo promemoria</p></section>
       </div>
      </article>
     </section>
@@ -165,7 +165,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r70').catch(blocked);
+import('./intro.mjs?v=r71').catch(blocked);
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 const KEY='twinverse.intro.checkpoint.v1';
 export const allowedSavePhases=['room','street','drive','cafe','office'];
 const stories={'evy-demo6':'La tana di Evy','evy-demo6-duel':'Duello nella tana','evy-writing':'Lettera 22','evy-fight':'Piattaforma','evy-boarding':'Imbarco','evy-flight':'Volo di Evy','evy-launch':'Fuga dall’anello','evy-arrive':'Attracco tra gli asteroidi','evy-port':'Passerella del bunker','evy-office':'La bottega di Chank-Cki X','evy-deal':'La trattativa','evy-escape':'Fuga dal bunker','evy-warp':'Ritorno alla tana','evy-safe':'Tana di Evy',wake:'Il risveglio',room:'Casa di Ignazio',inspect:'La Lettera 22',street:'Il quartiere · a piedi',drive:'Il quartiere · alla guida',cafe:'Caffè Aurora',brawl:'Via Volta · scontro',office:'L’ufficio',returning:'Rientro a casa',unrest:'Il boato',title:'Prologo',complete:'Fine del prologo',defeat:'Game over'};
-export function mapping(phase,aLabel){
+export function mapping(phase,aLabel,driveMode='direction',armed=false){
  const row=(k,v)=>[k,v];
  if(phase==='evy-demo6-duel')return [row('Croce','Muoviti; in alto salti'),row('A','Pugno · E / Spazio'),row('B','Calcio · X'),row('A+B','Presa · G'),row('Indietro','Parata a tempo; due tocchi: saltello indietro')];
  if(phase==='evy-demo6')return [row('Croce','Muoviti · frecce o WASD'),row('A','Interagisci, avanza una battuta o colpisci · E / Spazio'),row('B','Tieni premuto per parare; tocca per schivare · X'),row('A+B','Presa nel duello · G'),row('Visuale','Trascina sulla scena · Q / C')];
@@ -10,7 +10,8 @@ export function mapping(phase,aLabel){
  if(phase==='evy-boarding')return [row('Croce','Raggiungi la navicella'),row('A','Raccogli il frammento o sali a bordo · E / Spazio')];
  if(phase==='evy-retry'||phase==='evy-safe')return [row('A',aLabel+' · E / Spazio')];
  if(phase==='street')return [row('Croce','Muoviti · frecce o WASD'),row('A',aLabel==='Pugno'?'Pugno · E / Spazio':aLabel==='Spara'?'Sparo · E / Spazio':aLabel+' · E / Spazio'),row('B','Provoca a voce · X'),row('A+B','Sgambetto vicino a un passante · E + X oppure G')];
- if(phase==='drive')return [row('← / →','Sterza'),row('↓','Frena; da fermo rilascia e ripremi per la retro'),row('↑','Scendi da fermo · ↑ / E'),row('A','Accelera · Spazio'),row('B','Non disponibile in questo tratto')];
+ if(phase==='drive'&&driveMode==='direction')return [row('Croce / frecce','Guida verso la direzione indicata. Rilascia per rallentare.'),row('A / E','Scendi solo da fermo'),row('B / X',armed?'Spara':'Frena rapidamente')];
+ if(phase==='drive')return [row('← / →','Sterza'),row('↓','Frena; da fermo rilascia e ripremi per la retro'),row('↑','Scendi da fermo · ↑ / E'),row('A','Accelera · Spazio'),row('B / X',armed?'Spara':'Frena rapidamente')];
  if(phase==='cafe'||phase==='brawl')return [row('Croce','Muoviti e cambia corsia'),row('A',aLabel==='Pugno'?'Pugno · E':aLabel+' · E'),row('B','Calcio · X'),row('A + B','Sgambetto · E + X oppure G')];
  if(phase==='room'||phase==='office')return [row('Croce','Muoviti · frecce o WASD'),row('A',(aLabel||'Interagisci')+' · E / Spazio'),row('B','Pausa · P / Esc')];
  if(phase==='inspect')return [row('A / B','Chiudi il dettaglio')];
@@ -22,10 +23,11 @@ export function normalizeSave(d){
  if(!okPoint(d.pos)||!okPoint(d.heading)||!Number.isInteger(d.health)||d.health<1||d.health>100||!Number.isInteger(d.lives)||d.lives<1||d.lives>3)return null;
  return {...d,log:Array.isArray(d.log)?d.log.slice(-20).filter(x=>typeof x?.name==='string'&&typeof x?.text==='string').map(x=>({name:x.name.slice(0,70),text:x.text.slice(0,400)})):[]};
 }
-export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,onClose,onIndex,canWrite=()=>true}){
+export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,onClose,onIndex,getDriveMode=()=> 'direction',toggleDriveMode,vehicleArmed=()=>false,canWrite=()=>true}){
  const get=id=>document.getElementById(id);
  const dialog=get('console-paper'),main=get('paper-main'),controls=get('paper-controls'),saveView=get('paper-save'),logView=get('paper-log'),saveButton=get('paper-save-button'),loadButton=get('paper-load-button'),status=get('paper-status'),loadTitle=get('resume-saved');
  const recent=[];
+ get('paper-drive-mode').addEventListener('click',()=>{toggleDriveMode?.();render();});
  let current=null,lastFocus=null;
  function read(){
   try{return normalizeSave(JSON.parse(localStorage.getItem(KEY)));}catch{return null;}
@@ -48,7 +50,8 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
   if(current==='start'){saveButton.disabled=!canSave||!canWrite();switchTab(false);}
   if(current==='select'){
    const rows=get('paper-map');rows.replaceChildren();
-   for(const [key,value] of mapping(phase,getALabel())){
+   const mode=get('paper-drive-mode');mode.hidden=phase!=='drive';mode.textContent='Guida: '+(getDriveMode()==='direction'?'Direzionale':'Classica');
+   for(const [key,value] of mapping(phase,getALabel(),getDriveMode(),vehicleArmed())){
     const line=document.createElement('div'),label=document.createElement('dt'),meaning=document.createElement('dd');
     label.textContent=key;meaning.textContent=value;line.append(label,meaning);rows.append(line);
    }
