@@ -29,8 +29,8 @@ import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
 import {loadEngine} from './engine.mjs?v=r68';
-import {createDemo6Continuation} from './demo6-continuation.mjs?v=r68';
-import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r69';
+import {createDemo6Continuation} from './demo6-continuation.mjs?v=r70';
+import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r70';
 import {createApartment} from './apartment.mjs?v=r52';
 import {paintNovelPage} from './letter-page.mjs?v=r55';
 import {createNeighborhood} from './neighborhood.mjs?v=r35';
@@ -672,7 +672,7 @@ function loop(){
   if(phase==='wake'){
    lids.style.setProperty('--aperture',aperture(phaseClock)+'%');
    game.classList.toggle('blurry',!minimal&&phaseClock>1.47&&phaseClock<2.77);
-   if(!wakeSaid&&phaseClock>(minimal?1.7:3.29)){wakeSaid=true;say('Ignazio: «Oddio, che ore sono? Ho fatto tardi anche ieri sera.»',2.45)}
+   if(!wakeSaid&&phaseClock>(minimal?1.7:3.29)){wakeSaid=true;say('«Oddio, che ore sono? Ho fatto tardi anche ieri sera.»',2.45,playerSpeaker)}
    if(phaseClock>=riseTime){if(!insideAvatar.plane.isEnabled()){room.ceiling?.(false);lids.classList.remove('on');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);camSwitch=true;}insideAvatar.draw(0,false,phaseClock-riseTime);shadow.position.set(pos.x,.019,pos.z);}
    if(phaseClock>wakeDuration){room.ceiling?.(false);lids.classList.remove('on');game.classList.remove('blurry');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);setPhase('room');say('La Lettera 22 è ancora sul tavolino. È ora di uscire.',3.1);}
   }
@@ -1064,7 +1064,7 @@ async function leaveRoom(){
  room.root.setEnabled(false);insideAvatar.plane.setEnabled(false);shadow.setEnabled(false);town.root.setEnabled(true);
  pos={...town.spawn};heading={x:1,z:0};streetRescue.start();setPhase('street');camSwitch=true;cameraAim(.1);crossing=false;
  setTimeout(()=>{if(token===serial)fade.classList.remove('on')},minimal?60:140);
- say('Ignazio: «Dov’è che ho parcheggiato?»',2.9);
+ say('«Dov’è che ho parcheggiato?»',2.9,playerSpeaker);
 }
 function enterCar(entry){
  if(crossing||entry.locked)return;
@@ -1200,7 +1200,7 @@ function exitCar(nearEnd=false){
  const point=spots.find(z=>canStand(z.x,z.z,town));if(!point){flashHint('Serve spazio accanto alla portiera.');return}
  driver.stop?.();doorCloses.push({entry:activeCar,side:bestDoorSide(driver,point),time:0});pos=point;heading={x:0,z:1};icon.setEnabled(true);outsideFrame();
  setPhase('street');
- if(nearEnd){cafeVisited=true;if(postAurora)flashHint('L’ufficio è qui. Raggiungi l’ingresso.');else say('Ignazio: «Chissà quanta gente ci sarà. Mi voglio fare un caffè.»',3.3);}
+ if(nearEnd){cafeVisited=true;if(postAurora)flashHint('L’ufficio è qui. Raggiungi l’ingresso.');else say('«Chissà quanta gente ci sarà. Mi voglio fare un caffè.»',3.3,playerSpeaker);}
 }
 function queueTopDown(key){
  if(phase!=='street'||paused||crossing||modeTarget?.kind)return;
@@ -1418,7 +1418,7 @@ function unrestStep(dt){
  auroraCliff.update(dt);
  if(phaseClock>=(minimal?.80:1.65)){
   cafeCliffBeat=2;streetRescue.setAftermath(true);setPhase('street');camSwitch=true;cameraAim(.1);
-  say('Ignazio: «Che diavolo succede?»',2.5);flashHint('Raggiungi l’ufficio accanto all’Aurora.');
+  say('«Che diavolo succede?»',2.5,playerSpeaker);flashHint('Raggiungi l’ufficio accanto all’Aurora.');
  }
 }
 async function enterOffice(){
@@ -1713,7 +1713,9 @@ function startContinuation(fromPhase=1){
  $('continuation-opponent').hidden=true;$('finish').hidden=true;
  $('continuation-status').hidden=false;$('continuation-status').textContent='La tana di Evy…';
  continuityControls(false);
+ delete game.dataset.portalInsert;
  continuation.enter(fromPhase);
+ syncScore();
 }
 function continuityControls(enabled,a='Interagisci',duel=false){
  const b=duel?'Calcio':'Para / Schiva';
@@ -1725,6 +1727,7 @@ function continuityControls(enabled,a='Interagisci',duel=false){
 }
 function continuationHud(s){
  if(!inContinuation())return;
+ game.toggleAttribute('data-portal-insert',Boolean(s.knobShot));
  const duel=s.phase===4&&s.cameraProfile==='INDOOR_DUEL';
  $('continuation-status').hidden=s.ready;
  if(!s.ready){$('continuation-status').textContent='La tana di Evy… '+Math.round(s.loadingProgress??0)+'%';return;}

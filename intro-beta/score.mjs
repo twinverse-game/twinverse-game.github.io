@@ -14,7 +14,8 @@ export function scoreCueForScene({phase,stage,retry,demoPhase,reveal}){
  if(phase!=='evy')return undefined; // transitional or end-card: retain current cue
  if(stage==='retry')stage=retry;
  if(stage==='writing')return reveal?'combat':'ignazio';
- if(stage==='demo6'&&demoPhase===4)return 'combat';
+ // Ignazio hears Evy playing in the room, not the non-diegetic score.
+ if(stage==='demo6')return demoPhase===4?'combat':demoPhase===5?'evy':null;
  return COMBAT.has(stage)?'combat':EVY.has(stage)?'evy':undefined;
 }
 const fadeIn=.50,fadeOut=.55;

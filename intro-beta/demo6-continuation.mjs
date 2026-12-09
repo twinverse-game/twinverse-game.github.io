@@ -4,6 +4,9 @@ import {demo6DuelFrame} from './volta-camera.mjs?v=r68';
 export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFail,isPaused,isMuted,axes,prefersReduced}){
  const {Stage,Director,Audio}=B.Demo6??{};
  const duel=window.__twinVerseDuel;
+ // A dedicated cut toward the portal, independent of both actors.
+ const portalFrame={posX:2.90,posY:1.55,posZ:-1.62,targetX:5.68,targetY:1.34,targetZ:.68,fovRadians:.88};
+ let knobTime=0,knobClosed=false;
  let lockedDuel=null;
  let stage,director,audio,ownedAudio=false,active=false,failed=false,ready=false,completed=false,hud=null,tick=0,pendingA=false,pendingB=false,pendingGrapple=false,heldA=false,heldB=false,bDown=0,error=null;
  const stopped=()=>!active||!ready||isPaused()||completed||failed||document.hidden;
@@ -31,7 +34,7 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
  }
  function enter(startAt=1){
   if(!preload(true)){onFail(error);return false;}
-  active=true;ready=false;completed=false;hud=null;tick=0;clear();
+  active=true;knobTime=0;knobClosed=false;ready=false;completed=false;hud=null;tick=0;clear();
   if(Number.isInteger(startAt)&&startAt>1&&startAt<=5)director.resetToPhase(startAt);
   document.body.dataset.state='playing';
   sound();
@@ -53,7 +56,7 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
   if(which==='g'){if(duel.isDuel(director))pendingGrapple=true;return;}
   if(duel.isDuel(director)){duel.press(director,which.toUpperCase(),which);return;}
   if(which==='a'){
-   if(heldA)return;
+   if(heldA||(knobClosed&&knobTime<1.10))return;
    heldA=true;
    pendingA=true;
   }else if(which==='b'){
@@ -78,10 +81,13 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
   document.body.dataset.state=director.paused?'paused':completed?'gameover':'playing';
   director.syncLoadingState(stage.isReady,stage.loadingProgress,stage.loadingLabel);
   if(!stopped()){
+   if(knobClosed)knobTime+=dt;
    const {x,y}=axes(),chord=duel.sample(director,true,director.hitstopTimer<=0);
    director.step(dt,{moveX:x,moveY:y,action1JustPressed:!chord&&pendingA,action2JustPressed:!chord&&pendingB,action2Held:!chord&&heldB,duelStrike:chord?.strike,arcadeGrapple:pendingGrapple||!!chord?.grapple});
    pendingA=pendingB=pendingGrapple=false;
   }
+  knobClosed=director.levelId===1&&director.phase===3&&director.beat===11&&director.knobDropped;
+  if(!knobClosed)knobTime=0;
   window.__twinVerseEntrance.tickEntrance(director,stage.isReady);
   if(stage.isReady){
    try{
@@ -102,7 +108,14 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
      stage.renderFrame(snapshot,dt);
     }else{
      lockedDuel=null;
-     stage.renderFrame(director.getStageSnapshot(),dt);
+     const snapshot=director.getStageSnapshot();
+     if(knobClosed){
+      const f=portalFrame;
+      snapshot.cameraCue={...snapshot.cameraCue,cameraTarget:f,dampingSpeed:0};
+      snapshot.fixedDuelCamera=true;
+      stage.currentCamPos.set(f.posX,f.posY,f.posZ);stage.currentCamTarget.set(f.targetX,f.targetY,f.targetZ);stage.currentFov=f.fovRadians;
+     }
+     stage.renderFrame(snapshot,dt);
     }
    }
    catch(e){failed=true;error=e;console.error('Errore nella continuazione della tana',e);onFail(e);return;}
@@ -111,7 +124,7 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
   const justReady=stage.isReady&&!ready;
   ready=stage.isReady;
   if(tick>=.06||!hud||justReady){
-   tick=0;hud={...director.getHUDState(),ready,loadingProgress:stage.loadingProgress,loadingLabel:stage.loadingLabel,camera:lockedDuel?{x:stage.camera.position.x,y:stage.camera.position.y,z:stage.camera.position.z,fov:stage.camera.fov}:null};
+   tick=0;hud={...director.getHUDState(),knobShot:knobClosed,knobY:knobClosed?director.knobY:null,ready,loadingProgress:stage.loadingProgress,loadingLabel:stage.loadingLabel,camera:lockedDuel?{x:stage.camera.position.x,y:stage.camera.position.y,z:stage.camera.position.z,fov:stage.camera.fov}:null};
    completed=Boolean(hud.demoCompleted);
    onHud(hud);
   }
