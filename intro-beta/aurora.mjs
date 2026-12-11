@@ -313,7 +313,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  for(const x of [3.1,7.7,17.4]){box(x,1.75,6.399,2.3,1.4,.064,window,'Vetro opaco Aurora a filo parete');box(x,1.75,6.364,.06,1.4,.019,border,'Montante');}
  for(const x of [4.1,9.3,14.4,18.75]){const a=box(x,.031,-1.89,.36,.017,.065,softGold,'Freccia pavimento destra');a.rotation.y=.54;const b=box(x,.032,-2.08,.36,.017,.065,softGold,'Freccia pavimento destra');b.rotation.y=-.54;}
  const ring=(x,z)=>{
-  const o=B.MeshBuilder.CreateTorus('Segno interazione Aurora',{diameter:1.06,thickness:.039,tessellation:30},scene);
+  const o=B.MeshBuilder.CreateTorus('Segno interazione Aurora',{diameter:1.28,thickness:.049,tessellation:30},scene);
   o.position.set(x,.04,z);o.material=softGold;o.parent=root;o.isPickable=false;return o;
  };
  const registerRing=ring(register.x,register.z),exitRing=ring(exit.x,exit.z);exitRing.setEnabled(false);
@@ -457,8 +457,8 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  function canStand(x,z){
   return staticClear(x,z)&&(phase!=='queue'||!crowd.some(n=>n.phase==='queue'&&!n.knock&&n.rejoin<=0&&distance(n.pos,{x,z})<WIDTH));
  }
- const atRegister=p=>p&&p.x>=register.x-1.10&&p.x<=register.x+.55&&Math.abs(p.z-register.z)<1.14;
- const atExit=p=>p&&distance(p,exit)<.96;
+ const atRegister=p=>p&&p.x>=register.x-1.25&&p.x<=register.x+.55&&Math.abs(p.z-register.z)<=1.28;
+ const atExit=p=>p&&distance(p,exit)<=1.19;
  const nearFight=p=>crowd.some(n=>hittable(n)&&distance(n.pos,p)<2.22);
  function context(p){
   if(phase==='done')return {kind:'finish',label:'Fine',hint:''};

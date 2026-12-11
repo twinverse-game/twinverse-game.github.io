@@ -1,14 +1,15 @@
 import {drawDeckRim} from './station-deck-view.mjs?v=r59';
 import {dimensionalBolt} from './dimensional-bolt.mjs?v=r50';
 import {createBridgeArt} from './twinverse-bridge-art.mjs?v=r56';
-import {drawBunker} from './evy-bunker-art.mjs?v=r49';
-import {isBunkerStage,stepBunkerCamera} from './evy-bunker-camera.mjs?v=r68';
-import {bunkerTarget} from './evy-bunker.mjs?v=r49';
+import {drawBunker} from './evy-bunker-art.mjs?v=r73';
+import {isBunkerStage,stepBunkerCamera} from './evy-bunker-camera.mjs?v=r73';
+import {bunkerTarget} from './evy-bunker.mjs?v=r73';
 import {spaceArt} from './evy-space-art.mjs?v=r47';
 import {drawFlight} from './evy-flight-art.mjs?v=r48';
 import {FH} from './evy-flight.mjs?v=r48';
-import {alienGear,gearTarget} from './alien-equipment.mjs?v=r45';
+import {alienGear,gearTarget} from './alien-equipment.mjs?v=r73';
 import {equipmentFrames,holdSpriteFrame,evySocket} from './weapon-cels.mjs?v=r44';
+import {PORT_DOOR,PORT_DOOR_REACH} from './evy-port-interaction.mjs?v=r73';
 const W=320,H=240;
 const mix=(a,b,t)=>a+(b-a)*t, unit=v=>Math.max(0,Math.min(1,v));
 const ease=t=>unit(t)**2*(3-2*unit(t));
@@ -101,10 +102,14 @@ export function makeMissionArt(canvas,reduced,beats){
   for(const a of [-21,41]){poly('#595571',[[a,15],[a+4,11],[a+8,11],[a+8,17],[a+2,19]],'#201a37');rect('#f8c685',a+3,13,3);}
   g.restore();
  }
- function ring(x,y,t,active=false){
+ function ring(x,y,t,active=false,size=15){
   const u=(Math.sin(t*5.2)+1)*.5;
-  g.save();g.strokeStyle=active?'#ffeb5f':'#eec30d';g.lineWidth=active?2:1.55;g.globalAlpha=(active?.80:.50)+u*.19;
-  g.beginPath();g.ellipse(x,y,10+u*2.9,3.8+u*1.05,0,0,Math.PI*2);g.stroke();g.restore();
+  const rx=size+u*1.5,ry=(size+u)*.34;
+  g.save();g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+  g.fillStyle=active?'#ffd84442':'#eed05026';g.fill();
+  g.strokeStyle='#241a31';g.lineWidth=active?4:3.3;g.stroke();
+  g.strokeStyle=active?'#fff39a':'#f4ce47';g.lineWidth=active?2.45:1.7;g.globalAlpha=(active?.86:.68)+u*.13;
+  g.stroke();g.restore();
  }
  function deck(t){
   space(t);oval('#27223c',267,45,46,46);oval('#332546',268,43,43,44);drawDeckRim(g,{poly,rect,flash:art.flash,shard:art.shard,reduced},t);
@@ -364,8 +369,8 @@ export function makeMissionArt(canvas,reduced,beats){
   for(let i=0;i<9;i++)art.shard((17+i*37+s.t*.65)%338-6,9+seed(i+57)*131,3+seed(i+112)*6,i*.4,'#615677');
   dockLand(s.t,(x-68)/190);berth(72-(x-68)*.045,173,.91);
   oval('#1d182d',x,y+1,13,3.8);evy(s,x,y,1);
-  ring(252,193,s.t,Math.abs(s.p.x-252)<22);
-  label(Math.abs(s.p.x-252)<22?'A · ENTRA NEL BUNKER':'SEGUI LE LUCI DELLA PASSERELLA',160,232,7,'#e6dae8','center');
+  ring(PORT_DOOR,193,s.t,Math.abs(s.p.x-PORT_DOOR)<=PORT_DOOR_REACH,17);
+  label(Math.abs(s.p.x-PORT_DOOR)<=PORT_DOOR_REACH?'A · ENTRA NEL BUNKER':'SEGUI LE LUCI DELLA PASSERELLA',160,232,7,'#e6dae8','center');
   if(t<.22){g.globalAlpha=(1-t/.22)*.62;rect('#101126',0,0,W,H);g.globalAlpha=1;}
  }
  function flightHome(s){
@@ -445,7 +450,7 @@ export function makeMissionArt(canvas,reduced,beats){
   for(let i=-6;i<=6;i++)poly(null,[[160+i*39,240],[160+i*66,360]],'#161c2e69',1);
   drawBunker(g,s,{rect,poly,oval,label,hud:false,evy:(v,x,y,k)=>{
    const pick=v.bunker.collect;
-   evy({...v,p:{...v.p,artDir:[2,3,4,5,6,7,0,1][v.bunker.direction??6],attack:pick?{key:'pickup',t:pick.t*.40}:null}},x,y,k);
+   evy({...v,p:{...v.p,artDir:[2,3,4,5,6,7,0,1][v.bunker.direction??6],attack:pick&&pick.t>=pick.approach?{key:'pickup',t:(pick.t-pick.approach)*.40}:null}},x,y,k);
   },ring,knobImage:bridge.knobImage});
   g.restore();
   g.setTransform(1,0,0,1,0,0);

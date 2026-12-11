@@ -119,6 +119,10 @@ export async function adaptDemo6Bundle(originalText) {
   s=patchSeated(patchBedroom(s,replaceOnce),replaceOnce);
   s=dialogue.patchDialogue(patchDuel(s,replaceOnce),replaceOnce);
   s=entrance.patchEntrance(s,replaceOnce);
+  // The Beta's object focus gets the same modest reach and clearer floor mark.
+  s=replaceOnce(s,'diameter:1.35,thickness:.06,tessellation:32},this.scene),this.interactHighlightRing','diameter:1.65,thickness:.075,tessellation:32},this.scene),this.interactHighlightRing');
+  s=replaceOnce(s,'l<=o.radius&&l<a','l<=o.radius+.22&&l<a');
+  s=replaceOnce(s,'dialogueCircleRadius:.82','dialogueCircleRadius:1.00');
   // Phase 4 is scripted to end when Ignazio goes down. Use two ordinary
   // clean hits instead of three, with a shorter idle beat between attacks.
   // Keep the tell, parry/dodge timing, hit animation, grapple and dialogue.

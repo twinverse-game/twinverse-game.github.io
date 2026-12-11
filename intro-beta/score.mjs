@@ -7,17 +7,18 @@ const CUES=Object.freeze({
  evy:{file:'score-evy.mp3',volume:.30},
  combat:{file:'score-combat.mp3',volume:.35},
 });
-const IGNAZIO=new Set(['wake','room','inspect','street','drive','arrival','cafe','office','unrest','brawl','returning']);
+const IGNAZIO_CALM=new Set(['room','inspect','street','drive','arrival','cafe','office','returning']);
 const EVY=new Set(['boarding','arrive','port','office','deal','warp','lair','reprise','demo6','safe']);
 const COMBAT=new Set(['fight','launch','flight','escape']);
-export function scoreCueForScene({phase,stage,retry,demoPhase,reveal,morning=false,wakeCue=null}){
+export function scoreCueForScene({phase,stage,retry,demoPhase,reveal,ignazioAction=false,wakeCue=null}){
  if(phase==='title')return null;
  if(phase==='wake')return wakeCue;
- if(morning&&(phase==='room'||phase==='inspect'))return 'morning';
- if(IGNAZIO.has(phase))return 'ignazio';
+ if(phase==='brawl'||ignazioAction)return 'ignazio';
+ if(IGNAZIO_CALM.has(phase))return 'morning';
+ if(phase==='unrest')return undefined;
  if(phase!=='evy')return undefined; // transitional or end-card: retain current cue
  if(stage==='retry')stage=retry;
- if(stage==='writing')return reveal?'combat':'ignazio';
+ if(stage==='writing')return reveal?'combat':'morning';
  // Ignazio hears Evy playing in the room, not the non-diegetic score.
  if(stage==='demo6')return demoPhase===4?'combat':demoPhase===5?'evy':null;
  return COMBAT.has(stage)?'combat':EVY.has(stage)?'evy':undefined;

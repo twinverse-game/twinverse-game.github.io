@@ -7,7 +7,7 @@ export const alienGear=Object.freeze({
  shard:{label:'Lama di vetro cosmico',type:'swing',pose:'blade',uses:4,damage:hitDamage('evy','blade'),reach:57,radius:17,active:.135,end:.34}
 });
 export const gearByOwner=Object.freeze({raptor:'pod',shark:'bone'});
-export const fragmentNear=(p,q)=>Math.abs(p.x-q.x)<=31&&Math.abs(p.y-q.y)<=23;
+export const fragmentNear=(p,q)=>Math.abs(p.x-q.x)<=34&&Math.abs(p.y-q.y)<=26;
 export function gearTarget(s){
  const p=s.p;
  if(s.stage==='boarding'){

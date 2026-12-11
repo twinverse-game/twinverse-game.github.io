@@ -207,7 +207,7 @@ export function createAlleyLogic({playerLeft=false}={}){
  }
  function itemAction(player){
   if(held)return {type:arcadeItems[held.id].action,item:held};
-  const item=loose.filter(q=>q.status==='ground'&&dist(q,player)<.91).sort((a,b)=>dist(a,player)-dist(b,player))[0];
+  const item=loose.filter(q=>q.status==='ground'&&dist(q,player)<=1.11).sort((a,b)=>dist(a,player)-dist(b,player))[0];
   return item?{type:'pickup',item}:null;
  }
  function pickup(player){
@@ -263,7 +263,7 @@ export function createAlleyEncounter(B,scene,town,{body,kits,overhead:overheadAt
   q.setEnabled(false);return q;
  }
  for(const id of Object.keys(arcadeItems))groundArt.set(id,{ground:sprite(id),flight:arcadeItems[id].action==='throw'?sprite(id,true):null});
- const token=B.MeshBuilder.CreateTorus('Segnale raccolta arcade',{diameter:.40,thickness:.025,tessellation:14},scene);token.parent=root;token.material=ringMaterial;token.isPickable=false;token.setEnabled(false);
+ const token=B.MeshBuilder.CreateTorus('Segnale raccolta arcade',{diameter:.65,thickness:.047,tessellation:14},scene);token.parent=root;token.material=ringMaterial;token.isPickable=false;token.setEnabled(false);
  const flash=B.MeshBuilder.CreateTorus('Conferma impatto oggetto',{diameter:.46,thickness:.065,tessellation:14},scene);flash.parent=root;flash.material=ringMaterial;flash.isPickable=false;flash.rotation.x=Math.PI*.42;flash.setEnabled(false);
  function drawLoot(player,enabled){
   const s=logic.shot,hit=logic.impact;

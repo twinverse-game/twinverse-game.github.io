@@ -1,6 +1,6 @@
 export const BUNKER=Object.freeze({
- door:{x:38,y:157},desk:{x:162,y:122},
- fragment:{x:191,y:113,label:'Frammento'},knob:{x:250,y:116,label:'Pomello'}
+ door:{x:38,y:157,reach:24,ring:17},desk:{x:162,y:122,reach:29,ring:18},
+ fragment:{x:193,y:126,reach:30,ring:20,label:'Frammento'},knob:{x:250,y:116,reach:30,ring:20,label:'Pomello'}
 });
 export const crew=Object.freeze([
  {id:0,x:119,y:76,pose:'lean',face:1},
@@ -21,11 +21,12 @@ export function makeBunker(stage){
 }
 export function bunkerTarget(s){
  const p=s.p,q=s.bunker;
- if(s.stage==='office'&&dist(p,BUNKER.desk)<24)return {kind:'deal',at:BUNKER.desk,label:'Mostra'};
+ if(p.ko)return null;
+ if(s.stage==='office'&&dist(p,BUNKER.desk)<=BUNKER.desk.reach)return {kind:'deal',at:BUNKER.desk,label:'Mostra'};
  if(s.stage==='escape'&&!q.collect){
-  if(!q.loot.fragment&&dist(p,BUNKER.fragment)<22)return {kind:'fragment',at:BUNKER.fragment,label:'Raccogli'};
-  if(q.loot.fragment&&!q.loot.knob&&dist(p,BUNKER.knob)<22)return {kind:'knob',at:BUNKER.knob,label:'Apri la vetrina'};
-  if(dist(p,BUNKER.door)<18&&q.loot.fragment&&q.loot.knob)return {kind:'door',at:BUNKER.door,label:'Sfonda'};
+  if(!q.loot.fragment&&dist(p,BUNKER.fragment)<=BUNKER.fragment.reach)return {kind:'fragment',at:BUNKER.fragment,label:'Raccogli'};
+  if(q.loot.fragment&&!q.loot.knob&&dist(p,BUNKER.knob)<=BUNKER.knob.reach)return {kind:'knob',at:BUNKER.knob,label:'Apri la vetrina'};
+  if(dist(p,BUNKER.door)<=BUNKER.door.reach&&q.loot.fragment&&q.loot.knob)return {kind:'door',at:BUNKER.door,label:'Sfonda'};
  }
  return null;
 }

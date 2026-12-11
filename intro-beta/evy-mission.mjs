@@ -1,11 +1,13 @@
-import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r48';
-import {makeMissionArt} from './evy-mission-art.mjs?v=r68';
+import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r73';
+import {makeMissionArt} from './evy-mission-art.mjs?v=r73';
 import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r48';
-import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r45';
+import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r73';
 import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';
 import {arenaStats,hitDamage} from './evy-balance.mjs?v=r59';
 import {arenaDebris,stepArenaDebris} from './evy-debris.mjs?v=r46';
-export const PORT_DOOR=252,CLIENT_DESK=BUNKER.desk.x;
+import {PORT_DOOR,PORT_DOOR_REACH} from './evy-port-interaction.mjs?v=r73';
+export {PORT_DOOR};
+export const CLIENT_DESK=BUNKER.desk.x;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const LETTER_BEATS=Object.freeze({room:0,dolly:.86,typing:1.55,eyes:3.18,reading:8,rift:9.48,plunge:9.56,flash:10.15,pov:10.18,swing:13.53});
 export const letterRoomLive=s=>s?.stage==='writing'&&s.stageTime<LETTER_BEATS.pov;
@@ -69,14 +71,17 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
    else if(key==='a'&&target?.type==='board'){switchTo('launch');cue('launch');}
    else if(key==='a'&&target?.type==='pickup'){pocket(s,target.item);}
   }
-  else if(key==='a'&&s.stage==='port'&&Math.abs(s.p.x-PORT_DOOR)<22){switchTo('office');cue('clear');}
+  else if(key==='a'&&s.stage==='port'&&Math.abs(s.p.x-PORT_DOOR)<=PORT_DOOR_REACH){switchTo('office');cue('clear');}
   else if(key==='a'&&s.stage==='office'&&!s.p.ko&&bunkerTarget(s)?.kind==='deal'){
    switchTo('deal');s.bunker.dealBeat=0;talk(...dealLines[0],2.20);
   }else if(key==='a'&&s.stage==='escape'&&!s.p.ko){
    const b=bunkerTarget(s);if(!b)return;
    if(b.kind==='door'){switchTo('warp');cue('landing');}
    else if(b.kind==='knob'){
-    s.bunker.collect={kind:'knob',t:0,duration:.72};s.p.moving=false;s.p.face=Math.sign(BUNKER.knob.x-s.p.x)||1;
+    const p=s.p,q=BUNKER.knob,dx=p.x-q.x,dy=p.y-q.y,d=Math.hypot(dx,dy*1.12),u=Math.min(1,15/Math.max(1,d));
+    const approach=d>16?.22:0;
+    s.bunker.collect={kind:'knob',t:0,approach,duration:.72+approach,from:{x:p.x,y:p.y},to:{x:q.x+dx*u,y:q.y+dy*u}};
+    p.moving=false;p.face=Math.sign(q.x-p.x)||p.face;
    }else{
     s.bunker.loot.fragment=true;s.fragmentTaken=true;s.bunker.stolen='fragment';
     s.bunker.direction=7;cue('clear');talk('evy','«E questo viene con me.»',2.1);
@@ -288,8 +293,13 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
   }else if(s.stage==='escape'){
    moveBunker(s,axes,dt);escapeFire(s,dt,{cue,hit:n=>hit(s,n)});
    const c=s.bunker.collect;
-   if(c&&s.stage==='escape'&&!s.p.ko&&(c.t+=dt)>=c.duration){
-    s.bunker.collect=null;s.bunker.loot.knob=true;s.knobTaken=true;s.bunker.stolen='knob';cue('clear');
+   if(c&&s.stage==='escape'&&!s.p.ko){
+    c.t+=dt;
+    if(c.approach){
+     const u=Math.min(1,c.t/c.approach),e=u*u*(3-2*u);
+     s.p.x=c.from.x+(c.to.x-c.from.x)*e;s.p.y=c.from.y+(c.to.y-c.from.y)*e;s.p.moving=u<1;
+    }
+    if(c.t>=c.duration){s.p.moving=false;s.bunker.collect=null;s.bunker.loot.knob=true;s.knobTaken=true;s.bunker.stolen='knob';cue('clear');}
    }
   }else if(s.stage==='warp'){
    if(!s.bunker.warpCue&&s.stageTime>1.82){s.bunker.warpCue=true;cue('launch');}

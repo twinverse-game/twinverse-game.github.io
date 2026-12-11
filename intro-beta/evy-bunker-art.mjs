@@ -1,5 +1,5 @@
 // R48: the dealer's bunker. Every floor-space prop shares gameplay coordinates.
-import {BUNKER,crew,bunkerTarget} from './evy-bunker.mjs?v=r48';
+import {BUNKER,crew,bunkerTarget} from './evy-bunker.mjs?v=r73';
 import {sportLoop} from './evy-sport-loop.mjs?v=r47';
 const loop=(t,n)=>((t%n)+n)%n;
 const rock=[
@@ -396,14 +396,14 @@ export function drawBunker(g,s,{rect,poly,oval,label,evy,ring,knobImage,hud=true
  const actors=crew.map((n,i)=>[n.y,()=>guard(n,i)]);
  actors.push([120,()=>{boss();desk();}]);
  actors.push([119,()=>drinkTable(76,120,.18)],[197,()=>drinkTable(76,198,.55)]);
- actors.push([BUNKER.fragment.y+8,()=>{
+ actors.push([BUNKER.fragment.y,()=>{
   const {x,y}=BUNKER.fragment;
-  if(alarm&&!state.loot.fragment){ring(x,y+3,t,true);gem(x,y-7);}
+  if(alarm&&!state.loot.fragment){ring(x,y+1,t,bunkerTarget(s)?.kind==='fragment',BUNKER.fragment.ring);gem(x,y-11);}
  }]);
  actors.push([BUNKER.knob.y,()=>{
   const {x,y}=BUNKER.knob;
   const active=alarm&&state.loot.fragment&&!state.loot.knob;
-  const pane=state.loot.knob?1:state.collect?.kind==='knob'?Math.max(0,Math.min(1,(state.collect.t??0)/.60)):0;
+  const pane=state.loot.knob?1:state.collect?.kind==='knob'?Math.max(0,Math.min(1,Math.max(0,state.collect.t-(state.collect.approach??0))/.60)):0;
   const spread=pane*pane*(3-2*pane);
   if(active)glow(x,y-11,23,'#62f1d04b');
   pedestal(x,y,17);
@@ -416,7 +416,7 @@ export function drawBunker(g,s,{rect,poly,oval,label,evy,ring,knobImage,hud=true
   path('#d2e7dd',[[sx+2,sy+2],[sx+2,sy+7]],.75);
   path('#85afb8',[[sx+20,sy+2],[sx+23,sy+3],[sx+23,sy+11]],.85);
   rect(active?'#d8ffdf':'#8ba4ac',x-2,sy+ph-2,4,1);
-  if(active)ring(x,y+5,t,true);
+  if(active&&!state.collect)ring(x,y+5,t,bunkerTarget(s)?.kind==='knob',BUNKER.knob.ring);
  }]);
  actors.push([s.p.y,()=>{
   oval('#141824a5',s.p.x,s.p.y+1,13,3);
@@ -424,7 +424,7 @@ export function drawBunker(g,s,{rect,poly,oval,label,evy,ring,knobImage,hud=true
  }]);
  actors.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw());
  if(alarm){
-  if(state.loot.fragment&&state.loot.knob)ring(dx,dy+1,t,true);
+  if(state.loot.fragment&&state.loot.knob)ring(dx,dy+1,t,bunkerTarget(s)?.kind==='door',BUNKER.door.ring);
   for(const b of state.bolts??[]){
    const length=Math.hypot(b.vx,b.vy)||1, tx=b.x-b.vx/length*14,ty=b.y-b.vy/length*14;
    path('#a74a7c',[[tx,ty],[b.x,b.y]],3);path('#f783a4',[[tx,ty],[b.x,b.y]],1.4);
@@ -442,7 +442,7 @@ export function drawBunker(g,s,{rect,poly,oval,label,evy,ring,knobImage,hud=true
   }
  }
  const target=bunkerTarget(s);
- if(s.stage==='office'&&target?.kind==='deal')ring(BUNKER.desk.x,BUNKER.desk.y+2,t,true);
+ if(s.stage==='office'&&target?.kind==='deal')ring(BUNKER.desk.x,BUNKER.desk.y+2,t,true,BUNKER.desk.ring);
  // Quest ribbon deliberately uses readable, quiet geometry, not spoken dialogue.
  if(hud&&!deal){
   rect('#151524',0,225,320,15);rect(alarm?'#b5739c':'#719f9d',0,225,320,1);

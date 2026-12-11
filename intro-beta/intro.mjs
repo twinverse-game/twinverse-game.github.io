@@ -1,27 +1,27 @@
 import {directionalDrive,stopForExit} from './drive-direction.mjs?v=r71';
 import {voltaFrame,auroraGroupFrame,sideEdges} from './volta-camera.mjs?v=r68';
 import {createStoryIndex,storyEntry} from './story-index.mjs?v=r66';
-import {dealLines} from './evy-bunker.mjs?v=r48';
+import {dealLines} from './evy-bunker.mjs?v=r73';
 import {portalPose,drawPortalCel} from './ignazio-portal-pose.mjs?v=r56';
 import {makeBridgePortal,doorAnchor} from './twinverse-bridge-portal.mjs?v=r47';
 import {createNarrativeVoice} from './narrative-voices.mjs?v=r66';
-import {BUNKER} from './evy-bunker.mjs?v=r47c';
+import {BUNKER} from './evy-bunker.mjs?v=r73';
 import {attachEnemyLife} from './enemy-life.mjs?v=r43';
 import {validateViaVoltaSprite,validateViaVoltaKit} from './via-volta-sprites.mjs?v=r64';
 import {validateVoltaOverhead} from './via-volta-overhead.mjs?v=r64';
 import {arcadeItems,drawHeroObject,heroObjectMotion,heroReleaseCel,paintObject} from './street-object-art.mjs?v=r64';
-import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r64';
+import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r73';
 import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r71';
-import {alienGear} from './alien-equipment.mjs?v=r45';
-import {attachMission,PORT_DOOR,CLIENT_DESK,LETTER_BEATS,letterRoomLive} from './evy-mission.mjs?v=r68';
+import {alienGear} from './alien-equipment.mjs?v=r73';
+import {attachMission,PORT_DOOR,CLIENT_DESK,LETTER_BEATS,letterRoomLive} from './evy-mission.mjs?v=r73';
 import {drawLetterCel} from './ignazio-letter-cels.mjs?v=r48';
 import {streetAction} from './street-encounters.mjs?v=r31';
 import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r46';
 import {createVehicleInput} from './vehicle-input.mjs?v=r27';
 import {createStreetShots} from './street-shots.mjs?v=r29';
-import {createAurora} from './aurora.mjs?v=r42';
+import {createAurora} from './aurora.mjs?v=r73';
 import {validateAuroraAtlas,validateAuroraPoses} from './aurora-sprite.mjs?v=r26';
 import {laneAction,laneActionTiming} from './arcade-scroll.mjs?v=r36';
 import {createAuroraCliff} from './aurora-cliff.mjs?v=r22';
@@ -29,9 +29,9 @@ import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r42';
 import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
-import {loadEngine} from './engine.mjs?v=r68';
+import {loadEngine} from './engine.mjs?v=r73';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r70';
-import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r71';
+import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
 import {createApartment} from './apartment.mjs?v=r52';
 import {paintNovelPage} from './letter-page.mjs?v=r55';
 import {createNeighborhood} from './neighborhood.mjs?v=r35';
@@ -48,9 +48,8 @@ const voice=createNarrativeVoice({control:$('narration-voice'),showControl:false
 const score=createAdaptiveScore();
 function syncScore(){
  const m=phase==='evy'?mission?.state:null;
- const morning=!eveningHome&&!officeReturn;
  const wakeCue=phaseClock>=riseTime?'morning':phaseClock<riseTime-.30?'alarm':null;
- const cue=scoreCueForScene({phase,morning,wakeCue,stage:m?.stage,retry:m?.retry,demoPhase:inContinuation()?continuation?.state?.phase:null,reveal:m?.stage==='writing'&&m.stageTime>=LETTER_BEATS.pov});
+ const cue=scoreCueForScene({phase,wakeCue,stage:m?.stage,retry:m?.retry,demoPhase:inContinuation()?continuation?.state?.phase:null,reveal:m?.stage==='writing'&&m.stageTime>=LETTER_BEATS.pov});
  score.set({cue,muted,paused:paused||paper.opened,dialogue:!caption.hidden});
 }
 
@@ -110,7 +109,8 @@ const down=new Set();
 const touch={id:null,x:0,y:0};
 const aim={eye:null,target:null,fov:.75,ortho:false,width:14,snap:false};
 let camSwitch=false, oldMode=null;
-const wakeDuration=minimal?3.9:6.25;
+const wakeDuration=minimal?4.38:8.06;
+let wakePullStart=null;
 const riseTime=minimal?3.05:5.21;
 let wasPausedForIndex=false,devRun=false,indexBootstrapping=false;
 function setDevRun(value){
@@ -326,7 +326,7 @@ function startGame(test=false){
  room.ceiling?.(true);insideAvatar.plane.setEnabled(false);icon.setEnabled(false);shadow.setEnabled(false);
  pos={...room.spawn};heading={x:.4,z:.92};resetFleet();
  fade.classList.remove('on');setPhase('wake');lids.classList.add('on');lids.style.setProperty('--aperture','0%');
- camSwitch=true;
+ wakePullStart=null;camSwitch=true;
 }
 function togglePause(){
  if(['title','complete','wake','inspect','unrest','returning','defeat'].includes(phase)||crossing)return;
@@ -394,8 +394,8 @@ async function run(){
  afterSolids=streetDamage.map(q=>({id:q.id,kind:q.kind,shape:obstacleFootprint(q)}));insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
  icon=createOverhead();icon.setEnabled(false);
  apartmentInteractions=[
-  {kind:'leave',label:'Porta',object:room.door,radius:1.50,ground:{x:room.door.x,z:room.door.z-.71}},
-  {kind:'typewriter',label:'Lettera 22',object:room.letter,radius:1.38,ground:{x:room.letter.x-1.60,z:room.letter.z}}
+  {kind:'leave',label:'Porta',object:room.door,radius:1.65,ground:{x:room.door.x,z:room.door.z-.71}},
+  {kind:'typewriter',label:'Lettera 22',object:room.letter,radius:1.53,ground:{x:room.letter.x-1.60,z:room.letter.z}}
  ];
  interactionRing=createInteractionRing();
  streetRescue=createPedestrianRescue(B,scene,town,{
@@ -502,7 +502,7 @@ function createOverhead(){
 function createInteractionRing(){
  const material=new B.StandardMaterial('InteractRingMat',scene);
  material.diffuseColor=B.Color3.Black();material.emissiveColor=new B.Color3(.98,.82,.08);material.alpha=.9;
- const ring=B.MeshBuilder.CreateTorus('InteractHighlightRing',{diameter:1.35,thickness:.06,tessellation:32},scene);
+ const ring=B.MeshBuilder.CreateTorus('InteractHighlightRing',{diameter:1.65,thickness:.075,tessellation:32},scene);
  ring.material=material;ring.isPickable=false;ring.parent=room.root;ring.setEnabled(false);return ring;
 }
 function updateInteractionRing(now){
@@ -642,8 +642,16 @@ function cameraAim(dt){
   aim.target=target;aim.ortho=false;aim.fov=.72;
  }else if(phase==='room'||phase==='inspect'||phase==='wake'){
   if(phase==='wake'){
-   const v=room.anchors?.overview??{x:.15,y:7.05,z:-8.15};
-   aim.eye=new B.Vector3(v.x-1.6,v.y-.72,v.z+1.23);aim.target=new B.Vector3(-1.6,.68,.88);aim.fov=.71;
+   // Take off from the actual last POV frame, then hand the exact room
+   // exploration pose to the player. The path rises after clearing the room.
+   wakePullStart??={eye:camera.position.clone(),target:camera._tvTarget.clone(),fov:camera.fov};
+   const a=wakePullStart,r=INDOOR_EXPLORE,q=roomCameraCenter(pos,canvas.clientWidth/Math.max(1,canvas.clientHeight));
+   const u=ease((phaseClock-riseTime)/(wakeDuration-riseTime-.16)),v=1-u;
+   const end=new B.Vector3(q.x,r.height,q.z-r.setback),focus=new B.Vector3(q.x,r.targetY,q.z);
+   const p1=new B.Vector3(a.eye.x-.09,a.eye.y+.18,a.eye.z-.85),p2=new B.Vector3(q.x-.88,2.32,end.z+2.88);
+   aim.eye=a.eye.scale(v*v*v).add(p1.scale(3*v*v*u)).add(p2.scale(3*v*u*u)).add(end.scale(u*u*u));
+   aim.target=B.Vector3.Lerp(a.target,focus,ease((u-.16)/.84));aim.fov=lerp(a.fov,r.fov,u);
+   camSwitch=true;
   }else if(phase==='inspect'&&closeKind==='typewriter'){
    const v=room.letter,t=clamp(phaseClock,0,2.4),a=ease(t/1.7);
    aim.eye=new B.Vector3(v.x+lerp(1.46,-1.15,a),v.y+1.12,v.z-1.82);
@@ -698,7 +706,7 @@ function loop(){
    lids.style.setProperty('--aperture',aperture(phaseClock)+'%');
    game.classList.toggle('blurry',!minimal&&phaseClock>1.47&&phaseClock<2.77);
    if(!wakeSaid&&phaseClock>(minimal?1.7:3.29)){wakeSaid=true;say('«Oddio, che ore sono? Ho fatto tardi anche ieri sera.»',2.45,playerSpeaker)}
-   if(phaseClock>=riseTime){if(!insideAvatar.plane.isEnabled()){room.ceiling?.(false);lids.classList.remove('on');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);camSwitch=true;}insideAvatar.draw(0,false,phaseClock-riseTime);shadow.position.set(pos.x,.019,pos.z);}
+   if(phaseClock>=riseTime){if(!insideAvatar.plane.isEnabled()){room.ceiling?.(false);lids.classList.remove('on');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);}insideAvatar.draw(0,false,phaseClock-riseTime);shadow.position.set(pos.x,.019,pos.z);}
    if(phaseClock>wakeDuration){room.ceiling?.(false);lids.classList.remove('on');game.classList.remove('blurry');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);setPhase('room');say('La Lettera 22 è ancora sul tavolino. È ora di uscire.',3.1);}
   }
   if(phase==='room'||phase==='street')walkStep(dt);
@@ -870,7 +878,7 @@ function walkStep(dt){
  if(phase==='room'){
   let interaction=null,nearest=Infinity;
   const candidates=eveningHome
-   ?[{kind:'sit-write',label:'Siediti · Lettera 22',object:room.letter,radius:1.03,ground:homeApproach,approach:homeApproach}]
+   ?[{kind:'sit-write',label:'Siediti · Lettera 22',object:room.letter,radius:1.24,ground:homeApproach,approach:homeApproach}]
    :apartmentInteractions;
   for(const candidate of candidates){
    const d=distance(pos,candidate.approach??candidate.object);
@@ -1479,7 +1487,7 @@ function officeFrame(dt){
  const now=officeStory.state(phaseClock),t=now.target;
  if(now.flash==null||now.flash>.77)$('office-flash').setAttribute('hidden','');
  if(!crossing&&$('modal').hidden){
-  const available=t&&distance(pos,t)<(now.step==='exit'?1.0:1.04);
+  const available=t&&distance(pos,t)<(now.step==='exit'?1.23:1.27);
   modeTarget=available?{kind:'office-'+now.step,interaction:{ground:t,object:t}}:null;
   const label=available?t.label:'Interagisci';setContext(label,available?'A / E · '+now.objective:now.objective+'.');
   if(act.getAttribute('aria-label')!=='Tasto A: '+label)act.setAttribute('aria-label','Tasto A: '+label);
@@ -1489,7 +1497,7 @@ function officeFrame(dt){
 }
 function officeAction(){
  const now=officeStory.state();
- if(!now.target||distance(pos,now.target)>=(now.step==='exit'?1.0:1.04))return;
+ if(!now.target||distance(pos,now.target)>=(now.step==='exit'?1.23:1.27))return;
  const event=officeStory.interact(now.step,phaseClock);
  if(!event)return;
  const t=now.target;officeFocus=t.look??null;
