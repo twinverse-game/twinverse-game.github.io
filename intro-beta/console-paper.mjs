@@ -6,6 +6,8 @@ export function mapping(phase,aLabel,driveMode='direction',armed=false){
  if(phase==='evy-demo6-duel')return [row('Croce','Muoviti; in alto salti'),row('A','Pugno · E / Spazio'),row('B','Calcio · X'),row('A+B','Presa · G'),row('Indietro','Parata a tempo; due tocchi: saltello indietro')];
  if(phase==='evy-demo6')return [row('Croce','Muoviti · frecce o WASD'),row('A','Interagisci, avanza una battuta o colpisci · E / Spazio'),row('B','Tieni premuto per parare; tocca per schivare · X'),row('A+B','Presa nel duello · G'),row('Visuale','Trascina sulla scena · Q / C')];
  if(phase==='evy-fight')return [row('Croce','Muoviti e cambia corsia'),row('A','Pugno · E / Spazio'),row('B','Calcio · X'),row('A+B','Presa · E + X oppure G'),row('Indietro','Parata a tempo · due tocchi: salto all’indietro')];
+ if(phase==='night-flight')return [row('Croce','Pilota · frecce o WASD'),row('A','Tieni premuto per sparare · E / Spazio'),row('B','Schiva · X')];
+ if(phase==='night-ground')return [row('Croce','Muoviti · frecce o WASD'),row('A','Interagisci e continua · E / Spazio')];
  if(phase==='evy-flight')return [row('Croce','Pilota · frecce o WASD'),row('A','Tieni premuto per sparare · E / Spazio'),row('B','Risonanza: cancella i colpi in arrivo · X')];
  if(phase==='evy-boarding')return [row('Croce','Raggiungi la navicella'),row('A','Raccogli il frammento o sali a bordo · E / Spazio')];
  if(phase==='evy-retry'||phase==='evy-safe')return [row('A',aLabel+' · E / Spazio')];
@@ -32,10 +34,10 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
  function read(){
   try{return normalizeSave(JSON.parse(localStorage.getItem(KEY)));}catch{return null;}
  }
- const name=(phase,after=false)=>after&&['street','drive'].includes(phase)?'Dopo l’Aurora · verso l’ufficio':stories[phase];
+ const name=(phase,after=false)=>phase?.startsWith('night-')?'Dopo la tana di Evy':after&&['street','drive'].includes(phase)?'Dopo l’Aurora · verso l’ufficio':stories[phase];
  function refresh(){
   const data=read();loadTitle.hidden=!data;loadButton.disabled=!data;
-  get('paper-save-info').textContent=!canWrite()?'Modalità Dev: il salvataggio normale non verrà modificato.':data?'Salvataggio: '+name(data.evyCheckpoint==='demo6'?'evy-demo6':data.phase,data.afterAurora)+' · '+new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(data.at):'Nessun salvataggio su questo dispositivo.';
+  get('paper-save-info').textContent=!canWrite()?'Modalità Dev: il salvataggio normale non verrà modificato.':data?'Salvataggio: '+name(data.nightStage?'night-ground':data.evyCheckpoint==='demo6'?'evy-demo6':data.phase,data.afterAurora)+' · '+new Intl.DateTimeFormat('it-IT',{dateStyle:'short',timeStyle:'short'}).format(data.at):'Nessun salvataggio su questo dispositivo.';
  }
  function append(name,text){
   if(!name||!text)return;
@@ -43,7 +45,7 @@ export function createConsolePaper({getPhase,getALabel,snapshot,restore,onOpen,o
   recent.push({name,text});if(recent.length>20)recent.shift();
  }
  function render(){
-  const phase=getPhase(),canSave=allowedSavePhases.includes(phase)||phase==='brawl'||['evy-writing','evy-fight','evy-boarding','evy-flight','evy-safe','evy-demo6','evy-demo6-duel'].includes(phase);
+  const phase=getPhase(),canSave=allowedSavePhases.includes(phase)||phase==='brawl'||['evy-writing','evy-fight','evy-boarding','evy-flight','evy-safe','evy-demo6','evy-demo6-duel','night-flight','night-ground'].includes(phase);
   get('paper-context').textContent=name(phase,document.body.dataset.afterAurora==='true')??'TwinVerse';
   get('paper-title').textContent=current==='select'?'Comandi':'Foglio di Ignazio';
   main.hidden=current!=='start';controls.hidden=current!=='select';

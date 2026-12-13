@@ -1,9 +1,9 @@
 // Separate inked body and grip/weapon cels composited at matching anchors.
 export const viaVoltaCels=Object.freeze({
- idle:[0,1],walk:[1,8],attackA:[9,8],attackB:[17,8],
- recoil:[25,3],stagger:[28,3],fall:[31,4],down:[35,1],recover:[36,5]
+ idle:[0,1],walk:[1,16],attackA:[17,16],attackB:[33,16],
+ recoil:[49,5],stagger:[54,5],fall:[59,7],down:[66,1],recover:[67,9]
 });
-const w=144,h=120,cols=8,sideRows=6;
+const w=144,h=120,cols=8,sideRows=10;
 export const validateViaVoltaKit=a=>a?.naturalWidth===w*cols&&a?.naturalHeight===h*sideRows*2;
 export const validateViaVoltaSprite=a=>a?.naturalWidth===w*cols&&a?.naturalHeight===h*sideRows*4;
 const bounded=(p,n)=>Math.max(0,Math.min(n-1,Math.floor(p*n)));
@@ -11,12 +11,12 @@ export function viaVoltaCell(pose,progress,walkPhase,variant=0,face=1,armed=true
  const attack=pose==='windup'||pose==='shove';
  const name=attack?(variant?'attackB':'attackA'):viaVoltaCels[pose]?pose:'idle';
  const [first,count]=viaVoltaCels[name];
- const i=attack?(pose==='windup'?0:4)+bounded(progress,4):name==='walk'?bounded(walkPhase,count):bounded(progress,count);
+ const i=attack?(pose==='windup'?0:8)+bounded(progress,8):name==='walk'?bounded(walkPhase,count):bounded(progress,count);
  const n=first+i;
  return {name,frame:i,sx:(n%cols)*w,sy:(Math.floor(n/cols)+(face<0?sideRows:0)+(armed?0:sideRows*2))*h};
 }
 export function createViaVoltaSprite(B,scene,image,id,kit){
- const width=1.905,height=id===0?1.70:1.60,foot=110;
+ const width=1.905,height=id===0?1.77:1.59,foot=110;
  const mesh=B.MeshBuilder.CreatePlane('Via Volta · tavola '+id,{width,height},scene);
  const tex=new B.DynamicTexture('Via Volta · fotogramma '+id,{width:w,height:h},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
  const mat=new B.StandardMaterial('Via Volta · pixel art '+id,scene);

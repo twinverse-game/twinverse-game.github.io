@@ -1,6 +1,6 @@
 import {arcadeItems,paintObject} from './street-object-art.mjs?v=r64';
-import {createViaVoltaSprite} from './via-volta-sprites.mjs?v=r64';
-import {createVoltaOverhead} from './via-volta-overhead.mjs?v=r64';
+import {createViaVoltaSprite} from './via-volta-sprites.mjs?v=r76';
+import {createVoltaOverhead} from './via-volta-overhead.mjs?v=r76';
 export const alley=Object.freeze({minX:-17.6,maxX:-9.40,minZ:-5.37,maxZ:-3.48});
 export const goHomePoint=Object.freeze({x:-11.84,z:-5.18,label:'Casa'});
 export const approachRadius=6.7,contactRadius=3.15;
@@ -238,13 +238,13 @@ export function createAlleyLogic({playerLeft=false}={}){
 
 }
 
-export function createAlleyEncounter(B,scene,town,{body,kits,overhead:overheadAtlas}){
+export function createAlleyEncounter(B,scene,town,{body,kits,overhead:overheadAtlas,overheadGear}){
  const root=new B.TransformNode('Via Volta · incontro sul marciapiede',scene);root.parent=town.root;
  const avatars=body.map((sheet,id)=>createViaVoltaSprite(B,scene,sheet,id,kits[id]));
- const names=['Primo teppista','Secondo teppista'];
- const tops=names.map((_,i)=>createVoltaOverhead(B,scene,overheadAtlas,i));
+ const names=['Giulio','Ginetto'];
+ const tops=names.map((_,i)=>createVoltaOverhead(B,scene,overheadAtlas,i,false,overheadGear));
  for(const q of tops)q.mesh.parent=root;
- const art=avatars.map((avatar,i)=>({avatar,speaker:{portrait:'./via-volta-r64-'+(i?'asse':'tubo')+'-volto.webp',name:names[i],id:'alley-'+i}}));
+ const art=avatars.map((avatar,i)=>({avatar,speaker:{portrait:'./via-volta-r77-'+(i?'asse':'tubo')+'-volto.webp',name:names[i],id:'alley-'+i}}));
  const prone=names.map((_,i)=>createVoltaOverhead(B,scene,overheadAtlas,i,true));
  const ringMaterial=new B.StandardMaterial('Via Volta · preparazione attacco',scene);
  ringMaterial.emissiveColor=B.Color3.FromHexString('#f496dc');ringMaterial.disableLighting=true;

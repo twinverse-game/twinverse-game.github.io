@@ -1,19 +1,19 @@
 import {directionalDrive,stopForExit} from './drive-direction.mjs?v=r71';
 import {voltaFrame,auroraGroupFrame,sideEdges} from './volta-camera.mjs?v=r68';
-import {createStoryIndex,storyEntry} from './story-index.mjs?v=r66';
+import {createStoryIndex,storyEntry} from './story-index.mjs?v=r77';
 import {dealLines} from './evy-bunker.mjs?v=r73';
 import {portalPose,drawPortalCel} from './ignazio-portal-pose.mjs?v=r56';
 import {makeBridgePortal,doorAnchor} from './twinverse-bridge-portal.mjs?v=r47';
 import {createNarrativeVoice} from './narrative-voices.mjs?v=r66';
 import {BUNKER} from './evy-bunker.mjs?v=r73';
 import {attachEnemyLife} from './enemy-life.mjs?v=r43';
-import {validateViaVoltaSprite,validateViaVoltaKit} from './via-volta-sprites.mjs?v=r64';
-import {validateVoltaOverhead} from './via-volta-overhead.mjs?v=r64';
+import {validateViaVoltaSprite,validateViaVoltaKit} from './via-volta-sprites.mjs?v=r76';
+import {validateVoltaOverhead} from './via-volta-overhead.mjs?v=r76';
 import {arcadeItems,drawHeroObject,heroObjectMotion,heroReleaseCel,paintObject} from './street-object-art.mjs?v=r64';
-import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r73';
+import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r77';
 import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
-import {createConsolePaper} from './console-paper.mjs?v=r71';
+import {createConsolePaper} from './console-paper.mjs?v=r77';
 import {alienGear} from './alien-equipment.mjs?v=r73';
 import {attachMission,PORT_DOOR,CLIENT_DESK,LETTER_BEATS,letterRoomLive} from './evy-mission.mjs?v=r73';
 import {drawLetterCel} from './ignazio-letter-cels.mjs?v=r48';
@@ -30,6 +30,7 @@ import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
 import {loadEngine} from './engine.mjs?v=r73';
+import {createNightRoute,nightById} from './night-route.mjs?v=r77';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r70';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
 import {createApartment} from './apartment.mjs?v=r52';
@@ -49,7 +50,7 @@ const score=createAdaptiveScore();
 function syncScore(){
  const m=phase==='evy'?mission?.state:null;
  const wakeCue=phaseClock>=riseTime?'morning':phaseClock<riseTime-.30?'alarm':null;
- const cue=scoreCueForScene({phase,wakeCue,stage:m?.stage,retry:m?.retry,demoPhase:inContinuation()?continuation?.state?.phase:null,reveal:m?.stage==='writing'&&m.stageTime>=LETTER_BEATS.pov});
+ const cue=phase==='night'?nightScore():scoreCueForScene({phase,wakeCue,stage:m?.stage,retry:m?.retry,demoPhase:inContinuation()?continuation?.state?.phase:null,reveal:m?.stage==='writing'&&m.stageTime>=LETTER_BEATS.pov});
  score.set({cue,muted,paused:paused||paper.opened,dialogue:!caption.hidden});
 }
 
@@ -57,6 +58,7 @@ const homeSeat={x:.02,z:1.47},homeApproach={x:-.64,z:1.51};
 let lastMissionTap={a:-Infinity,b:-Infinity},seatOrigin=null,letterOrigin=null,letterInk=null,bridgePortal=null,topDownPending=null;
 const battleHeld=new Map();
 let runClock=0,cafeAtlas=null,checkpoint='room',defeated=false;
+let night=null;
 let mission=null,continuation=null,continuationDialogue='',continuationContext='',continuationPointer={a:null,b:null};
 const inContinuation=()=>phase==='evy'&&mission?.state?.stage==='demo6';
 const seenStreetImpacts=new WeakMap();
@@ -118,7 +120,7 @@ function setDevRun(value){
 }
 const storyIndex=createStoryIndex({document,storage:{getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},
  onSelect:jumpIndex,
- getCurrent:()=>storyEntry(phase,{...storyContext(),stage:mission?.state?.stage,demo:inContinuation()?continuation?.state?.phase:null,reveal:phase==='evy'&&mission?.state?.stage==='writing'&&mission.state.stageTime>=LETTER_BEATS.pov}),
+ getCurrent:()=>phase==='night'?night?.state?.id:storyEntry(phase,{...storyContext(),stage:mission?.state?.stage,demo:inContinuation()?continuation?.state?.phase:null,reveal:phase==='evy'&&mission?.state?.stage==='writing'&&mission.state.stageTime>=LETTER_BEATS.pov}),
  onBack(){paused=wasPausedForIndex;clearInput();}
 });
 function openStoryIndex(){
@@ -131,7 +133,7 @@ function storyContext(){return {home:eveningHome,aftermath:postAurora,returning:
 let wasPausedForPaper=false;
 const paper=createConsolePaper({
  getDriveMode:()=>driveMode,toggleDriveMode,vehicleArmed:()=>introVehicleFireEnabled,
- getPhase:()=>inContinuation()&&continuation?.state?.phase===4?'evy-demo6-duel':phase==='evy'?('evy-'+mission.state.stage):phase,getALabel:()=>$('a-label').textContent,snapshot:saveCheckpoint,restore:data=>{if(storyIndex.inGame)storyIndex.close();setDevRun(false);restoreCheckpoint(data);},canWrite:()=>!devRun,onIndex:openStoryIndex,
+ getPhase:()=>phase==='night'?(night?.state?.mode==='flight'?'night-flight':'night-ground'):inContinuation()&&continuation?.state?.phase===4?'evy-demo6-duel':phase==='evy'?('evy-'+mission.state.stage):phase,getALabel:()=>$('a-label').textContent,snapshot:saveCheckpoint,restore:data=>{if(storyIndex.inGame)storyIndex.close();setDevRun(false);restoreCheckpoint(data);},canWrite:()=>!devRun,onIndex:openStoryIndex,
  onOpen(){voice.stop();
   if(storyIndex.inGame){storyIndex.close();return false;}
   if(phase==='title'||!room||crossing||!$('modal').hidden)return false;
@@ -143,7 +145,7 @@ const paper=createConsolePaper({
 });
 function saveCheckpoint(){
  const meal=phase==='cafe'?aurora.state().phase:null;
- return {demo6Phase:inContinuation()?continuation.state?.phase??1:null,phase:phase==='evy'?'room':phase==='brawl'?'street':phase,evyHealth:phase==='evy'?Math.max(1,mission.state.p.hp):null,evyLives:phase==='evy'?Math.max(1,mission.state.p.lives):null,evyFragment:phase==='evy'?mission.state.fragmentTaken:null,evyEscaped:phase==='evy'?['lair','reprise','demo6','safe'].includes(mission.state.stage):null,evyLoot:phase==='evy'&&mission.state.stage==='escape'?{...mission.state.bunker.loot}:null,returnedHome:eveningHome,evyCheckpoint:phase==='evy'?(mission.state.stage==='retry'?mission.state.retry:mission.state.stage):null,pos:phase==='brawl'?{...(brawlEntry??goHomePoint)}:{...pos},heading:{...heading},health:meal==='eating'?100:vitals.state.health,lives:vitals.state.lives,
+ return {nightStage:phase==='night'?night?.state?.id:null,demo6Phase:inContinuation()?continuation.state?.phase??1:null,phase:phase==='evy'?'room':phase==='brawl'?'street':phase,evyHealth:phase==='evy'?Math.max(1,mission.state.p.hp):null,evyLives:phase==='evy'?Math.max(1,mission.state.p.lives):null,evyFragment:phase==='evy'?mission.state.fragmentTaken:null,evyEscaped:phase==='evy'?['lair','reprise','demo6','safe'].includes(mission.state.stage):null,evyLoot:phase==='evy'&&mission.state.stage==='escape'?{...mission.state.bunker.loot}:null,returnedHome:eveningHome,evyCheckpoint:phase==='evy'?(mission.state.stage==='retry'?mission.state.retry:mission.state.stage):null,pos:phase==='brawl'?{...(brawlEntry??goHomePoint)}:{...pos},heading:{...heading},health:meal==='eating'?100:vitals.state.health,lives:vitals.state.lives,
   visited:cafeVisited,afterAurora:postAurora,officeReturn,alleyBodies:officeReturn===2?alleyFight.logic.actors.map(x=>({x:x.pos.x,z:x.pos.z})):null,streetCombat:streetRescue.saveCombat?.(),officeProgress:phase==='office'?officeStory.state(phaseClock):null,cafeProgress:meal==='eating'?'served':meal,carIndex:fleet.entries.indexOf(activeCar),
   cars:fleet.entries.map(e=>{
    const d=fleet.get(e);
@@ -187,12 +189,14 @@ function restoreCheckpoint(data){
   if(data.evyCheckpoint==='warp'){s.bunker.loot={fragment:true,knob:true};s.fragmentTaken=s.knobTaken=true;}
   return;
  }
+ if(nightById(data.nightStage)){beginNight(data.nightStage);return;}
  if(home&&officeReturn===2){eveningHome=true;eveningLamp?.setEnabled(true);}
  setPhase(data.phase);camSwitch=true;cameraAim(.1);wakeSound();
 }
 
 
 function setPhase(next){
+ if(next!=='night')night?.stop();
  if(next!=='brawl'){voltaLocked=null;voltaLimits=null;}
  if(next!=='evy'){continuation?.leave();$('continuation-opponent').hidden=true;$('continuation-status').hidden=true;$('restart').textContent='Rigioca l’introduzione';}
  voice.stop();bridgePortal?.hide();
@@ -308,7 +312,7 @@ function releaseCross(){
  const id=touch.id;touch.id=null;touch.x=touch.y=0;paintCross();
  if(typeof id==='number')try{if(dpad.hasPointerCapture(id))dpad.releasePointerCapture(id)}catch{}
 }
-function clearInput(){continuation?.clear();continuationPointer={a:null,b:null};cancelCafeInput();if(topDownPending){clearTimeout(topDownPending.timer);topDownPending=null;}battleHeld.clear();down.clear();releaseCross();brakes.clear();gas.clear();gasPulse=0;brakePulse=0;exitIntent=false;vehInput.reset();act.classList.remove('held');brake.classList.remove('held')}
+function clearInput(){night?.clear();continuation?.clear();continuationPointer={a:null,b:null};cancelCafeInput();if(topDownPending){clearTimeout(topDownPending.timer);topDownPending=null;}battleHeld.clear();down.clear();releaseCross();brakes.clear();gas.clear();gasPulse=0;brakePulse=0;exitIntent=false;vehInput.reset();act.classList.remove('held');brake.classList.remove('held')}
 function axes(){
  const a=n=>down.has(n);
  return {x:clamp(+a('right')-+a('left')+touch.x,-1,1),y:clamp(+a('up')-+a('down')+touch.y,-1,1)};
@@ -369,12 +373,12 @@ async function loadAuroraAtlas(){
 }
 async function run(){
  const streetArt=Promise.all([
-  Promise.all(['tubo','asse'].map(id=>loadImage('./via-volta-r64-'+id+'.webp'))),
-  Promise.all(['tubo','asse'].map(id=>loadImage('./via-volta-r64-'+id+'-kit.webp'))),
-  loadImage('./via-volta-r64-alto.webp')
- ]).then(([body,kits,overhead])=>{
-  if(!body.every(validateViaVoltaSprite)||!kits.every(validateViaVoltaKit)||!validateVoltaOverhead(overhead))throw Error('Atlanti di Via Volta non validi');
-  return {body,kits,overhead};
+  Promise.all(['tubo','asse'].map(id=>loadImage('./via-volta-r77-'+id+'.webp'))),
+  Promise.all(['tubo','asse'].map(id=>loadImage('./via-volta-r77-'+id+'-kit.webp'))),
+  loadImage('./via-volta-r77-alto.webp'),loadImage('./via-volta-r77-alto-armi.webp')
+ ]).then(([body,kits,overhead,overheadGear])=>{
+  if(!body.every(validateViaVoltaSprite)||!kits.every(validateViaVoltaKit)||!validateVoltaOverhead(overhead)||!validateVoltaOverhead(overheadGear))throw Error('Atlanti di Via Volta non validi');
+  return {body,kits,overhead,overheadGear};
  });
  const cafeArt=loadAuroraAtlas().catch(e=>{console.warn('Tavola Aurora non disponibile',e);return null;});
  const textures=Promise.all([loadImage('../demo-6/assets/ignazio-arcade-r1-idle.webp?v=r13'),loadImage('../demo-6/assets/ignazio-arcade-r1-walk.webp?v=r13'),loadImage('../demo-6/assets/ignazio-arcade-r1-action.webp?v=r13'),loadImage('../demo-6/assets/evy-arcade-r1-actions.webp?v=r42')]);B=await loadEngine();
@@ -416,6 +420,19 @@ async function run(){
  resetFleet();pos={...room.spawn};
  setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
+ night=createNightRoute({screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
+  onStage(entry){paintNightControls(entry);markIndex(entry.id);},
+  onEnd(){const done=$('finish');done.querySelector('h2').textContent='Dall’altra parte';done.querySelector('p').textContent='Il viaggio di Evy e Ignazio continua.';done.hidden=false;},
+  onEvent(type){if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='shot')fxCafe('shot');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
+  onInputMode(entry,stage){
+   if(entry.mode==='flight')return;
+   const locked=['landing','landing-city','board','cockpit','exit','departure','pull'].includes(stage);
+   const actionOK=!locked,moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
+   act.setAttribute('aria-disabled',String(!actionOK));dpad.setAttribute('aria-disabled',String(!moveOK));
+  },
+  onDialogue(speaker,text){if(text&&speaker){paper.append(speaker,text);if(!muted)voice.speak({name:speaker},text);}}
+ 
+ });
  continuation=createDemo6Continuation({B,engine,canvas,audioContext:()=>sound.c,onHud:continuationHud,onFail:continuationFailed,isPaused:()=>paused,isMuted:()=>muted,axes,prefersReduced:minimal});
  last=performance.now();engine.runRenderLoop(loop);
  mission=attachMission({host:$('game-window'),mode:evyMode,cue:missionSound,reduced:minimal,beforePaint:s=>{if(letterRoomLive(s))cameraAim(0);syncLetterPrompt(s);},talk:(speaker,text,seconds)=>say(text,seconds,speaker==='ignazio'?playerSpeaker:speaker==='chank'?clientSpeaker:speaker==='turok'?turokSpeaker:evySpeaker)});
@@ -686,7 +703,7 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,score:score.state,demo6:inContinuation()?continuation?.state:null,evy:phase==='evy'?mission?.state:null,postAurora,officeReturn,alleyPassers:phase==='street'&&officeReturn===1&&alleyApproach?alleyFight.logic.actors.map(x=>({...x.pos})):null,brawl:phase==='brawl'?{beat:brawlBeat,stone:alleyFight.logic.stone?.status,held:alleyFight.logic.held?.id,loose:alleyFight.logic.loose.map(({id,x,z,status})=>({id,x,z,status})),stonePosition:alleyFight.logic.stone?{x:alleyFight.logic.stone.x,z:alleyFight.logic.stone.z}:null,enemies:alleyFight.logic.actors.map(x=>({id:x.id,x:x.pos.x,z:x.pos.z,hp:x.hp,pose:x.pose,progress:x.progress,variant:x.variant,cel:alleyFight.art[x.id].avatar.mesh.metadata}))}:null,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',driveMode,clock:phaseClock,car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
+  get state(){return {phase,night:night?.state??null,score:score.state,demo6:inContinuation()?continuation?.state:null,evy:phase==='evy'?mission?.state:null,postAurora,officeReturn,alleyPassers:phase==='street'&&officeReturn===1&&alleyApproach?alleyFight.logic.actors.map(x=>({...x.pos})):null,brawl:phase==='brawl'?{beat:brawlBeat,stone:alleyFight.logic.stone?.status,held:alleyFight.logic.held?.id,loose:alleyFight.logic.loose.map(({id,x,z,status})=>({id,x,z,status})),stonePosition:alleyFight.logic.stone?{x:alleyFight.logic.stone.x,z:alleyFight.logic.stone.z}:null,enemies:alleyFight.logic.actors.map(x=>({id:x.id,x:x.pos.x,z:x.pos.z,hp:x.hp,pose:x.pose,progress:x.progress,variant:x.variant,cel:alleyFight.art[x.id].avatar.mesh.metadata}))}:null,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',driveMode,clock:phaseClock,car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
   get stageSprites(){
   const outside=scene.meshes.filter(m=>/^(Conducente dall’alto|Soccorritore|Barella da trasporto|Persona a terra)/.test(m.name));
   const inside=scene.meshes.filter(m=>m.metadata?.art&&m.isEnabled());
@@ -698,6 +715,7 @@ function captureSafe(){
 function loop(){
  const now=performance.now(),dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
  syncScore();
+ if(phase==='night'){night?.frame(dt);return;}
  if(inContinuation()){if(!paused)phaseClock+=dt;continuation.draw(dt);return;}
  if(!paused&&!defeated){
   phaseClock+=dt;runClock+=dt;
@@ -828,7 +846,7 @@ function updateEnemyLife(){
    const actor=alleyFight.art[i].avatar.mesh,world=actor.position;
    const raise=e.pose==='down'?.28:e.pose==='fall'?lerp(.64,.30,e.progress):i===0?.81:.76;
    const q=B.Vector3.TransformCoordinates(new B.Vector3(world.x,world.y+raise,world.z),tf);
-   if(q.z>=-1.001&&q.z<=1.001)targets.push({id:'volta-'+e.id,name:'Teppista '+(i===0?'I':'II'),hp:e.hp,max:thugMaxHP[i],x:(q.x+1)*width/2,y:(1-q.y)*height/2-5});
+   if(q.z>=-1.001&&q.z<=1.001)targets.push({id:'volta-'+e.id,name:i===0?'Giulio':'Ginetto',hp:e.hp,max:thugMaxHP[i],x:(q.x+1)*width/2,y:(1-q.y)*height/2-5});
   }
  }
  enemyLife.render(targets,{width,height,top:activeVolta?83:50});
@@ -1792,10 +1810,55 @@ function continuationHud(s){
   else prompt('');
  }
  if(s.demoCompleted){
-  continuityControls(false,'Rigioca');display.show(false);caption.hidden=true;hint.hidden=true;
-  const done=$('finish');done.querySelector('h2').textContent='La tana di Evy';done.querySelector('p').textContent='Fine della sequenza giocabile.';done.hidden=false;
+  // Finish the original door beat; transfer once, outside the render callback.
+  queueMicrotask(()=>{if(inContinuation()&&continuation?.completed)beginNight('demo6-5');});
  }
 }
+function beginNight(id){
+ if(!night||!nightById(id))return;
+ paused=false;crossing=false;fade.classList.remove('on');lids.classList.remove('on');
+ setPhase('night');night.start(id);wakeSound();
+}
+function paintNightControls(entry){
+ const flying=entry.mode==='flight';
+ chapter.textContent=$('console-phase').textContent=entry.label.toUpperCase();
+ act.setAttribute('aria-disabled','false');brake.setAttribute('aria-disabled',String(!flying));dpad.setAttribute('aria-disabled','false');
+ const a=flying?'Spara':'Interagisci',b=flying?'Schiva':'Inattivo';
+ $('a-label').textContent=a;$('b-label').textContent=b;$('b-key').textContent=flying?'X':'—';
+ act.setAttribute('aria-label','Tasto A: '+a);brake.setAttribute('aria-label','Tasto B: '+b);
+ keys.textContent=flying?'Croce · pilota | A · fuoco | B · schiva':'Croce · muoviti | A · interagisci';
+ display.show(false);display.hideGo();caption.hidden=true;hint.hidden=true;
+}
+function nightScore(){
+ const s=night?.state;
+ if(!s||s.ended)return null;
+ if(s.mode==='flight')return 'combat'; // safe temporary cue until the new Evy master
+ if(s.kind==='outbound')return s.event==='ignition'?'combat':'evy';
+ return s.kind==='portal'?null:s.event==='ignition'?'combat':'evy';
+}
+function nightFonembalo(i){
+ if(muted||sound.c?.state!=='running'||!Number.isInteger(i))return;
+ // Evy repeats the recognizable F/A/upper-G contour, with hesitant semitones.
+ const notes=[53,69,69,68,67,79,78,72,69,65],n=notes[i];if(n==null)return;
+ const c=sound.c,t=c.currentTime,f=440*2**((n-69)/12);
+ for(const [ratio,vol,decay] of [[1,.105,.56],[2,.024,.29],[2.96,.019,.36],[4.04,.011,.14]]){
+  const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f*ratio;
+  o.detune.value=i===3?-17:i===6?13:0;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.014);
+  g.gain.exponentialRampToValueAtTime(.0001,t+decay);
+  o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+decay+.015);
+  o.onended=()=>{o.disconnect();g.disconnect()};
+ }
+}
+function nightIgnition(){
+ if(muted||sound.c?.state!=='running')return;
+ const c=sound.c,t=c.currentTime,g=c.createGain(),o=c.createOscillator(),f=c.createBiquadFilter();
+ o.type='sawtooth';f.type='lowpass';f.frequency.setValueAtTime(180,t);f.frequency.exponentialRampToValueAtTime(60,t+.48);
+ o.frequency.setValueAtTime(69,t);o.frequency.exponentialRampToValueAtTime(35,t+.49);
+ g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.24,t+.022);g.gain.exponentialRampToValueAtTime(.001,t+.51);
+ o.connect(f);f.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.52);o.onended=()=>{o.disconnect();g.disconnect();f.disconnect()};
+}
+
 function continuationFailed(){
  $('continuation-status').hidden=true;continuityControls(false);
  const done=$('finish');done.querySelector('h2').textContent='La tana non si è caricata.';
@@ -1914,7 +1977,7 @@ window.addEventListener('pointermove',e=>{
  if(e.pointerType==='mouse'&&e.buttons===0){releasePointer(e);return}
  trackCross(e.clientX,e.clientY);
 },{capture:true});
-for(const k of ['pointerup','pointercancel'])window.addEventListener(k,releasePointer,{capture:true});
+for(const k of ['pointerup','pointercancel'])window.addEventListener(k,e=>{night?.release('a',e.pointerId);night?.release('b',e.pointerId);releasePointer(e);},{capture:true});
 $('controls').addEventListener('contextmenu',e=>e.preventDefault());
 act.addEventListener('pointerdown',e=>{
  if((!(phase==='drive'&&classicDrive())&&!(phase==='evy'&&mission.state.stage==='flight'))||paused||crossing||!$('modal').hidden||(e.pointerType==='mouse'&&e.button!==0))return;
@@ -1937,6 +2000,13 @@ function pressBattle(key,id,route){
  route(withOther?'ab':key);
 }
 for(const [el,key] of [[act,'a'],[brake,'b']])el.addEventListener('pointerdown',e=>{
+ if(phase==='night'){
+  if(!paused&&$('modal').hidden&&el.getAttribute('aria-disabled')!=='true'&&!(e.pointerType==='mouse'&&e.button!==0)){
+   e.preventDefault();wakeSound();night.press(key,e.pointerId);
+   try{el.setPointerCapture(e.pointerId)}catch{}
+  }
+  return;
+ }
  if(inContinuation()){
   if(!paused&&$('modal').hidden&&el.getAttribute('aria-disabled')!=='true'&&!(e.pointerType==='mouse'&&e.button!==0)){
    e.preventDefault();wakeSound();continuationPointer[key]=e.pointerId;continuation.press(key);
@@ -1950,10 +2020,11 @@ for(const [el,key] of [[act,'a'],[brake,'b']])el.addEventListener('pointerdown',
  if(evy)lastMissionTap[key]=now;else recentCafeTap.set(key,now);
  pressBattle(key,e.pointerId,evy?k=>mission.attack(k):townFight?queueTopDown:queueCafeInput);
 });
-brake.addEventListener('click',e=>{if(inContinuation()){if(e.detail===0)continuation.tap('b');return;}if(!$('modal').hidden)dismiss(false);else if(phase==='drive'){if(!e.detail&&!paused&&!crossing){if(introVehicleFireEnabled)driveFire();else{wakeSound();brakePulse=.19;}}}else if(phase==='street'){if(modeTarget?.kind)streetFoot('voice');else if(!e.detail||performance.now()-(recentCafeTap.get('b')??-Infinity)>850)queueTopDown('b');}else if(phase==='evy'){if(!paused&&(!e.detail||performance.now()-lastMissionTap.b>780))mission.attack('b');}else if(fighting()){if(!e.detail||performance.now()-(recentCafeTap.get('b')??-Infinity)>850)queueCafeInput('b');}else if(phase!=='drive')togglePause()});
-act.addEventListener('click',e=>{if(inContinuation()){if(e.detail===0)action();return;}if(phase==='street'&&!modeTarget?.kind&&e.detail&&performance.now()-(recentCafeTap.get('a')??-Infinity)<850)return;if(phase==='evy'&&mission.state.stage==='fight'&&e.detail&&performance.now()-lastMissionTap.a<780)return;if(phase==='drive'){if(!classicDrive())action();else if(!e.detail&&!paused&&!crossing)gasPulse=.14;return;}if(!fighting()||!e.detail||performance.now()-(recentCafeTap.get('a')??-Infinity)>850)action();});btn.addEventListener('click',()=>startGame());
+brake.addEventListener('click',e=>{if(phase==='night'){if(e.detail===0&&brake.getAttribute('aria-disabled')!=='true')night.tap('b');return;}if(inContinuation()){if(e.detail===0)continuation.tap('b');return;}if(!$('modal').hidden)dismiss(false);else if(phase==='drive'){if(!e.detail&&!paused&&!crossing){if(introVehicleFireEnabled)driveFire();else{wakeSound();brakePulse=.19;}}}else if(phase==='street'){if(modeTarget?.kind)streetFoot('voice');else if(!e.detail||performance.now()-(recentCafeTap.get('b')??-Infinity)>850)queueTopDown('b');}else if(phase==='evy'){if(!paused&&(!e.detail||performance.now()-lastMissionTap.b>780))mission.attack('b');}else if(fighting()){if(!e.detail||performance.now()-(recentCafeTap.get('b')??-Infinity)>850)queueCafeInput('b');}else if(phase!=='drive')togglePause()});
+act.addEventListener('click',e=>{if(phase==='night'){if(e.detail===0)night.tap('a');return;}if(inContinuation()){if(e.detail===0)action();return;}if(phase==='street'&&!modeTarget?.kind&&e.detail&&performance.now()-(recentCafeTap.get('a')??-Infinity)<850)return;if(phase==='evy'&&mission.state.stage==='fight'&&e.detail&&performance.now()-lastMissionTap.a<780)return;if(phase==='drive'){if(!classicDrive())action();else if(!e.detail&&!paused&&!crossing)gasPulse=.14;return;}if(!fighting()||!e.detail||performance.now()-(recentCafeTap.get('a')??-Infinity)>850)action();});btn.addEventListener('click',()=>startGame());
 function jumpIndex(id,test){
  if(!room||!mission||!storyIndex.visible)return;
+ if(nightById(id)){if(storyIndex.inGame)storyIndex.close();setDevRun(test);clearInput();beginNight(id);return;}
  if(storyIndex.inGame)storyIndex.close();
  setDevRun(test);clearInput();paper.resetLog();
  if(id==='wake'){startGame(test);return;}
@@ -2036,6 +2107,11 @@ window.addEventListener('keydown',e=>{
  }
  if((e.target===$('console-start')||e.target===$('console-select')||e.target===$('resume-saved')||e.target===$('modalClose')||e.target===$('modalCancel'))&&['Enter','Space'].includes(e.code))return;
 
+ if(phase==='night'&&['KeyE','Enter','Space','KeyX'].includes(e.code)){
+  e.preventDefault();
+  if(!e.repeat&&!paused){wakeSound();if(e.code!=='KeyX'||brake.getAttribute('aria-disabled')!=='true')night.press(e.code==='KeyX'?'b':'a',e.code);}
+  return;
+ }
  if(inContinuation()&&['KeyE','Enter','Space','ControlRight','ControlLeft','KeyX','KeyG','KeyQ','KeyC'].includes(e.code)){
   e.preventDefault();if(e.repeat)return;
   if(continuation.completed&&['KeyE','Enter','Space'].includes(e.code)){startGame();return;}
@@ -2063,7 +2139,7 @@ window.addEventListener('keydown',e=>{
  else if(!e.repeat&&k==='KeyM'){e.preventDefault();toggleMute()}
  else if(!e.repeat&&['Escape','KeyP'].includes(k)){e.preventDefault();if(!$('modal').hidden)dismiss(false);else togglePause()}
 });
-window.addEventListener('keyup',e=>{if(inContinuation()&&['KeyE','Enter','Space','ControlRight','ControlLeft','KeyX'].includes(e.code))continuation.release(e.code==='KeyX'?'b':'a');battleHeld.delete(e.code);if(dirMap[e.code])down.delete(dirMap[e.code]);brakes.delete(e.code);gas.delete(e.code);if(!gas.size)act.classList.remove('held')});
+window.addEventListener('keyup',e=>{night?.release(e.code==='KeyX'?'b':'a',e.code);if(inContinuation()&&['KeyE','Enter','Space','ControlRight','ControlLeft','KeyX'].includes(e.code))continuation.release(e.code==='KeyX'?'b':'a');battleHeld.delete(e.code);if(dirMap[e.code])down.delete(dirMap[e.code]);brakes.delete(e.code);gas.delete(e.code);if(!gas.size)act.classList.remove('held')});
 let continuationOrbit=null;
 canvas.addEventListener('pointerdown',e=>{if(!inContinuation()||e.button!==0)return;continuationOrbit={id:e.pointerId,x:e.clientX};try{canvas.setPointerCapture(e.pointerId)}catch{};});
 canvas.addEventListener('pointermove',e=>{if(continuationOrbit?.id!==e.pointerId)return;continuation.rotate((e.clientX-continuationOrbit.x)*.0065);continuationOrbit.x=e.clientX;});

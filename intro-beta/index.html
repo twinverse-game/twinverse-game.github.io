@@ -11,14 +11,16 @@
 <link rel="icon" type="image/svg+xml" href="./twinverse-logo-r58.svg">
 <link rel="manifest" href="./twinverse.webmanifest?v=r59">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r70">
+<link rel="stylesheet" href="./intro.css?v=r77">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
  <div id="console-shell">
   <div id="diegetic-frame">
+   <div data-night-bezel aria-hidden="true"></div>
    <div id="game-window">
     <canvas id="view" aria-label="Scena di TwinVerse"></canvas>
+    <canvas id="night-view" aria-label="Scena di TwinVerse dopo la tana di Evy" hidden></canvas>
     <svg id="office-flash" viewBox="0 0 360 480" preserveAspectRatio="none" hidden aria-hidden="true"><path class="violet-halo" pathLength="100" d="M316 -18 290 21 302 40 270 61 279 81 233 108 245 125 205 146 218 162 169 188 182 211 137 238 147 260 107 291"/><path class="violet-core" pathLength="100" d="M316 -18 290 21 302 40 270 61 279 81 233 108 245 125 205 146 218 162 169 188 182 211 137 238 147 260 107 291"/><path class="violet-branch" pathLength="100" d="M270 61l-30-13-22 8-21-19-24 8m60 63-39-11-34 20-20-4-25 16m102 33 37 2 17 20 24-4 22 17m-148-9-33-4-28 25-35-5-23 21m127-13 25 14-7 21 33 24m-75-33-23 21 2 18-21 25"/><path class="violet-echo" pathLength="100" d="M345 -10 319 28 324 45 293 81 303 92 267 117 277 134 244 145 236 174 205 191"/></svg>
     <div id="grain" aria-hidden="true"></div>
     <div id="fade" aria-hidden="true"></div>
@@ -165,7 +167,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r73').catch(blocked);
+import('./intro.mjs?v=r77').catch(blocked);
 </script>
 </body>
 </html>
