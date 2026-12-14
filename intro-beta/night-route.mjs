@@ -1,7 +1,7 @@
 // Post-Demo 6 route. The native director ends on its door close; no
 // standalone beta, iframe, external route, or old second level is opened.
-import {createNightGround} from './night-ground.mjs?v=r80';
-import {createNightFlight} from './night-flight.mjs?v=r78-zaki';
+import {createNightGround} from './night-ground.mjs?v=r86';
+import {createNightFlight} from './night-flight.mjs?v=r87';
 
 export const NIGHT_STAGES = Object.freeze([
  {id:'demo6-5',kind:'outbound',label:'Spazioporto',mode:'ground'},
@@ -23,7 +23,7 @@ export function createNightRoute({screen,frame,onStage,onEnd,onEvent,onDialogue,
   if(!entry)throw new Error('Paragrafo non riconosciuto');
   clear();next=false;ended=false;pulse=0;stageEvent='';
   record=entry;screen.hidden=false;
-  const options={onFinish(){next=true},onEvent(type,payload){event(type,payload)},onCue(type){event(type)},onDialogue,reduced,variant:'arcade'};
+  const options={onFinish(){next=true},onEvent(type,payload){event(type,payload)},onCue(type){event(type)},onDialogue,reduced,variant:'arcade',externalDialogue:true};
   component=(entry.mode==='ground'?createNightGround:createNightFlight)(entry.kind,options);
   onStage(entry);
   paint();

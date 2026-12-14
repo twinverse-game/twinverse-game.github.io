@@ -1,5 +1,5 @@
 import {DEMO6_ACTOR_SCALE as rig} from './demo6-actor-scale.mjs';
-import {BOARD,clipPastSill,clipCockpitInterior} from './night-hatch.mjs?v=r80';
+import {BOARD,clipPastSill,clipCockpitInterior} from './night-hatch.mjs?v=r82';
 
 const CELL=128,COLUMNS=4;
 const read=name=>{if(typeof Image==='undefined')return null;const i=new Image();i.src=new URL(name,import.meta.url);return i;};
@@ -17,14 +17,14 @@ const anchors={
   start:BOARD.evyStart,duration:1.75,fromX:101,walkStart:.28,walkEnd:.92,
   frames:[
    [0,96,338],[.14,103,337],[.30,113,332],[.51,129,317],
-   [.74,147,303],[1.00,157,301],[1.21,165,304],[1.58,168,315],
+   [.74,143,303],[1.00,151,308],[1.21,154,316],[1.58,156,337],
   ]
  },
  ignazio:{
   start:BOARD.ignazioStart,duration:2.08,fromX:49,walkStart:2.29,walkEnd:3.05,
   frames:[
    [0,96,339],[.22,104,338],[.44,117,332],[.70,132,318],
-   [.94,142,306],[1.25,145,307],[1.56,150,313],[1.93,153,328],
+   [.94,141,305],[1.25,145,312],[1.56,148,321],[1.93,150,339],
   ]
  }
 };

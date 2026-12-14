@@ -1,5 +1,7 @@
 // P06.05 / ritorno da Lùdubo. World coordinates are independent of display size.
 const W=360,H=528,TAU=Math.PI*2;
+const AY_LOWER=31;
+const ayY=y=>y+AY_LOWER+169*Math.max(0,(y-301)/65)**1.38;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -30,6 +32,14 @@ const introExpert=[
  [5.1,'',''],
  [3.8,'Radio','L’Autore non lo permetterà mai.'],
 ];
+// Sparse foreground hazards while the standard dialogue lane remains active.
+const narrativeRocks=[
+ [3.4,74,14,109,18],
+ [13.5,180,17,115,0],
+ [24.5,293,13,121,-13],
+ [36.8,107,17,112,21],
+ [47.9,267,15,119,-15],
+];
 const capsuleLines=[
  [4,'Evy','Posso aiutarti. O ci rivediamo dall’altra parte dello specchio.'],
  [5,'L’Esperto','Tutto quello che mi portavi lo trasformavo in gemme.'],
@@ -37,7 +47,7 @@ const capsuleLines=[
 const assets=Object.freeze({
  ai:'./night-ai.webp', expert:'./night-expert-ship.webp',ludubo:'./night-ludubo-orbit.webp',polyps:'./night-polipi.webp',ship:'./evy-ship-art.webp',
 });
-export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=()=>{},assetUrls={}}={}){
+export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=()=>{},assetUrls={},externalDialogue=false}={}){
  if(!['ai','expert'].includes(kind))throw Error('Tratta sconosciuta');
  const ai=kind==='ai';
  const art={};
@@ -46,17 +56,20 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   art[key]=new Image();
   art[key].src=new URL(val,import.meta.url).href;
  }
- let aiMatte=null;
  let seed=ai?97118:48093;
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
  const stars=Array.from({length:100},()=>({x:rng()*W,y:rng()*H,r:.25+rng()*1.3,s:14+rng()*100,a:.25+rng()*.75}));
  const me={x:180,y:425,hp:7,max:7,iframe:0,roll:0,rollCd:0,charge:0,cd:0,special:1};
- const foes=[],bullets=[],shots=[],dust=[],rocks=[],expertLayers=new Map();
- const eyeAnchor={dx:10,y:99},armSource={dx:-118,y:216};
+ const foes=[],bullets=[],shots=[],dust=[],rocks=[],gems=[],expertLayers=new Map();
+ const eyeAnchor={dx:105,y:ayY(111)},armSource={dx:113,y:ayY(256)};
  const boss={x:180,y:128,max:390,hp:390,scars:0,arm:null,can:[],delay:0,open:0,flash:0};
+ const approach=[{n:2,p:0},{n:3,p:1},{n:3,p:2},{n:5,p:2},{n:7,p:3},{n:9,p:3}];
+ const planet={x:174,y:ayY(222),r:61},scratchSpot={x:335,y:ayY(232)};
+ let scratchAge=-1,scratchWave=null;
+ const cutX=x=>435-.9*x;
  const palette=['#b1a799','#f5c763','#f46770','#c9abfa'];
  let now=0,t=0,stage='intro',script=ai?introAi:introExpert,idx=0,dtime=0,caption=null,wave=0,waveDelay=.3,cleared=0,astTime=2.3;
- let hurtFlash=0,shake=0,finish=false,passed=0,lastA=false,lastB=false,retryFrom='waves';
+ let hurtFlash=0,shake=0,finish=false,passed=0,lastA=false,lastB=false,retryFrom='waves',introRock=0;
  const notify=(speaker,line,len)=>{caption=line?{speaker,line,left:len}:null;onDialogue(speaker,line,len)};
  function say(s,line,d){notify(s,line,d)}
  function scriptStart(lines){script=lines;idx=0;dtime=lines[0]?.[0]??0;const q=lines[0];if(q)notify(q[1],q[2],q[0]);}
@@ -67,18 +80,19 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   if(!q){end();return}
   dtime=q[0];notify(q[1],q[2],q[0]);
  }
- function phase(s){stage=s;t=0;boss.delay=0;boss.open=0;boss.arm=null;}
+ function phase(s){stage=s;t=0;boss.delay=0;boss.open=0;boss.arm=null;scratchAge=-1;scratchWave=null;}
  function spark(x,y,c,n=7,force=55){
   for(let i=0;i<n;i++){
    const a=rng()*TAU,v=(.35+rng()*.65)*force,l=.22+rng()*.52;
    dust.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l,max:l,c,r:1+rng()*3.8});
   }
  }
- function hit(p=1){
-  if(me.iframe>0||me.roll>0||stage==='intro'||stage==='retry'||stage==='warp'||stage==='capsuleScene')return;
+ function hit(p=1,source='enemy'){
+  if(me.iframe>0||me.roll>0||(stage==='intro'&&source!=='meteor')||stage==='retry'||stage==='warp'||stage==='capsuleScene')return false;
   me.hp=Math.max(0,me.hp-p);me.charge=Math.max(0,me.charge-1);me.iframe=1.15;shake=.25;hurtFlash=.19;
-  spark(me.x,me.y,ai?'#8dff4b':'#ff88ed',21,105);onCue('hit');
+  spark(me.x,me.y,source==='meteor'?'#ffbf81':ai?'#8dff4b':'#ff88ed',21,105);onCue('hit');
   if(!me.hp){passed+=1;retryFrom=stage;phase('retry');bullets.length=0;shots.length=0;foes.length=0;}
+  return true;
  }
  function addShot(x,y,vx,vy,{style=ai?'acid':'gem',r=5,hurt=1}={}){
   if(bullets.length<170)bullets.push({x,y,vx,vy,r,style,hurt,age:0});
@@ -93,16 +107,17 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
  function spawnWing(i,x,y=-24){
   foes.push({x,y,bx:x,vx:0,vy:50+i*4,hp:3+i%3,r:12,t:i*.82,u:0,fire:.9+rng()*.9,type:'wing',p:i%4});
  }
- function group(n,variant,expert=false){
-  const step=38,half=(n-1)/2*step,cx=lerp(27+half,333-half,rng());
+ function group(n,variant,expert=false,formation=false){
+  const step=Math.min(48,270/Math.max(1,n-1)),half=(n-1)/2*step,cx=formation?180:lerp(27+half,333-half,rng());
   for(let i=0;i<n;i++){
    const x=clamp(cx+(i-(n-1)/2)*step,30,330),y=-24-i%3*22;
-   (expert?spawnWing:spawnPolyp)(variant+i%2,x,y);
+   (expert?spawnWing:spawnPolyp)(formation?variant:variant+i%2,x,y);
+   if(formation){const f=foes.at(-1);f.formation=true;f.t=i*.32;f.vy=76+variant*9;f.band=87+i%3*27;f.fire=1.6+i*.16;}
    if(ai&&['eye','acid'].includes(stage)){
-    const f=foes[foes.length-1];f.origin={x:boss.x-91,y:157};f.x=f.origin.x;f.y=f.origin.y-i%3*3;
+    const f=foes[foes.length-1];f.origin={...scratchSpot};f.x=f.origin.x;f.y=f.origin.y-i%3*3;
    }
   }
-  if(ai&&['eye','acid'].includes(stage))spark(boss.x-91,157,'#caa6e9',15,78);
+  if(ai&&['eye','acid'].includes(stage))spark(scratchSpot.x,scratchSpot.y,'#caa6e9',15,78);
   onCue('wave');
  }
  function asteroid(){
@@ -110,13 +125,17 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   rocks.push({x,y:-r,r,vx:-10+rng()*20,vy:46+rng()*35,a:rng()*TAU,k:rng()*2-1,seed:rng()});
  }
  function restart(){
-  bullets.length=shots.length=foes.length=rocks.length=0;
+  bullets.length=shots.length=foes.length=rocks.length=gems.length=0;
   me.hp=me.max;me.iframe=.9;me.rollCd=0;me.charge=0;me.special=1;me.x=180;me.y=425;
   boss.hp=boss.max;boss.flash=0;boss.arm=null;boss.scars=0;boss.delay=0;
   if(ai){
+   if(retryFrom==='intro'){
+    introRock=0;astTime=2.3;phase('intro');scriptStart(introAi);return;
+   }
    const target=['eye','acid','hand'].includes(retryFrom)?retryFrom:'waves';
    wave=0;waveDelay=.45;cleared=0;
    boss.hp=({waves:390,eye:390,acid:260,hand:130})[target];
+   if(target!=='waves')me.charge=2;
    phase(target);say('Evy','Un’altra volta. Non mollare adesso.',2.7);
   }else if(retryFrom==='nose'){
    boss.hp=boss.max=290;boss.can.forEach(c=>c.hp=0);phase('nose');boss.delay=1.6;
@@ -146,13 +165,15 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   if(!shooting||me.cd>0)return;
   me.cd=.104;
-  shots.push({x:me.x,y:me.y-18,vx:0,vy:-415,dmg:5+me.charge,r:3});
-  if(me.charge>=2||alternate){shots.push({x:me.x-8,y:me.y-10,vx:-27,vy:-340,dmg:3,r:2},{x:me.x+8,y:me.y-10,vx:27,vy:-340,dmg:3,r:2});}
+  shots.push({x:me.x,y:me.y-18,vx:0,vy:-415,dmg:5+me.charge*2,r:3+me.charge*.45});
+  if(me.charge>=1||alternate){for(const dir of [-1,1])shots.push({x:me.x+dir*9,y:me.y-10,vx:dir*32,vy:-365,dmg:3+me.charge,r:2});}
+  if(me.charge>=3){for(const dir of [-1,1])shots.push({x:me.x+dir*15,y:me.y-7,vx:dir*76,vy:-340,dmg:5,r:2.1});}
  }
  function moveFoes(dt){
   for(let j=foes.length-1;j>=0;j--){
    const f=foes[j];f.t+=dt;f.u+=dt;
-   f.y+=f.vy*dt;
+   if(f.formation&&(f.settled!==undefined||f.y>=f.band)){f.settled??=f.u;const z=f.u-f.settled;f.y=f.band+Math.sin(z*1.9)*Math.min(z*30,24)+Math.min(135,Math.max(0,z-2)*9);}
+   else f.y+=f.vy*dt;
    const goal=f.bx+Math.sin(f.t*(f.type==='polyp'?3.05+f.p*.52:1.92))*((f.type==='polyp'?28:41)+f.p*6);
    f.x=clamp(f.origin?lerp(f.origin.x,goal,ease(f.u/.84)):goal,16,344);
    if(overlap(f,me,f.r+8)){hit();if(stage==='retry')return;}
@@ -164,20 +185,38 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    if(f.y>H+50)foes.splice(j,1);
   }
  }
+ function prepareScratch(n,variant){scratchAge=0;scratchWave={n,variant};}
  function updateAi(dt){
+  if(scratchAge>=0){
+   scratchAge+=dt;
+   if(scratchAge>=.57&&scratchWave){group(scratchWave.n,scratchWave.variant);scratchWave=null;}
+   if(scratchAge>=1.02)scratchAge=-1;
+  }
   if(stage==='waves'){
+   if(foes.length)return;
    waveDelay-=dt;
-   if(waveDelay<0&&wave<4){group(4+wave,wave);wave++;waveDelay=1.8;}
-   if(wave>=4&&(t>8.3&&foes.length<5||t>15)){
-    phase('eye');say('Evy','Quello è AY. L’occhio sembra il suo punto debole.',3.7);
-    boss.open=2.3;onCue('roar');
-   }
+   if(waveDelay>0)return;
+   if(wave<approach.length){
+    const q=approach[wave++];group(q.n,q.p,false,true);waveDelay=wave<=2?.9:.47;
+   }else{bullets.length=rocks.length=0;phase('calm');}
+   return;
+  }
+  if(stage==='calm'){
+   if(t>1.6)phase('planet');
+   return;
+  }
+  if(stage==='planet'){
+   if(t>2.65){phase('grasp');onCue('impact');shake=.21;spark(planet.x,planet.y,'#f3a481',28,100);}
+   return;
+  }
+  if(stage==='grasp'){
+   if(t>1.32){phase('eye');say('Evy','Quello è AY. L’occhio sembra il suo punto debole.',3.7);boss.open=2.3;onCue('roar');}
    return;
   }
   if(stage==='eye'){
    const cycle=t%5.3;
    boss.open=cycle>2.25||t<1.4?1:0;
-   if(boss.delay<=0){boss.delay=5.3;group(t<.1?3:5,Math.floor(t/5.3));}
+   if(boss.delay<=0){boss.delay=5.3;prepareScratch(t<.1?6:5,Math.floor(t/5.3)+2);}
    if(boss.hp<=260){me.hp=Math.min(me.max,me.hp+3);bullets.length=0;foes.length=0;phase('acid');say('Evy','Attento. Si sta staccando altre scaglie!',2.9);onCue('roar');}
    return;
   }
@@ -186,13 +225,14 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    boss.open=cycle>1.83&&cycle<4.84||cycle>5.79?1:0;
    if(boss.delay<=0){
     boss.delay=cycle<2.4?2.12:cycle>5.2?.76:1.28;
-    if(cycle<2.4&&foes.length<4||cycle>5.2&&foes.length<3)group(3+Number(cycle>5),2);
-    if(cycle>2.4)aimed(boss.x-6,137,149,cycle>5.2?5:3,.175,{r:5.2});
+    if(!scratchWave&&(cycle<2.4&&foes.length<4||cycle>5.2&&foes.length<3))prepareScratch(3+Number(cycle>5),2);
+    if(cycle>2.4)aimed(boss.x+93,ayY(145),149,cycle>5.2?5:3,.175,{r:5.2});
    }
    if(boss.hp<=130){me.hp=Math.min(me.max,me.hp+2);bullets.length=0;foes.length=0;me.iframe=Math.max(me.iframe,.85);phase('hand');say('Evy','La mano! Schivala, poi colpisci mentre è ferma.',3.4);onCue('roar');}
    return;
   }
   if(stage==='hand'){
+   if(t>3&&foes.length===0&&Math.floor(t/9)!==boss.scars){boss.scars=Math.floor(t/9);group(3,3);}
    if(!boss.arm&&boss.delay<=0){
     const wind=clamp(1.17-(130-boss.hp)*.0048,.58,1.17);
     boss.arm={t:0,wind,x:clamp(me.x,62,298),y:clamp(me.y-6,298,477),hit:false};
@@ -241,12 +281,17 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    if(s.y<-19||s.x<-12||s.x>W+12){shots.splice(i,1);continue}
    const f=foes.findIndex(f=>overlap(s,f,f.r+2));
    if(f>=0){
-    const o=foes[f];o.hp-=1;spark(s.x,s.y,'#e4fb98',3,42);
-    if(o.hp<=0){spark(o.x,o.y,o.type==='polyp'?palette[o.p]:'#fadb8a',10,82);foes.splice(f,1);cleared++;if(cleared%8===0){me.charge=Math.min(3,me.charge+1);me.special=Math.min(1,me.special+.5);}}
+    const o=foes[f];o.hp-=ai?Math.max(1,Math.floor(s.dmg/4)):1;spark(s.x,s.y,'#e4fb98',3,42);
+    if(o.hp<=0){spark(o.x,o.y,o.type==='polyp'?palette[o.p]:'#fadb8a',10,82);foes.splice(f,1);cleared++;if(ai&&((stage==='waves'&&!foes.length)||cleared%6===0))gems.push({x:o.x,y:o.y,age:0});else if(!ai&&cleared%8===0){me.charge=Math.min(3,me.charge+1);me.special=Math.min(1,me.special+.5);}}
     shots.splice(i,1);continue;
    }
    const rock=rocks.findIndex(r=>overlap(r,s,r.r+2));
-   if(rock>=0){spark(rocks[rock].x,rocks[rock].y,'#afbed7',8,43);rocks.splice(rock,1);shots.splice(i,1);continue}
+   if(rock>=0){
+    const a=rocks[rock];a.hp=(a.hp??1)-1;
+    if(!a.hp){spark(a.x,a.y,a.front?'#ffb180':'#afbed7',a.front?14:8,58);rocks.splice(rock,1);}
+    else{a.flash=.12;spark(s.x,s.y,'#e6bb98',3,29);}
+    shots.splice(i,1);continue;
+   }
    if(ai&&['eye','acid','hand'].includes(stage)){
     const a=boss.arm;
     const target=stage==='hand'&&a&&boss.open?{x:a.x,y:a.y,r:42}:stage!=='hand'?{x:boss.x+eyeAnchor.dx,y:eyeAnchor.y,r:23}:null;
@@ -298,7 +343,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   me.x=clamp(me.x+(Number(input.x)||0)*dt*speed,16,344);
   // The caption occupies the bottom strip on tall phones. Keep the ship above
   // it rather than forcing the pilot to aim through the overlay.
-  const deck=caption?444:475;
+  const deck=caption&&!externalDialogue?444:475;
   me.y=clamp(me.y+(Number(input.y)||0)*dt*speed,stage==='intro'?63:154,deck);
   if(stage==='intro'){
    scriptTick(dt,()=>{
@@ -307,17 +352,22 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    });
   }
   astTime-=dt;
-  if(astTime<0&&(stage==='intro'||stage==='waves'||stage==='eye'||stage==='cannons')){
+  if(stage==='intro'&&ai&&introRock<narrativeRocks.length&&t>=narrativeRocks[introRock][0]){
+   const [time,x,r,vy,vx]=narrativeRocks[introRock++];
+   rocks.push({x,y:-r-1,r,vx,vy,a:introRock*.74,k:(introRock%2?1:-1)*.86,seed:introRock*.16,front:true,hp:r>=16?2:1,flash:0});
+  }else if(astTime<0&&((stage==='intro'&&!ai)||stage==='waves'||stage==='eye'||stage==='cannons')){
    asteroid();astTime=stage==='intro'?3.7+rng()*1.8:5.7+rng()*2;
   }
   for(let i=rocks.length-1;i>=0;i--){
-   const r=rocks[i];r.x+=r.vx*dt;r.y+=r.vy*dt;r.a+=r.k*dt;
-   if(stage!=='intro'&&overlap(r,me,r.r+7)){hit();rocks.splice(i,1);spark(r.x,r.y,'#adc5d0',9,65);}
-   else if(r.y>H+23)rocks.splice(i,1);
+   const r=rocks[i];r.x+=r.vx*dt;r.y+=r.vy*dt;r.a+=r.k*dt;r.flash=Math.max(0,(r.flash??0)-dt);
+   if((stage!=='intro'||r.front)&&overlap(r,me,r.r+6)){
+    if(hit(1,'meteor')){rocks.splice(i,1);spark(r.x,r.y,r.front?'#f9af7a':'#adc5d0',13,82);}
+    if(stage==='retry')return;
+   }else if(r.y>H+23)rocks.splice(i,1);
   }
   if(stage!=='intro'||t>.1)fire(input,dt);
-  boss.x=180+Math.sin(t*1.36)*(!ai&&stage==='nose'?26:!ai?18:5);
-  if(['eye','acid','hand'].includes(stage)||stage==='waves')updateAi(dt);
+  boss.x=180+(ai?0:Math.sin(t*1.36)*(stage==='nose'?26:18));
+  if(ai&&['waves','calm','planet','grasp','eye','acid','hand'].includes(stage))updateAi(dt);
   else if(['cannons','nose'].includes(stage))updateExpert(dt);
   if(stage==='retry')return;
   moveFoes(dt);
@@ -326,6 +376,14 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    const b=bullets[i];b.age+=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
    if(overlap(b,me,b.r+8)){if(me.iframe<=0&&me.roll<=0){hit(b.hurt);if(stage==='retry')return;spark(me.x,me.y,b.style==='acid'?'#9fff45':'#ffe5b5',8,85)}bullets.splice(i,1);}
    else if(b.y>H+30||b.y<-35||b.x<-35||b.x>W+35)bullets.splice(i,1);
+  }
+  for(let i=gems.length-1;i>=0;i--){
+   const q=gems[i];q.age+=dt;
+   const dx=me.x-q.x,dy=me.y-q.y,d=Math.hypot(dx,dy);
+   if(d<18){gems.splice(i,1);me.charge=Math.min(3,me.charge+1);me.special=Math.min(1,me.special+.5);spark(q.x,q.y,'#b3fffb',12,66);onCue('pickup');continue;}
+   if((d<100||stage==='calm'||stage==='planet'||stage==='grasp')&&d>0){const v=d<100?208:163;q.x+=dt*v*dx/d;q.y+=dt*v*dy/d;}
+   else q.y=Math.min(H-42,q.y+dt*128);
+   if(q.age>13)gems.splice(i,1);
   }
   shootCollisions(dt);
   lastA=!!input.a;lastB=!!input.b;
@@ -379,7 +437,33 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    }
   }
   function drawRock(a){
-   g.save();g.translate(a.x,a.y);g.rotate(a.a);const r=a.r,m=a.seed;
+   g.save();g.translate(a.x,a.y);const r=a.r,m=a.seed;
+   if(a.front){
+    const dx=a.vx*.12,dy=a.vy*.24;
+    const plume=g.createLinearGradient(0,-r*.25,-dx,-dy-r);
+    plume.addColorStop(0,'#ffb76bb0');plume.addColorStop(.4,'#ed795a55');plume.addColorStop(1,'#e7479100');
+    poly([[-r*.67,-r*.21],[r*.71,-r*.33],[-dx+r*.18,-dy],[-dx,-dy-r*.6],[-dx-r*.47,-dy*.57]],plume);
+    for(let i=0;i<5;i++){
+     const frac=((now*4+i*.223+m)%1),xx=(i-2)*r*.23-dx*frac,yy=-r*.77-frac*(19+r);
+     g.globalAlpha=(1-frac)*.7;
+     rect(i%2?'#ffcb9c':'#df7f87',xx,yy,1.3,1.6+frac*2.7);
+    }
+    g.globalAlpha=1;g.rotate(a.a);
+    const q=r*m*.12;
+    const ring=[[-r*.98,-r*.24],[-r*.71,-r*.68],[-r*.26,-r*.93],[r*.45+q,-r*.79],[r*.91,-r*.39],[r*.84,r*.22],[r*.45,r*.69],[r*.01,r*.91],[-r*.64,r*.73],[-r*.88,r*.35]];
+    poly(ring,a.flash?'#e4b7a3':'#413146','#23182d',2.2);
+    poly([ring[0],ring[1],ring[2],ring[3],[r*.22,-r*.14],[-r*.43,r*.14]],'#97685b');
+    poly([ring[3],ring[4],ring[5],[r*.39,r*.42],[r*.22,-r*.14]],'#634453');
+    poly([ring[0],[-r*.43,r*.14],[r*.22,-r*.14],[r*.39,r*.42],ring[7],ring[8],ring[9]],'#624c62');
+    poly([[-r*.66,-r*.31],[-r*.46,-r*.50],[-r*.09,-r*.41],[-r*.16,-r*.12],[-r*.53,-r*.06]],'#3c3348');
+    poly([[-r*.44,r*.41],[-r*.19,r*.24],[r*.04,r*.34],[r*.1,r*.57],[-r*.22,r*.68]],'#41384e');
+    line([ring[1],ring[2],ring[3],[r*.22,-r*.14]],'#f6bd92',1.25);
+    line([[r*.6,-r*.28],[r*.28,-r*.02],[r*.14,r*.09],[r*.29,r*.21],[r*.20,r*.47]],'#f0a286',1.25);
+    line([[r*.14,r*.09],[-r*.19,r*.19],[-r*.31,r*.37]],'#c67f78',.8);
+    rect('#eab69b',-r*.49,-r*.56,r*.15,1);rect('#9b768a',-r*.69,r*.34,r*.16,1.2);
+    g.restore();return;
+   }
+   g.rotate(a.a);
    poly([[-r*.87,-r*.43],[-r*.25,-r*.95],[r*.52,-r*.83],[r,-r*.12],[r*.72,r*.52],[r*.05,r*.91],[-r*.76,r*.61]],'#2b374b','#6b7089',1.2);
    poly([[-r*.87,-r*.43],[-r*.25,-r*.95],[r*.52,-r*.83],[r*.27,-r*.26],[-r*.49,r*.15]],m>.5?'#776f82':'#565b75');
    poly([[-r*.49,r*.15],[r*.27,-r*.26],[r*.76,-r*.03],[r*.59,r*.47],[-r*.06,r*.49]],'#41485e');
@@ -424,19 +508,30 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   function drawAi(){
    const x=boss.x, y=boss.y;
-   g.save();g.translate(x-180,0);g.globalAlpha=stage==='waves'?.55+.3*ease(t/8):1;
+   g.save();g.translate(x-180,0);
    const source=art.ai;
-   if(!aiMatte&&source?.complete&&source.naturalWidth&&typeof document!=='undefined'){
-    aiMatte=document.createElement('canvas');aiMatte.width=source.naturalWidth;aiMatte.height=source.naturalHeight;
-    const mask=aiMatte.getContext('2d'),h=aiMatte.height;
-    mask.drawImage(source,0,0);
-    const fog=mask.createLinearGradient(0,0,0,h);
-    fog.addColorStop(0,'#fff');fog.addColorStop(.77,'#fff');fog.addColorStop(.90,'#fff9');fog.addColorStop(1,'#fff0');
-    mask.globalCompositeOperation='destination-in';mask.fillStyle=fog;mask.fillRect(0,0,aiMatte.width,h);
+   // The authored titan is animated in horizontal texture bands. Keep the
+   // anchor and eye almost still while the mane, torso and shoulders breathe.
+   g.save();g.translate(435,0);g.scale(-.9,1);
+   const img=source?.complete&&source.naturalWidth?source:null;
+   const image=!!img;
+   if(image){
+    const sw=img.width,sh=img.height,strips=150,band=sh/strips;
+    g.imageSmoothingEnabled=true;
+    for(let i=0;i<strips;i++){
+     const y=i*band, dy=i*2;
+     const pivot=Math.sin(dy/300*Math.PI);
+     const anchorLock=dy>112&&dy<215?.3:1;
+     const motion=Math.sin(now*1.95+dy*.019)*3*pivot*anchorLock+(scratchAge>=0?Math.sin(scratchAge*Math.PI)*1.6*pivot:0);
+     const top=ayY(66+dy),bottom=ayY(68+dy);
+     // Extend the lower torso only; the viewport, not a fade, hides its end.
+     const depth=Math.max(0,(66+dy-301)/65)**1.4;
+     g.drawImage(img,0,y,sw,Math.min(sh-y,band),-70+motion-40*depth,top,450,bottom-top+.65);
+    }
    }
-   const image=aiMatte?Boolean(g.drawImage(aiMatte,18,64,324,216)||true):stamp('ai',18,64,324,216);
+   g.restore();
    if(!image){
-    g.save();g.translate(346,-23);g.scale(-1,1);
+    g.save();g.translate(346,AY_LOWER-23);g.scale(-1,1);
     glow(181,113,135,'#7abbd456');
     poly([[46,229],[30,182],[63,123],[99,100],[116,45],[145,32],[195,40],[218,61],[229,107],[259,141],[278,199],[256,229]],'#27364a','#85a4a3',2);
     poly([[69,218],[56,170],[89,127],[126,113],[139,140],[180,155],[212,136],[241,132],[258,181],[232,222]],'#43566a','#4d6d80',2);
@@ -472,16 +567,33 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
     }
     g.restore();
    }else{
-    const cracks=[[273,154,266,171,281,180,273,201],[283,169,292,183,287,195,294,209],[246,182,246,192,256,207,246,220]];
-    const amount=Math.floor((390-boss.hp)/128);
-    for(let i=0;i<amount;i++){
-     const [a,b,c,d,e,f,u,v]=cracks[i];
-     glow(e,f,12,'#ff7b6452');line([[a,b],[c,d],[e,f],[u,v]],'#ff9a76',1.55);
+    const cracks=[[[289,192],[279,211],[287,222],[273,245]],[[300,203],[311,217],[303,234],[309,249]],[[263,224],[271,228],[263,240],[270,252]]];
+    for(let i=0;i<cracks.length;i++){
+     const path=cracks[i].map(([x,y])=>[cutX(x),ayY(y)]);
+     const grip=ease((t+.1*i)/1.35)*(.65+.35*Math.sin(now*3.1+i)**2);
+     let span=grip*(.55+(390-boss.hp)/740)*(path.length-1);
+     const trace=[path[0]];
+     for(let j=1;j<path.length&&span>0;j++,span--){
+      const k=Math.min(1,span),a=path[j-1],b=path[j];trace.push([lerp(a[0],b[0],k),lerp(a[1],b[1],k)]);
+     }
+     if(trace.length>1){glow(...trace.at(-1),10,'#ff7b6460');line(trace,'#ffb071',1.25+grip);}
     }
     for(let i=0;i<3;i++){
-     const x=164+i*6,y=134+i*5,u=(Math.sin(now*4+i)+1)*6;
-     line([[x,y],[x-2,y+8],[x+1,y+12+u]],'#a4d87b91',.7);
-     ell('#b1ef8e8c',x+1,y+12+u,.77,1.3);
+     const x=cutX(164+i*6),y=ayY(134+i*5),u=(Math.sin(now*4+i)+1)*6;
+     line([[x,y],[x+2,y+8],[x-1,y+12+u]],'#a4d87b91',.7);
+     ell('#b1ef8e8c',x-1,y+12+u,.77,1.3);
+    }
+    if(scratchAge>=0){
+     const n=scratchAge;
+     const reach=ease(n/.27)*(1-ease((n-.67)/.33)), scrape=ease((n-.29)/.29);
+     const x=lerp(365,scratchSpot.x+10,reach),y=lerp(ayY(309),scratchSpot.y-15,reach)+24*scrape;
+     poly([[365,ayY(299)],[x+16,y+11],[x+12,y-4],[x+5,y-10],[x-2,y-9],[x-6,y-2],[x-5,y+11],[x+1,y+16],[358,ayY(322)]],'#96627c','#472447',2);
+     for(let j=0;j<4;j++){
+      const b=x-j*2.7,d=y+j*4.5;
+      line([[b+14,d-7],[b+5,d-3],[b-2,d+1]],'#d79aac',4.4);
+      poly([[b-1,d-2],[b+1,d+2],[b-8,d+5]],'#ffd1b4','#75485c',.75);
+     }
+     if(scrape>0){for(let j=0;j<3;j++)line([[scratchSpot.x-j*4,scratchSpot.y-14],[scratchSpot.x-j*4+4,scratchSpot.y-14+29*scrape]],'#fe9aca',1.5);}
     }
    }
    if(stage==='eye'||stage==='acid'){
@@ -595,7 +707,41 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    }
   }
   for(const a of rocks)drawRock(a);
-  if(ai&&['waves','eye','acid','hand'].includes(stage))drawAi();
+  if(ai&&['planet','grasp'].includes(stage)){
+   const y=stage==='planet'?lerp(-82,planet.y,ease(t/2.2)):planet.y;
+   g.save();g.translate(0,y-planet.y);
+   glow(planet.x,planet.y,93,'#c34b966b');
+   const a=g.createRadialGradient(planet.x-25,planet.y-23,6,planet.x,planet.y,planet.r);
+   a.addColorStop(0,'#a56b96');a.addColorStop(.5,'#634473');a.addColorStop(1,'#291c3a');
+   ell(a,planet.x,planet.y,planet.r,planet.r);
+   for(let j=0;j<8;j++){
+    const ty=176+AY_LOWER+j*13,tx=planet.x-42+Math.sin(j*1.8)*13;
+    line([[tx,ty],[tx+27,ty+10],[tx+30,ty+2],[tx+54,ty+1]],j%3?'#a64f88':'#fb916d',1.8);
+   }
+   g.restore();
+   if(stage==='grasp'){
+    const slide=lerp(140,0,ease(t/.39));
+    g.save();g.translate(435+slide,AY_LOWER);g.scale(-.9,1);
+    // Bring fingers in individually over the orb: no rectangular art crop.
+    g.lineCap='round';g.lineJoin='round';
+    const fingers=[
+      [[379,181],[329,139],[307,141],[297,172],[287,200]],
+      [[378,198],[348,157],[332,159],[319,183],[313,211]],
+      [[383,219],[359,182],[345,181],[334,201],[328,223]],
+      [[380,243],[358,211],[347,218],[339,232],[334,245]],
+      [[374,264],[336,288],[312,281],[290,269],[274,248]]
+    ];
+    for(const f of fingers){
+     line(f,'#2c1537',19);line(f,'#955871',15);
+     const edge=f.map(([x,y])=>[x-1.6,y-2.8]);line(edge,'#cd8594',7);
+     const [x,y]=f.at(-1),[u,v]=f.at(-2);
+     const dx=x-u,dy=y-v,l=Math.hypot(dx,dy),nx=dx/l,ny=dy/l;
+     poly([[x+ny*4,y-nx*4],[x-ny*4,y+nx*4],[x+nx*10,y+ny*10]],'#f6bdab','#5e2e4a',1);
+    }
+    g.restore();
+   }
+  }
+  if(ai&&['eye','acid','hand'].includes(stage))drawAi();
   if(!ai&&['cannons','nose'].includes(stage))drawExpert();
   if(ai&&stage==='hand')drawArm(boss.arm);
   if(stage==='capsule'||stage==='capsuleScene'){
@@ -623,6 +769,10 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
     glow(b.x,b.y,b.r*2,'#ff987461');
     poly([[b.x,b.y-b.r],[b.x+b.r,b.y],[b.x,b.y+b.r],[b.x-b.r,b.y]],'#ff987b','#fff1ad',.7);
    }
+  }
+  for(const q of gems){
+   glow(q.x,q.y,15,'#68eaffaa');
+   poly([[q.x,q.y-7],[q.x+5,q.y],[q.x,q.y+7],[q.x-5,q.y]],'#83e9e9','#d9ffff',1);
   }
   for(const s of shots){
    glow(s.x,s.y,s.r*3,'#85eaff55');
@@ -660,7 +810,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    const x=200+i*10;
    poly([[x,10],[x+4,14],[x,18],[x-4,14]],i<me.hp?'#8eefdf':'#384458','#8fc5d7',.65);
   }
-  font('TONO',274,15,7,'#c9b4df');
+  font('FUOCO',274,15,7,'#c9b4df');
   for(let i=0;i<3;i++)rect(i<me.charge?'#eb9ef7':'#51445e',299+i*8,12,6,5);
   if(me.special>=1)font('◈',338,14,11,'#f5dfa1');
   const bossStage=['eye','acid','hand','cannons','nose'].includes(stage);
@@ -671,7 +821,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    rect('#0b0e24ea',74,35,212,21);
    font(label,180,42,8,ai?'#d3e4fd':'#ffe3c7','center');rect('#2b243a',85,50,190,3);rect(ai?'#90e7c4':'#e884a5',85,50,q*190,3);
   }
-  if(caption){
+  if(caption&&!externalDialogue){
    const text=caption.line,spk=caption.speaker,house=spk==='Ignazio'?'#bdc8e3':spk==='Evy'?'#ffa6d9':'#ffd894';
    const runs=[];let row='';
    g.font='bold 10.5px monospace';
@@ -684,7 +834,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    rect('#101024ee',15,yy,330,height);rect(house,15,yy,2,height);rect('#4c4268',17,yy,328,1);rect('#4c4268',17,yy+height-1,328,1);
    font(spk.toLocaleUpperCase('it'),25,yy+10,8,house);
    runs.forEach((l,i)=>font(l,25,yy+24+i*13,10.5,'#f6eff9'));
-  }else{
+  }else if(!caption){
    let txt=stage==='capsule'?'A · COLPISCI LA CAPSULA':stage==='hand'&&boss.open?'COLPISCI LA MANO':stage==='hand'?'SCHIVA L’AFFONDO':stage==='eye'&&boss.open||stage==='acid'&&boss.open?'PUNTA ALL’OCCHIO':stage==='cannons'?'DISTRUGGI I QUATTRO CANNONI':stage==='warp'?(ai&&t>3.1?'LÙDUBO IN VISTA':'SALTO LUCE'):stage==='intro'?'VOLO LIBERO':'A · FUOCO   B · SCHIVA';
    font(txt,W/2,H-12,8,'#9cb2c9','center');
   }
@@ -694,5 +844,5 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   g.restore();
  }
- return {tick,draw,get state(){return Object.freeze({kind,stage,time:t,now,hp:me.hp,bossHP:boss.hp,cannons:boss.can.map(c=>c.hp),me:{x:me.x,y:me.y},bossX:boss.x,eyeX:boss.x+eyeAnchor.dx,eyeY:eyeAnchor.y,bossOpen:!!boss.open,arm:boss.arm?{...boss.arm}:null,caption:caption?.line??'',ships:foes.length,shots:shots.length,bullets:bullets.length,passed,finished:finish});}};
+ return {tick,draw,get state(){return Object.freeze({kind,stage,time:t,now,hp:me.hp,bossHP:boss.hp,cannons:boss.can.map(c=>c.hp),me:{x:me.x,y:me.y},bossX:boss.x,eyeX:boss.x+eyeAnchor.dx,eyeY:eyeAnchor.y,bossOpen:!!boss.open,arm:boss.arm?{...boss.arm}:null,caption:caption?.line??'',dialogue:caption?{...caption}:null,scratchAge,power:me.charge,gems:gems.length,meteors:rocks.filter(r=>r.front).map(({x,y,r,hp})=>({x,y,r,hp})),wave,foes:foes.map(f=>({x:f.x,y:f.y,p:f.p,hp:f.hp})),ships:foes.length,shots:shots.length,bullets:bullets.length,passed,finished:finish});}};
 }

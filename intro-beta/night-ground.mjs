@@ -1,9 +1,12 @@
 import {BOARD,boardTiming,paintBoardShip,paintHatchOccluder} from './night-hatch.mjs?v=r80';
-import {boardingActors,drawEmbarkActor,drawSeatedPilot} from './night-board.mjs?v=r80';
+import {boardingActors,drawEmbarkActor} from './night-board.mjs?v=r82';
+import {rearCockpit} from './night-cockpit-r82.mjs?v=r86';
 import {DEMO6_ACTOR_SCALE as rig} from './demo6-actor-scale.mjs';
-import {createStationHall} from './station-hall.mjs?v=r79';
+import {createStationHall} from './station-hall.mjs?v=r82';
 /* Night chapters after the Demo 6 duel: same screen, authored 2D game scenes. */
 const W=360,H=420;
+const DOCK_RING={x:112,y:340,rx:38,ry:12};
+const canBoard=x=>Math.abs(x-42-DOCK_RING.x)<=DOCK_RING.rx-4;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -12,9 +15,11 @@ const load=path=>{if(typeof Image==='undefined')return null;const i=new Image();
 const ready=i=>i?.complete&&i.naturalWidth>0;
 const art=load('./night-ground-art.webp?v=r77');
 const ship=load('./evy-ship-art.webp');
+const seatedEvy=load('./night-board-evy-r80.webp'),seatedIgnazio=load('./ignazio-seated-orbit.webp');
 const lair=load('./evy-lair-demo6-near.webp');
 const knob=load('./pomello-demo6.webp');
 const extras=load('./night-ground-figures.webp?v=r77');
+const hallResidents=load('./hall-residents-r81.webp');
 const sheets=Object.fromEntries(['ignazio','evy'].map(who=>[who,['idle','walk'].map(mode=>load('../demo-6/assets/'+who+'-arcade-r1-'+mode+'.webp'))]));
 const zones={hall:[1,1,883,440],hangar:[888,1,884,440],city:[1,446,883,440],shop:[888,446,884,440]};
 const lines=[
@@ -122,6 +127,29 @@ function authoredNPC(g,x,y,t,kind,scale,height=null){
  if(kind==='cat'){g.globalAlpha=.55+.25*Math.sin(t*6);rect(g,'#d7fcf8',x+5,y-43,4,3);}
  g.restore();return true;
 }
+function paintHallResident(g,x,y,t,kind,h,talk){
+ const row=kind==='ptero'?0:kind==='cat'?1:2;
+ if(!ready(hallResidents)){npc(g,x,y,t,kind,1,h);return;}
+ const phase=talk!==null?talk*1.63:t*(row===0?.52:row===1?.83:.76)+(row===2?.41:0);
+ const frame=Math.floor(phase*12)%12, w=h*.60;
+ ellipse(g,'#110d1b88',x,y,w*.31,Math.max(1.7,h*.049));
+ g.save();g.imageSmoothingEnabled=false;
+ const sx=(frame%6)*180,sy=(row*2+Math.floor(frame/6))*300;
+ g.drawImage(hallResidents,sx,sy,180,300,x-w/2,y-h,w,h);
+ if(kind==='ptero'){
+  const size=Math.max(.56,h/64);
+  g.translate(x,y);g.scale(size,size);
+  rect(g,'#262a3e',18,-7,10,7);
+  const flicker=(t%1.83<.09||t%1.83>.28&&t%1.83<.34)?.33:.96;
+  const halo=g.createRadialGradient(25,-22,1,25,-20,28);
+  halo.addColorStop(0,'#7bf9ff82');halo.addColorStop(1,'#67d1ff00');
+  g.globalAlpha=flicker;ellipse(g,halo,25,-20,28,25);
+  poly(g,'#329effac',[[21,-7],[10,-35],[39,-35],[28,-7]],'#acfaff',1.2);
+  txt(g,'TG',26,-23,8,'#e1ffff','center');line(g,'#8ff5ff',[[19,-19],[33,-19]]);
+  line(g,'#a8feff',[[15,-32+(t*11)%16],[36,-32+(t*11)%16]],.6);
+ }
+ g.restore();
+}
 function npc(g,x,y,t,kind,scale=1,height=null){
  if(authoredNPC(g,x,y,t,kind,scale,height))return;
  if(height!==null)scale=height/70;
@@ -205,35 +233,30 @@ function dock(g,t,returning=false,hideShip=false){
  else vessel(g,223,267+12*(1-ease(t*.63)),250,2);
 }
 function cockpit(g,t,returning=false){
- textureBase(g);pureStars(g,13,40,334,162,t,36);g.save();g.beginPath();g.moveTo(15,68);g.lineTo(63,43);g.lineTo(274,43);g.lineTo(346,71);g.lineTo(318,204);g.lineTo(51,204);g.closePath();g.clip();pureStars(g,13,40,334,162,t,returning?53:42);g.restore();
- poly(g,'#2a2241',[[0,62],[56,40],[278,39],[360,57],[360,124],[322,96],[276,55],[69,55],[15,102],[0,140]],'#694969',2);
- poly(g,'#34344c',[[0,256],[74,184],[129,175],[170,194],[207,194],[237,179],[310,182],[360,240],[360,420],[0,420]],'#95739d',2);
- poly(g,'#1b253b',[[0,281],[81,216],[157,208],[187,228],[232,217],[307,206],[360,250],[360,355],[0,360]],'#453e67',2);
- for(let i=0;i<21;i++){const x=(i%10)*8+(i<10?34:245),y=i<10?255+Math.sin(i)*8:249+Math.sin(i*.8)*8;rect(g,[ '#6cf2d9','#e288cd','#fed590'][Math.floor(t*4+i)%3],x,y,4,2);}
- ellipse(g,'#514063',180,310,58,24,'#cb72b7',2);ellipse(g,'#7687be',180,308,36,11,'#b6d2ec');
- line(g,'#b4f6ee',[[154,308],[168,302],[174,309],[191,305],[206,312]],2);
- // Seated occupants are drawn into the cockpit before the independent frontal deck occludes them.
- if(!drawSeatedPilot(g,'evy',116,232,69))canonical(g,'evy',116,213,1,0,false,rig.evy.height*48);
- if(!drawSeatedPilot(g,'ignazio',238,232,69))canonical(g,'ignazio',238,213,1,0,false,rig.ignazio.height*48);
- poly(g,'#3e3356',[[61,201],[144,197],[164,243],[132,273],[78,255]],'#856594',2);
- poly(g,'#3e3356',[[212,197],[285,196],[314,239],[273,267],[216,257]],'#856594',2);
- rect(g,'#aa7092',75,208,63,3);rect(g,'#aa7092',223,208,66,3);
- for(const x of [45,51,67,92,109,122,137,226,244,265,277,299,310]){
-  const y=x<180?269+(x-44)*.13:284-(x-225)*.14;
-  rect(g,'#8078a4',x,y,4,3);rect(g,'#211b33',x+1,y+1,2,1);
- }
- for(const x of [19,328]){
-  for(let k=0;k<6;k++){
-   const y=315+k*7;line(g,'#4b3b63',[[x,y],[x+18,y-2],[x+23,y-1]],2);
-   rect(g,'#544870',x+7,y-1,12,1);
-  }
- }
- for(const x of [91,265]){
-  rect(g,'#302e47',x-14,284,28,29);rect(g,'#69538d',x-14,284,28,1);rect(g,'#0e263d',x-10,290,20,16);
-  line(g,'#6cbfe9',[[x-9,301],[x-4,294],[x+1,298],[x+8,292]],1);rect(g,'#b9a5e0',x-9,302,6,2);
- }
- txt(g,'VETTORE // STABILE',180,302,7,'#d5e8fb','center');
- heading(g,'ABITACOLO',returning?'Rientro sullo Spazioporto':'Evy ai comandi');
+ rearCockpit(g,t,returning,(who,x,y,h)=>{
+  const evy=who==='evy',im=evy?seatedEvy:seatedIgnazio;
+  if(ready(im)){
+   g.save();g.imageSmoothingEnabled=false;
+   g.shadowColor=evy?'#d887ac88':'#81cad199';g.shadowBlur=5;
+   if(evy){
+    const oblique=sheets.evy[0];
+    if(ready(oblique)){
+     // The original rear-oblique head and torso carry the viewing angle.
+     // The cels meet behind the waist and the nearest armrest.
+     g.save();g.beginPath();g.rect(x-53,y-54,109,55);g.clip();
+     g.drawImage(im,386,132,123,122,x-53,y-118,109,108);
+     g.restore();
+     g.save();g.beginPath();g.rect(x-39,y-105,75,60);g.clip();
+     g.drawImage(oblique,228,28,193,188,x-43,y-103,79,77);
+     g.restore();
+    }else g.drawImage(im,386,132,123,122,x-53,y-118,109,108);
+   }else{
+    g.translate(x,y+14);g.scale(-1,1);
+    g.drawImage(im,768,320,256,320,-49,-113,99,111);
+   }
+   g.restore();
+  }else canonical(g,who,x,y-42,evy?1:-1,0,false,h,0,evy?1:7,9,h*.76);
+ });
 }
 const places={port:{x:144,y:406},shop:{x:526,y:356},right:{x:629,y:350}};
 const passages=[{k:'x',at:144,l:1,r:440,w:14},{k:'x',at:260,l:1,r:440,w:13},{k:'x',at:629,l:1,r:437,w:13},
@@ -328,19 +351,44 @@ function portalRoom(g,t,p,stage,lineNo){
  canonical(g,'ignazio',p.x,p.y,1,t,stage==='knob'&&p.moving,rig.ignazio.height*49*(stage==='pull'?1-.57*ease(t*.49):1));
  heading(g,'TANA DI EVY','Il Pomello e la porta');
 }
-function takeoff(g,t,r){
- if(!r&&t>1.8){
-  dock(g,t,false,true);const q=ease((t-1.80)/1.22), x=mix(221,90,q),y=mix(257,145,q);
-  ellipse(g,'#17152b75',mix(221,94,q),mix(327,202,q),mix(127,12,q),mix(20,3,q));
-  const trail=g.createLinearGradient(x+132,y+50,x,y-2);trail.addColorStop(0,'#56bfe000');trail.addColorStop(.75,'#95bbec78');trail.addColorStop(1,'#ddffff');
-  poly(g,trail,[[x+114,y+62],[x+87,y+46],[x+27,y+14],[x+18,y+27],[x+105,y+72]]);
-  vessel(g,x,y,mix(270,52,q),0);heading(g,'SPACE HARBOR','Decollo');
- }else{
-  cockpit(g,t,r);
-  if(t>.8){g.globalAlpha=.28*ease((t-.8)/.65);poly(g,'#a8ebff',[[60,98],[304,98],[356,244],[0,244]]);g.globalAlpha=1;}
+const launchAperture=[[215,135],[241,107],[312,107],[334,135],[334,218],[218,218]];
+const launchRim=[[203,129],[235,97],[316,97],[345,129],[345,232],[207,232]];
+export function launchPose(t){
+ const yaw=ease((t-.18)/1.08)*Math.PI;
+ const f=clamp((t-1.30)/1.22,0,1),q=f*f*(2-f);
+ return {yaw,x:mix(221,275,q),y:mix(257,163,q),size:mix(270,36,q),q,through:f>=.82,done:f>=1};
+}
+function launch(g,t){
+ dock(g,t,false,true);
+ poly(g,'#24263c',launchRim,'#9d7196',2);
+ g.save();poly(g,null,launchAperture);g.clip();pureStars(g,212,105,124,117,t,0);g.restore();
+ line(g,'#92dbea',[[216,134],[241,109],[313,109],[333,133]],2.5);
+ line(g,'#633f6a',[[215,220],[334,220]],4);
+ for(const x of [225,241,309,326])rect(g,'#edc688',x,221,5,2);
+ const p=launchPose(t),{x,y,size,q,yaw}=p;
+ if(p.done)return;
+ ellipse(g,'#17152b72',mix(220,274,q),mix(326,215,q),mix(130,7,q),mix(20,2,q));
+ if(t>.12){
+  for(let i=0;i<13;i++){
+   const d=((t*1.8+i*.197)%1),rtl=i%2?-1:1,off=rtl*(22+74*d)*(1-q*.65);
+   g.globalAlpha=(1-d)*.52;line(g,i%3?'#adbed8':'#8ce9f7',[[x+off*.62,y+47+d*8],[x+off,y+49+d*13]],.7+1.6*(1-d));
+  }
+  g.globalAlpha=1;
  }
- const text=r?'L’attracco è stabile. Torniamo alla tana.':'Partenza confermata. Evy prende i comandi.';
- caption(g,'Evy',text,'');
+ g.save();
+ if(p.through){poly(g,null,launchAperture);g.clip();}
+ g.translate(x,y);
+ const w=.76+Math.sin(yaw)*.24;
+ // Top projection makes the half-turn legible instead of reversing the sprite.
+ const blend=ease((t-.12)/.40);
+ if(blend<1){g.save();g.globalAlpha=1-blend;paintBoardShip(g,-1,0,0,size);g.restore();}
+ g.save();g.globalAlpha=blend;g.scale(1,w);g.rotate(-2.62+yaw);
+ const jet=g.createLinearGradient(0,size*.28,0,size*.73);jet.addColorStop(0,'#edffff');jet.addColorStop(.33,'#74ceeeb8');jet.addColorStop(1,'#1685df00');
+ for(const side of [-1,1]){
+  const dx=side*size*.132, d=size*(.35+.045*Math.sin(t*82+side));
+  poly(g,jet,[[dx-size*.046,size*.30],[dx+size*.044,size*.30],[dx,size*.30+d]]);
+ }
+ vessel(g,0,0,size,1);g.restore();g.restore();
 }
 export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogue=()=>{},reduced=false}={}){
  if(!['outbound','ludubo','home','portal'].includes(kind))throw new Error('Unknown TwinVerse ground scene: '+kind);
@@ -367,11 +415,11 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
    }
    if(stage==='hangar-entry'){if(age>1.41)set('hangar');return;}
    if(stage==='hangar'){
-    const x0=p.x;p.x=clamp(p.x+dx*dt*103,48,158);p.moving=Math.abs(p.x-x0)>.02;
+    const x0=p.x;p.x=clamp(p.x+dx*dt*103,48,183);p.moving=Math.abs(p.x-x0)>.02;
     const dest=p.x>89?91:80, ex0=dockEvyX;
     dockEvyX+=clamp(dest-dockEvyX,-48*dt,48*dt);
     dockEvyMoving=Math.abs(dockEvyX-ex0)>.05;
-    if(act&&p.x>=134){
+    if(act&&canBoard(p.x)){
      boardFrom={evy:dockEvyX,ignazio:p.x-42};
      hatchCues=new Set();
      set('board');
@@ -382,7 +430,8 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
     }
     if(age>BOARD.end)set('cockpit');
    }
-   else if(stage==='cockpit'){if(age>.33)signal('ignition');if(age>3.05)done();}
+   else if(stage==='cockpit'){if(age>.33)signal('ignition');if(age>2.35)set('launch');}
+   else if(stage==='launch'&&age>2.67)done();
    return;
   }
   if(kind==='ludubo'){
@@ -425,7 +474,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   if(hall&&stage.startsWith('hall')){
    g.save();
    hall.draw(g,width,height,(ctx,a,x,y,h,w)=>canonical(ctx,a.kind,x,y,1,a.walk,a.moving,h,0,a.face,1/.095,w),
-    (ctx,x,y,t,k,h)=>npc(ctx,x,y,t,k,1,h));
+    paintHallResident);
    g.restore();
    return;
   }
@@ -447,7 +496,14 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
      // Near wall / hatch casing visibly covers the crossing cels.
      poly(g,'#272139',[[0,101],[25,112],[25,357],[0,377]],'#745774',1.2);
      line(g,'#698fa6',[[23,119],[23,349]],2);
-     if(!visible){ring(g,112,340,t);caption(g,'Evy','Alla nave. Dobbiamo raggiungere l’Esperto.','A   SALI A BORDO');}
+     if(!visible){
+      const r=DOCK_RING,active=canBoard(p.x),pulse=1+.07*Math.sin(t*6);
+      g.save();g.globalAlpha=active?1:.76;
+      ellipse(g,'#efca392e',r.x,r.y,r.rx,r.ry,'#ffde52',1.4);
+      ellipse(g,null,r.x,r.y,r.rx*pulse+3,r.ry*pulse+2,'#ffca385c',1);
+      if(active)txt(g,'A',r.x,r.y+4,10,'#fff0af','center');
+      g.restore();
+     }
     }
     else{
      ellipse(g,'#0d0e1fc0',214,328,124,20);
@@ -459,9 +515,9 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
       drawEmbarkActor(g,'ignazio',age,canonical,boardFrom?.ignazio);
       paintHatchOccluder(g,age);
      }
-     if(boardTiming(age).locked)caption(g,'Imbarco','Portellone chiuso.','');
     }
-   }else takeoff(g,age);  
+   }else if(stage==='launch')launch(g,age);
+   else cockpit(g,age);  
   }else if(kind==='ludubo'){
    if(stage==='landing-city'){town(g,p,t,face,false,false,age);caption(g,'Spazioporto','Lùdubo · quartiere dell’arte e del collezionismo.','');}
    else if(stage==='town'){town(g,p,t,face,moving,backward);const q=backward?places.port:places.shop,near=Math.hypot(p.x-q.x,p.y-q.y)<24;
@@ -489,5 +545,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   }
   g.restore();
  }
- return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,x:stage.startsWith('hall')?hall.state.p.x:p.x,y:stage.startsWith('hall')?hall.state.p.z:p.y,progress,line:lineNo,backward,knobGot,finished,boarding:stage==='board'?{hatch:boardTiming(age),actors:boardingActors(age)}:null,hall:hall&&stage.startsWith('hall')?hall.state:null};}};
+ return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,x:stage.startsWith('hall')?hall.state.p.x:p.x,y:stage.startsWith('hall')?hall.state.p.z:p.y,progress,line:lineNo,backward,knobGot,finished,canBoard:stage==='hangar'&&canBoard(p.x),launch:stage==='launch'?launchPose(age):null,
+ dialogue:kind==='outbound'&&stage==='hangar'&&age<4.2?{speaker:'Evy',line:'Alla nave. Dobbiamo raggiungere l’Esperto.'}:kind==='outbound'&&stage==='cockpit'&&age>.55?{speaker:'Evy',line:'Partenza confermata.'}:null,
+ boarding:stage==='board'?{hatch:boardTiming(age),actors:boardingActors(age)}:null,hall:hall&&stage.startsWith('hall')?hall.state:null};}};
 }

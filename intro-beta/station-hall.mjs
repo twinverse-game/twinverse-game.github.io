@@ -7,6 +7,11 @@ const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const bend=x=>.0037*(Math.max(0,3-x))**2;
 const X0=-22.8,X1=6.9,H=2.15;
 export const EVY_HURRY='Ehi, cosa stai facendo? Muoviti!';
+const XORG=[
+ ['Sconosciuto 1','Sai, ho comprato quella pistola laser Xorg, ma non funziona come dovrebbe.'],
+ ['Sconosciuto 2','Sì, quelli ti fregano sempre.']
+];
+const xorgDurations=[3.75,2.1];
 const door=(x,s)=>({x,z:bend(x)+s*H,s});
 const home=door(4.65,-1), harbor=door(-19.1,1);
 const residents=[
@@ -42,6 +47,7 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
  const e=actor('evy',entry.x+1.86,entry.z+entry.s*.36);
  const route=reverse?[...path.slice(0,5).reverse(),point(home.x-.65,bend(home.x)-.30),point(home.x-.64,home.z+.93)]:path;
  const toward=reverse?1:-1;let age=0,t=0,stage='hall-entry',i=0,doorOpen=0,ready=false,near=0,finished=false,encouraged=false,atDoor=false,hurryUntil=0;
+ let heardXorg=false,xorgLine=-1,xorgAt=0,xorgUntil=0;
  const cam={x:entry.x-.55,z:bend(entry.x)*.84+.16};
  function tick(dt,input){
   if(finished||dt<=0)return;
@@ -74,8 +80,16 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
    const dGoal=Math.hypot(p.x-goal.x,(p.z-goal.z)*.88);
    near=1-clamp((dGoal-.60)/2.20,0,1);
    const passing=dGoal<1.52;
-   if(passing){atDoor=true;hurryUntil=0;}
-   if(!reverse&&!atDoor&&!encouraged&&age>=30){
+   if(passing){atDoor=true;hurryUntil=0;xorgLine=-1;}
+   const withinEarshot=Math.abs(p.x+6.435)<1.42&&Math.min(...residents.slice(1).map(n=>dist(p,n)))<2.36;
+   if(!reverse&&!heardXorg&&!atDoor&&withinEarshot&&t>=hurryUntil){
+    heardXorg=true;xorgLine=0;xorgAt=t;xorgUntil=t+xorgDurations[0];
+    onDialogue(...XORG[0]);
+   }else if(xorgLine>=0&&t>=xorgUntil){
+    if(xorgLine===0){xorgLine=1;xorgAt=t;xorgUntil=t+xorgDurations[1];onDialogue(...XORG[1]);}
+    else xorgLine=-1;
+   }
+   if(!reverse&&!atDoor&&!encouraged&&age>=30&&xorgLine<0){
     encouraged=true;hurryUntil=t+3.6;
     onDialogue('Evy',EVY_HURRY);
    }
@@ -270,7 +284,7 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
     const width=body.width*focal/project(a.x,body.height*.5,a.z)[2];
     paint(g,a,u,v,v-head,width);
     g.restore();
-   }else paintNpc(g,u,v,t,a.kind,v-head);
+   }else paintNpc(g,u,v,t,a.kind,v-head,xorgLine===(a.kind==='cat'?0:a.kind==='slime'?1:-2)?t-xorgAt:null);
   }
   // The door's frame overlays the actors' feet at the actual near threshold.
   if(Math.abs(home.x-cam.x)<7.5&&(stage==='hall-entry'||(reverse&&stage==='hall-cross')))
@@ -278,6 +292,7 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
  }
  return {tick,draw,get state(){
   return {stage,age,finished,p:{...p},evy:{...e},cam:{...cam},ready,near,doorOpen,hurry:stage==='hall'&&t<hurryUntil,
+   xorgLine:stage==='hall'?xorgLine:-1,
    go:stage==='hall'&&(near>.02||Math.abs(p.x-goal.x)<3.15)?{x:goal.x-p.x,y:-goal.s*2}:null,
    props:residents.map(n=>({kind:n.kind,x:n.x,z:n.z}))};
  }};

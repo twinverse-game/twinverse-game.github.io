@@ -30,7 +30,7 @@ import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
 import {loadEngine} from './engine.mjs?v=r79';
-import {createNightRoute,nightById} from './night-route.mjs?v=r80';
+import {createNightRoute,nightById} from './night-route.mjs?v=r87';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r70';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
@@ -200,6 +200,7 @@ function setPhase(next){
  if(next!=='night')night?.stop();
  if(next!=='brawl'){voltaLocked=null;voltaLimits=null;}
  if(next!=='evy'){continuation?.leave();$('continuation-opponent').hidden=true;$('continuation-status').hidden=true;$('restart').textContent='Rigioca l’introduzione';}
+ if(next!=='night')$('game-window').removeAttribute('data-night-caption-lane');
  voice.stop();bridgePortal?.hide();
  if(insideAvatar?.plane){insideAvatar.plane.rotation.z=0;insideAvatar.plane.scaling.y=1;}
  enemyLife.hide();
@@ -421,24 +422,51 @@ async function run(){
  resetFleet();pos={...room.spawn};
  setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
- let hallCaptionVisible=false;
+ let hallCaptionVisible=false,nightCaptionKey='';
+ const nightWindow=$('game-window');
+ const corridorSpeakers={
+  Evy:evySpeaker,
+  'Sconosciuto 1':{id:'hall-cat',name:'Sconosciuto 1',portrait:'./hall-cat-portrait-r81.webp'},
+  'Sconosciuto 2':{id:'hall-slime',name:'Sconosciuto 2',portrait:'./hall-slime-portrait-r81.webp'}
+ };
  night=createNightRoute({screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
-  onStage(entry){hallCaptionVisible=false;paintNightControls(entry);markIndex(entry.id);},
+  onStage(entry){hallCaptionVisible=false;nightCaptionKey='';
+   nightWindow.toggleAttribute('data-night-caption-lane',entry.mode==='flight');
+   paintNightControls(entry);markIndex(entry.id);
+  },
   onEnd(){const done=$('finish');done.querySelector('h2').textContent='Dall’altra parte';done.querySelector('p').textContent='Il viaggio di Evy e Ignazio continua.';done.hidden=false;},
   onEvent(type){if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='hatch-unlatch')fxCafe('phone');else if(type==='hatch-open')fxCafe('impact');else if(type==='hatch-lock')fxCafe('rumble');else if(type==='shot')fxCafe('shot');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
   onInputMode(entry,stage,beat){
+   const launchLane=entry.kind==='outbound'&&['hangar-entry','hangar','board','cockpit','launch'].includes(stage);
+   nightWindow.toggleAttribute('data-night-caption-lane',entry.mode==='flight'||launchLane);
+   if(entry.mode==='flight'||launchLane){
+    const q=beat?.dialogue,key=q?q.speaker+'|'+q.line:'';
+    if(key!==nightCaptionKey){
+     nightCaptionKey=key;
+     if(q){
+      const actor=q.speaker==='Ignazio'?playerSpeaker:q.speaker==='Evy'?evySpeaker:narratorSpeaker;
+      if(entry.mode==='flight'){
+       display.say(q.line,actor,cafeAtlas);captionUntil=Infinity;
+       $('caption-name').textContent=q.speaker;
+      }else say(q.line,Infinity,actor);
+     }else{caption.hidden=true;captionUntil=0;}
+    }
+   }
    if(entry.mode==='flight')return;
-   if(hallCaptionVisible&&!beat?.hall?.hurry){hallCaptionVisible=false;caption.hidden=true;captionUntil=0;}
-   const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross','hangar-entry'].includes(stage);
-   const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
+   if(hallCaptionVisible&&!(beat?.hall?.hurry||beat?.hall?.xorgLine>=0)){hallCaptionVisible=false;caption.hidden=true;captionUntil=0;}
+   const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross','hangar-entry','launch'].includes(stage);
+   const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready)&&(stage!=='hangar'||beat.canBoard),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
    act.setAttribute('aria-disabled',String(!actionOK));dpad.setAttribute('aria-disabled',String(!moveOK));
-   const go=beat?.hall?.go;if(go)display.go(go.x,go.y);else display.hideGo();
+   const go=beat?.hall?.go;
+   if(go)display.go(go.x,go.y);
+   else if(stage==='hangar'&&!beat.canBoard)display.go(beat.x<112?1:-1,0);
+   else display.hideGo();
   },
   onDialogue(speaker,text){
    if(!text||!speaker)return;
-   if(speaker==='Evy'&&night?.state?.kind==='outbound'&&night.state.beat.stage==='hall'){
+   if(Object.hasOwn(corridorSpeakers,speaker)&&night?.state?.kind==='outbound'&&night.state.beat.stage==='hall'){
     hallCaptionVisible=true;
-    say(text,Infinity,evySpeaker);
+    say(text,Infinity,corridorSpeakers[speaker]);
    }else{paper.append(speaker,text);if(!muted)voice.speak({name:speaker},text);}
   }
  

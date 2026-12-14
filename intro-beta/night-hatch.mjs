@@ -90,6 +90,10 @@ export function paintBoardShip(g,age,x=HATCH_SHIP.x,y=HATCH_SHIP.y,w=HATCH_SHIP.
 export function paintHatchOccluder(g,age){
  const k=boardTiming(age).frame;
  const lid=k?canopyPose(k).lid:aperture, rim=k?lid:glass;
+ if(k){
+  const nearRim=[[14,130],[22,128],[34,133],[51,125],[70,114],[74,115],[71,123],[53,132],[33,141],[15,135]];
+  g.save();coords(g,nearRim.map(([x,y])=>hatchScreenPoint(x,y)));g.clip();paintBoardShip(g,age);g.restore();
+ }
  g.save();coords(g,rim.map(([x,y])=>hatchScreenPoint(x,y)));g.clip();
  paintBoardShip(g,age);g.restore();
 }

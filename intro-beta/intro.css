@@ -380,3 +380,12 @@ body:not([data-intro-state=title]) #start{background:#17141adf}
 body[data-intro-state=night] [data-night-bezel]{border-color:#37393b;box-shadow:inset 0 0 1px #777}
 #night-view{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:block;background:#0e0b18;touch-action:none}
 body[data-intro-state=night] #view{visibility:hidden}
+
+/* Same Demo 6 dialogue component in a dedicated lower lane: never over the ship. */
+#game-window[data-night-caption-lane]{--night-caption-lane:clamp(64px,12dvh,88px)}
+#game-window[data-night-caption-lane] #night-view{height:calc(100% - var(--night-caption-lane));bottom:var(--night-caption-lane)}
+#game-window[data-night-caption-lane] #caption{bottom:4px;box-sizing:border-box;width:min(95%,540px);max-width:95%;line-height:1.24}
+@media(max-height:460px){
+ #game-window[data-night-caption-lane]{--night-caption-lane:58px}
+ #game-window[data-night-caption-lane] #caption{font-size:.70rem;padding-block:4px}
+}
