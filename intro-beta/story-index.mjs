@@ -11,7 +11,7 @@ export const GROUPS=[
  ]],
  ['Capitolo 1 · Due mondi, una sola anomalia',[
   ['demo6-1','La tana di Evy'],['demo6-2','Esplorazione della tana'],['demo6-3','Ignazio ed Evy'],
-  ['demo6-4','Il duello nella tana'],['demo6-5','Spazioporto'],['night-ai','Lo Stretto di Ai'],
+  ['demo6-4','Il duello nella tana'],['demo6-5','Spazioporto'],['night-ai','Lo Stretto di AY'],
   ['night-ludubo','Lùdubo'],['night-expert','L’Esperto'],['night-home','Ritorno allo Spazioporto'],['night-portal','Funziona troppo!']
  ]]
 ];

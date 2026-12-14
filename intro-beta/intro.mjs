@@ -1,6 +1,6 @@
 import {directionalDrive,stopForExit} from './drive-direction.mjs?v=r71';
 import {voltaFrame,auroraGroupFrame,sideEdges} from './volta-camera.mjs?v=r68';
-import {createStoryIndex,storyEntry} from './story-index.mjs?v=r77';
+import {createStoryIndex,storyEntry} from './story-index.mjs?v=r78-ay';
 import {dealLines} from './evy-bunker.mjs?v=r73';
 import {portalPose,drawPortalCel} from './ignazio-portal-pose.mjs?v=r56';
 import {makeBridgePortal,doorAnchor} from './twinverse-bridge-portal.mjs?v=r47';
@@ -30,7 +30,7 @@ import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
 import {loadEngine} from './engine.mjs?v=r73';
-import {createNightRoute,nightById} from './night-route.mjs?v=r78';
+import {createNightRoute,nightById} from './night-route.mjs?v=r78-ay';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r70';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';

@@ -29,7 +29,7 @@ const lines=[
  ['Ignazio','Ci sono caduto per caso, lo giuro. Farei di tutto per tornare a casa, Sua Eccellenza, Sua Eminenza, Sua Grandiosità…'],
  ['Evy','Ehi, fermati. Così lo offendi.'],
  ['Esperto','Questi esseri non hanno garbo, ma sembrano inoffensivi. Mi permetta, Sima, di tenerlo qui finché avrò compreso la sua natura.'],
- ['Evy','Abbiamo attraversato lo Stretto di Ai. Come lo faccio tornare a casa?'],
+ ['Evy','Abbiamo attraversato lo Stretto di AY. Come lo faccio tornare a casa?'],
  ['Esperto','Artefatti, Sima, artefatti. Se lo lasciasse qui, potrei dirle altro.'],
  ['Evy','La ringrazio, Simo. Ma lui viene con me.'],
  ['Esperto','Mi auguro che la prossima volta porti qualcosa da tenere.']

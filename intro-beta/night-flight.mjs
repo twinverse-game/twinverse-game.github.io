@@ -169,7 +169,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    waveDelay-=dt;
    if(waveDelay<0&&wave<4){group(4+wave,wave);wave++;waveDelay=1.8;}
    if(wave>=4&&(t>8.3&&foes.length<5||t>15)){
-    phase('eye');say('Evy','Quello è Ai. L’occhio sembra il suo punto debole.',3.7);
+    phase('eye');say('Evy','Quello è AY. L’occhio sembra il suo punto debole.',3.7);
     boss.open=2.3;onCue('roar');
    }
    return;
@@ -653,7 +653,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   for(const s of dust){g.globalAlpha=clamp(s.l/s.max,0,1);ell(s.c,s.x,s.y,s.r,s.r*.76);}
   g.globalAlpha=1;
   if(hurtFlash>0){g.fillStyle='rgba(255,100,128,'+hurtFlash*.77+')';g.fillRect(0,0,W,H);}
-  const level=ai?'STRETTO DI AI':'LÙDUBO · RIENTRO';
+  const level=ai?'STRETTO DI AY':'LÙDUBO · RIENTRO';
   rect('#0a1024df',0,0,W,30);rect('#71658d',0,29,W,1);
   font(level,9,14,9,'#ceb9ef');
   for(let i=0;i<me.max;i++){
@@ -666,7 +666,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   const bossStage=['eye','acid','hand','cannons','nose'].includes(stage);
   if(bossStage){
    const intact=boss.can.filter(c=>c.hp>0).length;
-   const label=ai?('TITANO AI · '+(stage==='eye'?'OCCHIO':stage==='acid'?'GETTI ACIDI':'MANO')):stage==='cannons'?'L’ESPERTO · CANNONI '+intact+'/4':'L’ESPERTO · MUSO';
+   const label=ai?('TITANO AY · '+(stage==='eye'?'OCCHIO':stage==='acid'?'GETTI ACIDI':'MANO')):stage==='cannons'?'L’ESPERTO · CANNONI '+intact+'/4':'L’ESPERTO · MUSO';
    const q=stage==='cannons'?boss.can.reduce((a,b)=>a+b.hp,0)/280:boss.hp/boss.max;
    rect('#0b0e24ea',74,35,212,21);
    font(label,180,42,8,ai?'#d3e4fd':'#ffe3c7','center');rect('#2b243a',85,50,190,3);rect(ai?'#90e7c4':'#e884a5',85,50,q*190,3);
