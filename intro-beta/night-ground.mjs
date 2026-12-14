@@ -1,4 +1,7 @@
-import {createStationHall} from './station-hall.mjs?v=r78';
+import {BOARD,boardTiming,paintBoardShip,paintHatchOccluder} from './night-hatch.mjs?v=r80';
+import {boardingActors,drawEmbarkActor,drawSeatedPilot} from './night-board.mjs?v=r80';
+import {DEMO6_ACTOR_SCALE as rig} from './demo6-actor-scale.mjs';
+import {createStationHall} from './station-hall.mjs?v=r79';
 /* Night chapters after the Demo 6 duel: same screen, authored 2D game scenes. */
 const W=360,H=420;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -8,7 +11,6 @@ const rand=n=>((Math.sin(n*719.833+53.01)*42329.77)%1+1)%1;
 const load=path=>{if(typeof Image==='undefined')return null;const i=new Image();i.src=new URL(path,import.meta.url);return i;};
 const ready=i=>i?.complete&&i.naturalWidth>0;
 const art=load('./night-ground-art.webp?v=r77');
-const board=load('./night-ground-board.webp?v=r77');
 const ship=load('./evy-ship-art.webp');
 const lair=load('./evy-lair-demo6-near.webp');
 const knob=load('./pomello-demo6.webp');
@@ -79,11 +81,11 @@ function back(g,key,dx=0,dy=51,dw=360,dh=289,sx=0,sy=0,sw=null,sh=null){
  else{const c=key==='shop'?'#4f2825':key==='city'?'#321d51':'#2b3553';rect(g,c,dx,dy,dw,dh);for(let j=0;j<12;j++)rect(g,'#161a2b',dx+j*dw/12,dy,1,dh);}
 }
 function textureBase(g,col='#121322'){rect(g,col,0,0,W,H);}
-function canonical(g,who,x,y,face,t,moving=true,h=71,dy=0,dirOverride=null,walkRate=9){
+function canonical(g,who,x,y,face,t,moving=true,h=71,dy=0,dirOverride=null,walkRate=9,widthOverride=null){
  if(who!=='ignazio'&&who!=='evy')return;
  const i=sheets[who][moving?1:0], cw=215,ch=who==='evy'?373:350;
  const dir=dirOverride??(Math.abs(dy)>.5?(dy<0?0:4):(face<0?6:2));
- const k=moving?Math.floor(t*walkRate)%6:dir, row=moving?dir:0, w=h*cw/ch;
+ const k=moving?Math.floor(t*walkRate)%6:dir, row=moving?dir:0, w=widthOverride??h*rig[who].width/rig[who].height;
  g.save();g.imageSmoothingEnabled=false;ellipse(g,'#08091499',x,y,13*h/71,4*h/71);
  if(ready(i))g.drawImage(i,k*cw,row*ch,cw,ch,x-w*.5,y-h,w,h);
  else {
@@ -199,23 +201,8 @@ function dock(g,t,returning=false,hideShip=false){
  for(let j=0;j<8;j++){const v=j/7;const dx=105+v*v*170, yy=272+v*v*113;rect(g,'#172033',180-dx,yy,18,7);rect(g,'#94edf0',180-dx+4,yy+2,10,2);rect(g,'#172033',177+dx,yy,17,7);rect(g,'#94edf0',181+dx,yy+2,10,2);}
  if(hideShip)return;
  ellipse(g,'#140f22a0',219,325,132,21);
- if(!returning)vessel(g,226,269,265,2);
+ if(!returning){if(!paintBoardShip(g,-1))vessel(g,221,257,270,0);}
  else vessel(g,223,267+12*(1-ease(t*.63)),250,2);
-}
-const steps=[0,1,2,3,4,5];
-function boarding(g,who,t){
- const dur=2.24;
- if(t<0){canonical(g,who,107,319,1,0,false,72);return;}
- if(t>=dur+0.08)return;
- const f=steps[Math.min(5,Math.floor(t/dur*6))];const x=mix(112,195,ease(t/1.68)),y=317-74*ease(t/1.38)+24*ease((t-1.02)/.92);
- g.save();g.beginPath();g.rect(81,127,153,300);
- if(f>=2){g.beginPath();g.moveTo(78,150);g.lineTo(239,150);g.lineTo(239,228);g.lineTo(205,237);g.lineTo(154,225);g.lineTo(151,328);g.lineTo(68,328);g.closePath();}
- g.clip();
- if(ready(board)){
-  const bw=board.naturalWidth/6,bh=board.naturalHeight/2;
-  g.imageSmoothingEnabled=false;g.drawImage(board,bw*f,who==='evy'?0:bh,bw,bh,x-45,y-91,91,91);
- }else canonical(g,who,x,y,1,t,f<2,70);
- g.restore();
 }
 function cockpit(g,t,returning=false){
  textureBase(g);pureStars(g,13,40,334,162,t,36);g.save();g.beginPath();g.moveTo(15,68);g.lineTo(63,43);g.lineTo(274,43);g.lineTo(346,71);g.lineTo(318,204);g.lineTo(51,204);g.closePath();g.clip();pureStars(g,13,40,334,162,t,returning?53:42);g.restore();
@@ -226,10 +213,8 @@ function cockpit(g,t,returning=false){
  ellipse(g,'#514063',180,310,58,24,'#cb72b7',2);ellipse(g,'#7687be',180,308,36,11,'#b6d2ec');
  line(g,'#b4f6ee',[[154,308],[168,302],[174,309],[191,305],[206,312]],2);
  // Seated occupants are drawn into the cockpit before the independent frontal deck occludes them.
- if(ready(board)){
-  const bw=board.naturalWidth/6,bh=board.naturalHeight/2;
-  for(const [i,x] of [[0,116],[1,238]])g.drawImage(board,5*bw,i*bh,bw,bh,x-44,109,82,105);
- }else{canonical(g,'evy',116,213,1,0,false,84);canonical(g,'ignazio',238,213,1,0,false,78);}
+ if(!drawSeatedPilot(g,'evy',116,232,69))canonical(g,'evy',116,213,1,0,false,rig.evy.height*48);
+ if(!drawSeatedPilot(g,'ignazio',238,232,69))canonical(g,'ignazio',238,213,1,0,false,rig.ignazio.height*48);
  poly(g,'#3e3356',[[61,201],[144,197],[164,243],[132,273],[78,255]],'#856594',2);
  poly(g,'#3e3356',[[212,197],[285,196],[314,239],[273,267],[216,257]],'#856594',2);
  rect(g,'#aa7092',75,208,63,3);rect(g,'#aa7092',223,208,66,3);
@@ -276,7 +261,7 @@ function town(g,p,t,face,moving,backward=false,landing=null){
  }
  if(landing===null){
   overhead(g,'ignazio',p.x-face*12,p.y+9,t,face,moving,1.2);
-  overhead(g,'evy',p.x,p.y,t,face,moving,1.30);
+  overhead(g,'evy',p.x,p.y,t,face,moving,1.2*rig.evy.height/rig.ignazio.height);
  }else{
   const v=ease(landing/2.36),lx=places.port.x,ly=places.port.y;
   ellipse(g,'#100c2eab',lx,ly,12+v*18,4+v*6);
@@ -306,8 +291,8 @@ function shop(g,t,p,lineNo,exit=false){
   if(warm)line(g,'#ffc393',[[165,149],[174,159],[166,168],[181,178],[170,189]],1);
   g.restore();
  }
- canonical(g,'evy',p.x,316,exit?-1:1,t,!session||exit,79);
- canonical(g,'ignazio',p.x-27,324,exit?-1:1,t,!session||exit,75);
+ canonical(g,'evy',p.x,316,exit?-1:1,t,!session||exit,rig.evy.height*49);
+ canonical(g,'ignazio',p.x-27,324,exit?-1:1,t,!session||exit,rig.ignazio.height*49);
  heading(g,'LA BOTTEGA DELL’ESPERTO',exit?'L’uscita dà sulla via di Lùdubo':'Intarsi, orologi e pietre di altri mondi');
 }
 function portalRoom(g,t,p,stage,lineNo){
@@ -321,7 +306,7 @@ function portalRoom(g,t,p,stage,lineNo){
    g.globalAlpha=.7*(1-v);txt(g,j%2?'♫':'♪',x,y,11,'#daaeff');g.globalAlpha=1;
   }
  }
- if(stage!=='pull'||t<1.95)canonical(g,'evy',seatX,seatY,1,t,false,72);
+ if(stage!=='pull'||t<1.95)canonical(g,'evy',seatX,seatY,1,t,false,rig.evy.height*49);
  if(stage!=='pull'||t<1.95){rect(g,'#342244',seatX-11,seatY-19,29,10);for(let j=0;j<9;j++)rect(g,j%2?'#a992cd':'#d5b1e1',seatX-10+j*3,seatY-19,1,5);}
  let knobX=242,knobY=stage==='music'||stage==='pull'?mix(288,199,ease(t*.68)):288;
  if(stage==='knob')ring(g,knobX,knobY+11,t);
@@ -340,16 +325,16 @@ function portalRoom(g,t,p,stage,lineNo){
   poly(g,'#b5b0b0',[[193,258],[261,214],[306,241],[301,275],[195,275]]);
   g.restore();
  }
- canonical(g,'ignazio',p.x,p.y,1,t,stage==='knob'&&p.moving,77*(stage==='pull'?1-.57*ease(t*.49):1));
+ canonical(g,'ignazio',p.x,p.y,1,t,stage==='knob'&&p.moving,rig.ignazio.height*49*(stage==='pull'?1-.57*ease(t*.49):1));
  heading(g,'TANA DI EVY','Il Pomello e la porta');
 }
 function takeoff(g,t,r){
  if(!r&&t>1.8){
-  dock(g,t,false,true);const q=ease((t-1.80)/1.22), x=mix(222,348,q),y=mix(269,148,q);
-  ellipse(g,'#17152b75',mix(221,331,q),mix(327,202,q),mix(127,12,q),mix(20,3,q));
-  const trail=g.createLinearGradient(x-132,y+50,x,y-2);trail.addColorStop(0,'#56bfe000');trail.addColorStop(.75,'#95bbec78');trail.addColorStop(1,'#ddffff');
-  poly(g,trail,[[x-114,y+62],[x-87,y+46],[x+30,y+23],[x+18,y+37],[x-105,y+72]]);
-  vessel(g,x,y,mix(265,52,q),2);heading(g,'SPACE HARBOR','Decollo');
+  dock(g,t,false,true);const q=ease((t-1.80)/1.22), x=mix(221,90,q),y=mix(257,145,q);
+  ellipse(g,'#17152b75',mix(221,94,q),mix(327,202,q),mix(127,12,q),mix(20,3,q));
+  const trail=g.createLinearGradient(x+132,y+50,x,y-2);trail.addColorStop(0,'#56bfe000');trail.addColorStop(.75,'#95bbec78');trail.addColorStop(1,'#ddffff');
+  poly(g,trail,[[x+114,y+62],[x+87,y+46],[x+27,y+14],[x+18,y+27],[x+105,y+72]]);
+  vessel(g,x,y,mix(270,52,q),0);heading(g,'SPACE HARBOR','Decollo');
  }else{
   cockpit(g,t,r);
   if(t>.8){g.globalAlpha=.28*ease((t-.8)/.65);poly(g,'#a8ebff',[[60,98],[304,98],[356,244],[0,244]]);g.globalAlpha=1;}
@@ -362,6 +347,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
  const hall=(kind==='outbound'||kind==='home')?createStationHall(kind==='home',{reduced,onDialogue}):null;
  let stage=kind==='outbound'||kind==='home'?kind==='outbound'?'hall-entry':'landing':kind==='ludubo'?'landing-city':'room', age=0,t=0,finished=false,progress=0,face=-1,moving=false,lineNo=0,readyDelay=0,backward=false,event=false,knobGot=false;
  const p={x:kind==='ludubo'?places.port.x:101,y:kind==='ludubo'?places.port.y:296,moving:false};
+ let dockEvyX=80,dockEvyMoving=false,boardFrom=null,hatchCues=new Set();
  const set=s=>{stage=s;age=0;lineNo=0;readyDelay=.15;};
  const done=()=>{if(finished)return;finished=true;onFinish();};
  const signal=name=>{if(!event){event=true;onEvent(name);}};
@@ -376,13 +362,26 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
    if(stage.startsWith('hall')){
     hall.tick(dt,{x:dx,y:-dy,aPressed:act});
     stage=hall.state.stage;
-    if(hall.state.finished){if(kind==='home')done();else{p.x=65;set('hangar');}}
+    if(hall.state.finished){if(kind==='home')done();else{p.x=65;set('hangar-entry');}}
     return;
    }
+   if(stage==='hangar-entry'){if(age>1.41)set('hangar');return;}
    if(stage==='hangar'){
-    p.x=clamp(p.x+dx*dt*103,48,158);
-    if(act&&p.x>=134)set('board');
-   }else if(stage==='board'){if(age>5.75)set('cockpit');}
+    const x0=p.x;p.x=clamp(p.x+dx*dt*103,48,158);p.moving=Math.abs(p.x-x0)>.02;
+    const dest=p.x>89?91:80, ex0=dockEvyX;
+    dockEvyX+=clamp(dest-dockEvyX,-48*dt,48*dt);
+    dockEvyMoving=Math.abs(dockEvyX-ex0)>.05;
+    if(act&&p.x>=134){
+     boardFrom={evy:dockEvyX,ignazio:p.x-42};
+     hatchCues=new Set();
+     set('board');
+    }
+   }else if(stage==='board'){
+    for(const [key,at] of [['hatch-unlatch',.19],['hatch-open',.83],['hatch-lock',BOARD.closeEnd]]){
+     if(age>=at&&!hatchCues.has(key)){hatchCues.add(key);onEvent(key);}
+    }
+    if(age>BOARD.end)set('cockpit');
+   }
    else if(stage==='cockpit'){if(age>.33)signal('ignition');if(age>3.05)done();}
    return;
   }
@@ -425,7 +424,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
  function draw(g,width=W,height=H){
   if(hall&&stage.startsWith('hall')){
    g.save();
-   hall.draw(g,width,height,(ctx,a,x,y,h)=>canonical(ctx,a.kind,x,y,1,a.walk,a.moving,h,0,a.face,1/.095),
+   hall.draw(g,width,height,(ctx,a,x,y,h,w)=>canonical(ctx,a.kind,x,y,1,a.walk,a.moving,h,0,a.face,1/.095,w),
     (ctx,x,y,t,k,h)=>npc(ctx,x,y,t,k,1,h));
    g.restore();
    return;
@@ -434,15 +433,33 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   g.translate((width-W*scale)*.5,(height-H*scale)*.5);g.scale(scale,scale);g.imageSmoothingEnabled=false;
   if(kind==='outbound'||kind==='home'){
    if(stage==='landing'){dock(g,age,true);heading(g,'SPACE HARBOR','Rientro alla stazione');caption(g,'Evy','Siamo a casa.','');}
-   else if(stage==='hangar'||stage==='board'){
-    dock(g,age);heading(g,'SPACE HARBOR','Piattaforma d’imbarco');
-    if(stage==='hangar'){canonical(g,'ignazio',p.x-18,336,face,t,moving,80);canonical(g,'evy',Math.min(p.x+15,162),319,face,t,moving,73);ring(g,159,324,t);caption(g,'Evy','Alla nave. Dobbiamo raggiungere l’Esperto.','A   SALI A BORDO');}
+   else if(stage==='hangar-entry'||stage==='hangar'||stage==='board'){
+    dock(g,age,false,stage==='board');heading(g,'SPACE HARBOR','Piattaforma d’imbarco');
+    if(stage==='hangar-entry'||stage==='hangar'){
+     const visible=stage==='hangar-entry';
+     const iz=visible?mix(-39,23,ease((age-.30)/.96)):p.x-42;
+     const ev=visible?mix(-37,80,ease(age/1.03)):dockEvyX;
+     const drawRig=(who,x,y,step,moves)=>canonical(g,who,x,y,visible?1:face,step,moves,rig[who].height*43,0,null,1/.095,rig[who].width*43);
+     g.save();g.beginPath();g.rect(25,94,335,327);g.clip();
+     drawRig('evy',ev,327,visible?age:t,visible?age<1.03:dockEvyMoving);
+     drawRig('ignazio',iz,340,visible?Math.max(0,age-.30):t,visible?age>.30&&age<1.26:p.moving);
+     g.restore();
+     // Near wall / hatch casing visibly covers the crossing cels.
+     poly(g,'#272139',[[0,101],[25,112],[25,357],[0,377]],'#745774',1.2);
+     line(g,'#698fa6',[[23,119],[23,349]],2);
+     if(!visible){ring(g,112,340,t);caption(g,'Evy','Alla nave. Dobbiamo raggiungere l’Esperto.','A   SALI A BORDO');}
+    }
     else{
-     boarding(g,'evy',age);if(age>2.13)boarding(g,'ignazio',age-2.13);else canonical(g,'ignazio',91,333,1,0,false,73);
-     const lid=ease((age-4.45)/.79);
-     poly(g,'#513f62',[[145,226],[171,219],[225,227],[222,238],[170,236]],'#927d9e',2);
-     if(lid){g.globalAlpha=.6+lid*.4;poly(g,'#678ead',[[145,226],[164,207+17*(1-lid)],[204,202+19*(1-lid)],[225,228]],'#bfaede',2);g.globalAlpha=1;}
-     caption(g,'Imbarco',lid? 'Portellone chiuso.':'Preparazione al decollo…','');
+     ellipse(g,'#0d0e1fc0',214,328,124,20);
+     if(!paintBoardShip(g,age))vessel(g,221,257,270,0);
+     if(age<BOARD.closeEnd){
+      // Pilot goes down first, in back; the passenger reaches the sill from
+      // the apron. Redraw only the ship's own canopy above the characters.
+      drawEmbarkActor(g,'evy',age,canonical,boardFrom?.evy);
+      drawEmbarkActor(g,'ignazio',age,canonical,boardFrom?.ignazio);
+      paintHatchOccluder(g,age);
+     }
+     if(boardTiming(age).locked)caption(g,'Imbarco','Portellone chiuso.','');
     }
    }else takeoff(g,age);  
   }else if(kind==='ludubo'){
@@ -464,7 +481,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
    else if(stage==='music')caption(g,'Evy',age<4.4?'… quasi. No, questa nota era un’altra.':'Il Pomello si muove. La porta è di nuovo qui.',age<4.4?'':'A   TIRA');
    else if(stage==='pull'){
     if(age>1.95){
-     g.save();const ev=ease((age-1.95)/1.55),xx=mix(94,246,ev),yy=mix(279,191,ev);g.globalAlpha=1-.78*ease((age-3.17)/.60);canonical(g,'evy',xx,yy,1,t,false,mix(71,29,ev));poly(g,'#bc75c5',[[xx-8,yy-35],[xx+4,yy-38],[xx+13,yy-32],[xx+2,yy-28]],'#f7b5e8');line(g,'#eab8f2',[[xx+1,yy-31],[xx+11,yy-35]],1);g.restore();
+     g.save();const ev=ease((age-1.95)/1.55),xx=mix(94,246,ev),yy=mix(279,191,ev);g.globalAlpha=1-.78*ease((age-3.17)/.60);canonical(g,'evy',xx,yy,1,t,false,rig.evy.height*49*mix(1,.40,ev));poly(g,'#bc75c5',[[xx-8,yy-35],[xx+4,yy-38],[xx+13,yy-32],[xx+2,yy-28]],'#f7b5e8');line(g,'#eab8f2',[[xx+1,yy-31],[xx+11,yy-35]],1);g.restore();
      if(age>3.63){g.globalAlpha=ease((age-3.63)/1.03);rect(g,'#130d25',0,0,W,H);g.globalAlpha=1;txt(g,'TWINVERSE',180,214,23,'#f3d8ee','center');}
     }
     caption(g,age<1.9?'Ignazio':'Evy',age<1.9?'Funziona!':'Funziona troppo!','');
@@ -472,5 +489,5 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   }
   g.restore();
  }
- return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,x:stage.startsWith('hall')?hall.state.p.x:p.x,y:stage.startsWith('hall')?hall.state.p.z:p.y,progress,line:lineNo,backward,knobGot,finished,hall:hall&&stage.startsWith('hall')?hall.state:null};}};
+ return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,x:stage.startsWith('hall')?hall.state.p.x:p.x,y:stage.startsWith('hall')?hall.state.p.z:p.y,progress,line:lineNo,backward,knobGot,finished,boarding:stage==='board'?{hatch:boardTiming(age),actors:boardingActors(age)}:null,hall:hall&&stage.startsWith('hall')?hall.state:null};}};
 }

@@ -83,6 +83,12 @@ export async function adaptDemo6Bundle(originalText) {
   s=patchCorridor(s,replaceOnce);
   s=replaceOnce(s,'this.camera.position.set(this.currentCamPos.x+s,this.currentCamPos.y+c,this.currentCamPos.z)','this.camera.position.set(this.currentCamPos.x+(e.fixedDuelCamera?0:s),this.currentCamPos.y+(e.fixedDuelCamera?0:c),this.currentCamPos.z)');
   s=replaceOnce(s,'let i=e===`Ignazio`?this.ignazioExternalSheet:this.evyExternalSheet;return Y$.updateDynamicTexture(e,t,n,r,i)','let i=e===`Ignazio`?this.ignazioExternalSheet:this.evyExternalSheet;if(e===`Evy`){this.__evyArcadeApplied=window.__twinVerseEvyArcade.render(this,M,e,n,t);if(this.__evyArcadeApplied)return `evy-arcade-r1`;}if(e===`Ignazio`){this.__ignArcadeApplied=window.__twinVerseEvyArcade.render(this,M,e,n,t)||window.__twinVerseIgnazioArcade.render(this,M,n,t);if(this.__ignArcadeApplied)return `arcade-r1`;}return Y$.updateDynamicTexture(e,t,n,r,i)');
+  // During the hand-off, retain complete sprites beyond the threshold.
+  // The actual airlock jamb and wall perform occlusion instead of disabling the sprites at the door plane.
+  s=replaceOnce(s,'let x=e.levelId===2||e.ignazio.x>I$.doorX+.08','let x=e.levelId===2||(e.beat===24||e.beat===25)||e.ignazio.x>I$.doorX+.08');
+  s=replaceOnce(s,'let w=e.levelId===2||e.evy.x>I$.doorX+.08','let w=e.levelId===2||(e.beat===24||e.beat===25)||e.evy.x>I$.doorX+.08');
+  s=replaceOnce(s,'this.ignazio.x<=I$.doorX+.15&&(this.beat=25,this.phaseTimer=0,this.doorTargetOpen=!1,this.audio.playDoorSlide(!1))','Math.max(this.evy.x,this.ignazio.x)<=I$.doorX-1.42&&(this.beat=25,this.phaseTimer=0)');
+  s=replaceOnce(s,'this.beat===25&&(this.doorOpenRatio<=.08||this.phaseTimer>=.85)&&(this.doorOpenRatio=0,this.demoCompleted=!0)','this.beat===25&&this.phaseTimer>=.12&&(this.demoCompleted=!0)');
   s=replaceOnce(s,'this.ignazioPlane.scaling.x=e.ignazio.facing===`right`?1:-1','this.ignazioPlane.scaling.x=this.__ignArcadeApplied?(this.__ignArcadeScale??1):(e.ignazio.facing===`right`?1:-1)');
   s=replaceOnce(s,'this.ignazio.attackTimer=e?.34:.29,this.ignazio.attackHasHit','this.ignazio.arcadeStrike=e?`special`:[`punch`,`low-punch`,`kick`][this.comboStep%3],this.ignazio.attackTimer=e?.34:.29,this.ignazio.attackHasHit');
   s=replaceOnce(s,'moveDir:this.ignazio.moveDir,anim:this.ignazio.anim','moveDir:this.ignazio.moveDir,arcadeStrike:this.ignazio.arcadeStrike,arcadeGrapple:this.ignazio.arcadeGrapple,anim:this.ignazio.anim');

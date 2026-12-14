@@ -29,8 +29,8 @@ import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r42';
 import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
-import {loadEngine} from './engine.mjs?v=r73';
-import {createNightRoute,nightById} from './night-route.mjs?v=r78-ay';
+import {loadEngine} from './engine.mjs?v=r79';
+import {createNightRoute,nightById} from './night-route.mjs?v=r80';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r70';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
@@ -425,11 +425,11 @@ async function run(){
  night=createNightRoute({screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
   onStage(entry){hallCaptionVisible=false;paintNightControls(entry);markIndex(entry.id);},
   onEnd(){const done=$('finish');done.querySelector('h2').textContent='Dall’altra parte';done.querySelector('p').textContent='Il viaggio di Evy e Ignazio continua.';done.hidden=false;},
-  onEvent(type){if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='shot')fxCafe('shot');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
+  onEvent(type){if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='hatch-unlatch')fxCafe('phone');else if(type==='hatch-open')fxCafe('impact');else if(type==='hatch-lock')fxCafe('rumble');else if(type==='shot')fxCafe('shot');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
   onInputMode(entry,stage,beat){
    if(entry.mode==='flight')return;
    if(hallCaptionVisible&&!beat?.hall?.hurry){hallCaptionVisible=false;caption.hidden=true;captionUntil=0;}
-   const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross'].includes(stage);
+   const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross','hangar-entry'].includes(stage);
    const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
    act.setAttribute('aria-disabled',String(!actionOK));dpad.setAttribute('aria-disabled',String(!moveOK));
    const go=beat?.hall?.go;if(go)display.go(go.x,go.y);else display.hideGo();

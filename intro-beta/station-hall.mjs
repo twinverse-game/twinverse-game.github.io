@@ -1,3 +1,4 @@
+import {DEMO6_ACTOR_SCALE as rig} from './demo6-actor-scale.mjs';
 import {INDOOR_EXPLORE as lens,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -37,8 +38,8 @@ const path=[
 ];
 export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}}={}){
  const entry=reverse?harbor:home,goal=reverse?home:harbor;
- const p=actor('ignazio',entry.x+.25,entry.z-entry.s*(-.46));
- const e=actor('evy',entry.x-.22,entry.z-entry.s*(-.30));
+ const p=actor('ignazio',entry.x+2.06,entry.z+entry.s*.32);
+ const e=actor('evy',entry.x+1.86,entry.z+entry.s*.36);
  const route=reverse?[...path.slice(0,5).reverse(),point(home.x-.65,bend(home.x)-.30),point(home.x-.64,home.z+.93)]:path;
  const toward=reverse?1:-1;let age=0,t=0,stage='hall-entry',i=0,doorOpen=0,ready=false,near=0,finished=false,encouraged=false,atDoor=false,hurryUntil=0;
  const cam={x:entry.x-.55,z:bend(entry.x)*.84+.16};
@@ -47,11 +48,13 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
   t+=dt;age+=dt;
   if(stage==='hall-entry'){
    const midZ=bend(entry.x)+(reverse ? .43 : .06);
-   for(const [a,delay,adj] of [[e,.25,-.28],[p,.70,.25]]){
-    const step=ease((age-delay)/.80),turn=ease((age-delay-.68)/.60);
-    pose(a,entry.x+adj+toward*(a===e?1.90:.95)*turn,lerp(entry.z+entry.s*.44,midZ+(a===e?.16:-.12),step),dt);
+   for(const [a,delay,adj] of [[e,0,-.24],[p,.41,.25]]){
+    const slip=ease((age-delay)/.61),step=ease((age-delay-.24)/.78),turn=ease((age-delay-.83)/.61);
+    const x=entry.x+lerp(a===e?1.86:2.06,adj,slip)+toward*(a===e?1.95:.98)*turn;
+    const z=lerp(entry.z+entry.s*(a===e?.36:.32),midZ+(a===e?.13:-.09),step);
+    pose(a,x,z,dt);
    }
-   if(age>1.99){stage='hall';age=0;}
+   if(age>1.94){stage='hall';age=0;}
   }else if(stage==='hall'){
    const dx=input.x||0,dz=input.y||0,len=Math.max(1,Math.hypot(dx,dz)),speed=INDOOR_WALK_SPEED*dt/len;
    move(p,dx*speed,dz*speed,dt);
@@ -78,17 +81,19 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
    }
    doorOpen=clamp(doorOpen+dt*(passing?1.85:-1.6),0,1);
    ready=passing&&doorOpen>=.92;
-   if(input.aPressed&&ready){stage='hall-cross';age=0;ready=false;}
+   if(input.aPressed&&ready){stage='hall-cross';age=0;ready=false;p.from={x:p.x,z:p.z};e.from={x:e.x,z:e.z};}
   }else{
-   const pass=goal.z+goal.s*.52;
-   for(const a of [e,p]){
-    const target=point(goal.x+(a===e?-.27:.25),pass),d=dist(a,target),n=d>0?Math.min(d,dt*(a===e?4:3.35))/d:0;
-    pose(a,a.x+(target.x-a.x)*n,a.z+(target.z-a.z)*n,dt);
+   for(const [a,delay,sign] of [[e,0,1],[p,.34,-1]]){
+    const local=age-delay,alignment=ease(local/.40),step=ease((local-.25)/.86),turn=ease((local-.91)/.57);
+    const x=lerp(a.from.x,goal.x+sign*.29,alignment)+2.05*turn;
+    const z=lerp(a.from.z,goal.z+goal.s*.86,step)+goal.s*.10*turn;
+    pose(a,x,z,dt);
    }
-   if(age>.88)finished=true;
+   if(age>1.85)finished=true;
   }
-  const wantX=clamp(p.x+(stage==='hall-entry'?-.46:0),X0+2.55,X1-2.67),
-        wantZ=bend(p.x)*.94+p.z*.06+.06;
+  const framing=stage==='hall-entry'?entry.x-.57:stage==='hall-cross'?goal.x:p.x;
+  const wantX=clamp(framing,X0+2.55,X1-2.67),
+        wantZ=bend(framing)*.94+(stage==='hall'?p.z*.06:0)+.06;
   const smooth=reduced?1:1-Math.exp(-7.2*dt);
   cam.x=lerp(cam.x,wantX,smooth);cam.z=lerp(cam.z,wantZ,smooth);
  }
@@ -212,7 +217,7 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
   // Opposite side of the ring: the only outer door, between real portholes.
   const xs=[-21.99,-16.13,-12.16,-8.25,-4.46,-.57,3.29];
   for(let j=0;j<xs.length;j++)if(Math.abs(xs[j]-cam.x)<9.5)windowAt(xs[j],j);
-  const entryOpen=stage==='hall-entry'?1-ease((age-1.49)/.48):0;
+  const entryOpen=stage==='hall-entry'?1-ease((age-1.54)/.38):0;
   const opening=stage==='hall-cross'?1:doorOpen;
   bulkhead(harbor,reverse?entryOpen:opening,'SPACE HARBOR');
   for(const x of [1.50,-2.91,-9.60,-13.80,-19.05]){
@@ -247,12 +252,25 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
   }
   const ordered=[p,e,...residents].sort((a,b)=>b.z-a.z);
   for(const a of ordered){
-   const [u,v]=project(a.x,0,a.z),[,head]=project(a.x,a.h??(a.kind==='evy'?1.66:1.79),a.z);
+   const human=a===p||a===e;
+   const body=rig[a.kind];
+   const [u,v]=project(a.x,0,a.z),[,head]=project(a.x,a.h??body?.height??1.52,a.z);
    if(u< -63||u>w+63)continue;
-   if(stage==='hall-entry'&&((!reverse&&a.z<entry.z-.08)||(reverse&&a.z>entry.z+.08))&&(a===p||a===e))continue;
-   if(stage==='hall-cross'&&(a===p||a===e)&&(a.z-goal.z)*goal.s>.12)continue;
-   if(a===p||a===e)paint(g,a,u,v,v-head);
-   else paintNpc(g,u,v,t,a.kind,v-head);
+   if(human){
+    // Once beyond the wall, paint only the part that is visible through
+    // the opening. The actor keeps walking laterally behind the jamb.
+    const aperture=stage==='hall-entry'?entry:stage==='hall-cross'?goal:null;
+    const beyond=aperture&&(a.z-aperture.z)*aperture.s>.005;
+    g.save();
+    if(beyond){
+     const x=aperture.x,z=aperture.z,l=x-1.08,r=x+1.08;
+     polygon(null,[project(l,.012,z),project(r,.012,z),project(r,2.81,z),project(l,2.81,z)]);
+     g.clip();
+    }
+    const width=body.width*focal/project(a.x,body.height*.5,a.z)[2];
+    paint(g,a,u,v,v-head,width);
+    g.restore();
+   }else paintNpc(g,u,v,t,a.kind,v-head);
   }
   // The door's frame overlays the actors' feet at the actual near threshold.
   if(Math.abs(home.x-cam.x)<7.5&&(stage==='hall-entry'||(reverse&&stage==='hall-cross')))

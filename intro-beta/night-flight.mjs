@@ -21,7 +21,7 @@ const introAi=[
  [3.0,'Ignazio','Credo proprio di essere entrato nel mio libro.'],
  [1.9,'Evy','Un libro? Cos’è?'],
  [2.5,'Ignazio','È dove scrivi una storia.'],
- [4.0,'Evy','So cos’è una storia. Le leggo tutti i giorni sul mio zacchi.'],
+ [4.0,'Evy','So cos’è una storia. Le leggo tutti i giorni sul mio ZaKi.'],
  [3.4,'Evy','Mi sa che i nostri mondi sono veramente molto distanti.'],
  [3.9,'Ignazio','Se sono così distanti, come faccio ad averti immaginata?'],
  [0.8,'Evy','Io…'],
