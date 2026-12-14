@@ -1,6 +1,6 @@
 // Post-Demo 6 route. The native director ends on its door close; no
 // standalone beta, iframe, external route, or old second level is opened.
-import {createNightGround} from './night-ground.mjs?v=r77';
+import {createNightGround} from './night-ground.mjs?v=r78';
 import {createNightFlight} from './night-flight.mjs?v=r77';
 
 export const NIGHT_STAGES = Object.freeze([
@@ -56,7 +56,7 @@ export function createNightRoute({screen,frame,onStage,onEnd,onEvent,onDialogue,
    const input={...direction,a:hold.a.size>0||pending.a,b:hold.b.size>0||pending.b,aPressed:pending.a,bPressed:pending.b};
    pending.a=pending.b=false;
    component.tick(Math.min(.05,dt),input);
-   onInputMode?.(record,component.state?.stage);
+   onInputMode?.(record,component.state?.stage,component.state);
    if(pulse>0){pulse=Math.max(0,pulse-dt);const elapsed=.21-pulse;
     const xy=elapsed<.035?[3,-1]:elapsed<.07?[-3,1]:elapsed<.105?[2,0]:elapsed<.14?[-1,0]:[0,0];
     bezel.style.transform=`translate(${xy[0]}px,${xy[1]}px)`;

@@ -1,3 +1,4 @@
+import {createStationHall} from './station-hall.mjs?v=r78';
 /* Night chapters after the Demo 6 duel: same screen, authored 2D game scenes. */
 const W=360,H=420;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -78,11 +79,11 @@ function back(g,key,dx=0,dy=51,dw=360,dh=289,sx=0,sy=0,sw=null,sh=null){
  else{const c=key==='shop'?'#4f2825':key==='city'?'#321d51':'#2b3553';rect(g,c,dx,dy,dw,dh);for(let j=0;j<12;j++)rect(g,'#161a2b',dx+j*dw/12,dy,1,dh);}
 }
 function textureBase(g,col='#121322'){rect(g,col,0,0,W,H);}
-function canonical(g,who,x,y,face,t,moving=true,h=71,dy=0){
+function canonical(g,who,x,y,face,t,moving=true,h=71,dy=0,dirOverride=null,walkRate=9){
  if(who!=='ignazio'&&who!=='evy')return;
  const i=sheets[who][moving?1:0], cw=215,ch=who==='evy'?373:350;
- const dir=Math.abs(dy)>.5?(dy<0?0:4):(face<0?6:2);
- const k=moving?Math.floor(t*9)%6:dir, row=moving?dir:0, w=h*cw/ch;
+ const dir=dirOverride??(Math.abs(dy)>.5?(dy<0?0:4):(face<0?6:2));
+ const k=moving?Math.floor(t*walkRate)%6:dir, row=moving?dir:0, w=h*cw/ch;
  g.save();g.imageSmoothingEnabled=false;ellipse(g,'#08091499',x,y,13*h/71,4*h/71);
  if(ready(i))g.drawImage(i,k*cw,row*ch,cw,ch,x-w*.5,y-h,w,h);
  else {
@@ -92,7 +93,7 @@ function canonical(g,who,x,y,face,t,moving=true,h=71,dy=0){
  g.restore();
 }
 let figureAtlas=null;
-function authoredNPC(g,x,y,t,kind,scale){
+function authoredNPC(g,x,y,t,kind,scale,height=null){
  const ids={ptero:2,cat:3,slime:4,expert:scale>.78?1:0};
  if(ids[kind]===undefined||!ready(extras))return false;
  if(!figureAtlas){
@@ -105,7 +106,7 @@ function authoredNPC(g,x,y,t,kind,scale){
   }
   r.putImageData(pixels,0,0);figureAtlas=c;
  }
- const hero=kind==='expert', id=ids[kind], hh=hero?(scale>.78?118:104):kind==='ptero'?64:70,
+ const hero=kind==='expert', id=ids[kind], hh=height??(hero?(scale>.78?118:104):kind==='ptero'?64:70),
        ww=hh*.60, cw=figureAtlas.width/5,ch=figureAtlas.height;
  const f=hero?0:Math.sin(t*(kind==='slime'?4.4:3.2))*.85;
  ellipse(g,'#110d1b88',x,y,hero?29:13,4);
@@ -119,8 +120,9 @@ function authoredNPC(g,x,y,t,kind,scale){
  if(kind==='cat'){g.globalAlpha=.55+.25*Math.sin(t*6);rect(g,'#d7fcf8',x+5,y-43,4,3);}
  g.restore();return true;
 }
-function npc(g,x,y,t,kind,scale=1){
- if(authoredNPC(g,x,y,t,kind,scale))return;
+function npc(g,x,y,t,kind,scale=1,height=null){
+ if(authoredNPC(g,x,y,t,kind,scale,height))return;
+ if(height!==null)scale=height/70;
  g.save();g.translate(x,y);g.scale(scale,scale);
  ellipse(g,'#12101db0',0,0,18,5);
  if(kind==='ptero'){
@@ -185,24 +187,6 @@ function pureStars(g,x,y,w,h,t,speed=0){
  g.save();g.beginPath();g.rect(x,y,w,h);g.clip();rect(g,'#080e2b',x,y,w,h);for(let k=0;k<58;k++){
   const a=x+rand(k+18)*w,b=y+((rand(k+190)*h+t*speed*(.4+rand(k))))%h;rect(g,k%9?'#656da4':'#d7e7ff',a,b,k%11?1:2,k%6?1:2+speed*.11);
  }g.restore();
-}
-function corridor(g,p,t,reverse=false,m=false,face=1){
- textureBase(g);const pan=clamp(reverse?1-p/785:p/785,0,1);
- back(g,'hall',0,49,360,288,Math.round(pan*216),0,655,440);
- // Rim details, orbital debris and distant blue star are painted on the outside windows.
- g.save();g.beginPath();g.rect(89,133,229,65);g.clip();
- for(let k=0;k<9;k++){const x=96+((k*38+t*(4+rand(k)*3))%202),y=139+rand(k+82)*53;poly(g,'#918ba2',[[x-2,y+2],[x,y-2],[x+5,y-1],[x+3,y+3]],'#454064');}
- g.shadowColor='#647cff';g.shadowBlur=9;rect(g,'#baddff',268,146,3,3);rect(g,'#a9beff',266,147,7,1);rect(g,'#a9beff',269,144,1,7);g.restore();
- if(p>555){rect(g,'#121726de',242,85,106,33);rect(g,'#78cade',245,90,100,1);txt(g,'SPACE HARBOR',295,110,11,'#cbeeff','center');}
- const sx=reverse?clamp(74+p*.276,74,291):clamp(285-p*.276,72,285);
- npc(g,79-pan*51,262,t,'ptero',.64);npc(g,182-pan*72,252,t,'cat',.63);npc(g,215-pan*71,254,t,'slime',.63);
- canonical(g,'ignazio',sx,306,face,t,m,75);
- canonical(g,'evy',reverse?clamp(sx+48,61,331):clamp(sx-52,27,275),279,face,t,m,65);
- const gate=reverse?'TANA DI EVY':'SPACE HARBOR';
- if(p>677)ring(g,reverse?305:87,307,t);
- heading(g,'CORRIDOIO DELL’ANELLO',reverse?'Segui Evy verso la tana':'Segui Evy verso lo spazioporto');
- if(p>677)caption(g,'Passaggio',gate+' · La soglia è davanti a te.','A  ENTRA');
- else caption(g,'Percorso',reverse?'Segui Evy verso casa, ripercorrendo l’anello.':'Segui Evy: in fondo svolta verso la porta a destra.',reverse?'→':'←  POI ↑');
 }
 function dock(g,t,returning=false,hideShip=false){
  textureBase(g);back(g,'hangar',0,37,360,284,75,2,775,430);
@@ -373,9 +357,10 @@ function takeoff(g,t,r){
  const text=r?'L’attracco è stabile. Torniamo alla tana.':'Partenza confermata. Evy prende i comandi.';
  caption(g,'Evy',text,'');
 }
-export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{}}={}){
+export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogue=()=>{},reduced=false}={}){
  if(!['outbound','ludubo','home','portal'].includes(kind))throw new Error('Unknown TwinVerse ground scene: '+kind);
- let stage=kind==='outbound'||kind==='home'?kind==='outbound'?'hall':'landing':kind==='ludubo'?'landing-city':'room', age=0,t=0,finished=false,progress=0,face=-1,moving=false,lineNo=0,readyDelay=0,backward=false,event=false,knobGot=false;
+ const hall=(kind==='outbound'||kind==='home')?createStationHall(kind==='home',{reduced,onDialogue}):null;
+ let stage=kind==='outbound'||kind==='home'?kind==='outbound'?'hall-entry':'landing':kind==='ludubo'?'landing-city':'room', age=0,t=0,finished=false,progress=0,face=-1,moving=false,lineNo=0,readyDelay=0,backward=false,event=false,knobGot=false;
  const p={x:kind==='ludubo'?places.port.x:101,y:kind==='ludubo'?places.port.y:296,moving:false};
  const set=s=>{stage=s;age=0;lineNo=0;readyDelay=.15;};
  const done=()=>{if(finished)return;finished=true;onFinish();};
@@ -387,12 +372,11 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{}}={}){
   p.moving=moving=Math.abs(dx)+Math.abs(dy)>.15;
   if(Math.abs(dx)>.18)face=dx<0?-1:1;
   if(kind==='outbound'||kind==='home'){
-   if(stage==='landing'){if(age>3.2)set('hall');return;}
-   if(stage==='hall'){
-    const forward=kind==='home'?dx:-dx;
-    const along=progress>635&&Math.abs(dy)>.28?-dy:forward;
-    progress=clamp(progress+along*dt*154,0,785);
-    if(progress>=722&&act){if(kind==='home')done();else{p.x=65;set('hangar');}}
+   if(stage==='landing'){if(age>3.2)set('hall-entry');return;}
+   if(stage.startsWith('hall')){
+    hall.tick(dt,{x:dx,y:-dy,aPressed:act});
+    stage=hall.state.stage;
+    if(hall.state.finished){if(kind==='home')done();else{p.x=65;set('hangar');}}
     return;
    }
    if(stage==='hangar'){
@@ -439,11 +423,17 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{}}={}){
   }
  }
  function draw(g,width=W,height=H){
+  if(hall&&stage.startsWith('hall')){
+   g.save();
+   hall.draw(g,width,height,(ctx,a,x,y,h)=>canonical(ctx,a.kind,x,y,1,a.walk,a.moving,h,0,a.face,1/.095),
+    (ctx,x,y,t,k,h)=>npc(ctx,x,y,t,k,1,h));
+   g.restore();
+   return;
+  }
   const scale=Math.min(width/W,height/H);g.save();rect(g,'#0a0b17',0,0,width,height);
   g.translate((width-W*scale)*.5,(height-H*scale)*.5);g.scale(scale,scale);g.imageSmoothingEnabled=false;
   if(kind==='outbound'||kind==='home'){
-   if(stage==='hall')corridor(g,progress,t,kind==='home',moving,face);
-   else if(stage==='landing'){dock(g,age,true);heading(g,'SPACE HARBOR','Rientro alla stazione');caption(g,'Evy','Siamo a casa.','');}
+   if(stage==='landing'){dock(g,age,true);heading(g,'SPACE HARBOR','Rientro alla stazione');caption(g,'Evy','Siamo a casa.','');}
    else if(stage==='hangar'||stage==='board'){
     dock(g,age);heading(g,'SPACE HARBOR','Piattaforma d’imbarco');
     if(stage==='hangar'){canonical(g,'ignazio',p.x-18,336,face,t,moving,80);canonical(g,'evy',Math.min(p.x+15,162),319,face,t,moving,73);ring(g,159,324,t);caption(g,'Evy','Alla nave. Dobbiamo raggiungere l’Esperto.','A   SALI A BORDO');}
@@ -482,5 +472,5 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{}}={}){
   }
   g.restore();
  }
- return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,x:p.x,y:p.y,progress,line:lineNo,backward,knobGot,finished};}};
+ return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,x:stage.startsWith('hall')?hall.state.p.x:p.x,y:stage.startsWith('hall')?hall.state.p.z:p.y,progress,line:lineNo,backward,knobGot,finished,hall:hall&&stage.startsWith('hall')?hall.state:null};}};
 }

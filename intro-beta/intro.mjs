@@ -30,7 +30,8 @@ import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
 import {loadEngine} from './engine.mjs?v=r73';
-import {createNightRoute,nightById} from './night-route.mjs?v=r77';
+import {createNightRoute,nightById} from './night-route.mjs?v=r78';
+import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r70';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
 import {createApartment} from './apartment.mjs?v=r52';
@@ -420,17 +421,26 @@ async function run(){
  resetFleet();pos={...room.spawn};
  setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
+ let hallCaptionVisible=false;
  night=createNightRoute({screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
-  onStage(entry){paintNightControls(entry);markIndex(entry.id);},
+  onStage(entry){hallCaptionVisible=false;paintNightControls(entry);markIndex(entry.id);},
   onEnd(){const done=$('finish');done.querySelector('h2').textContent='Dall’altra parte';done.querySelector('p').textContent='Il viaggio di Evy e Ignazio continua.';done.hidden=false;},
   onEvent(type){if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='shot')fxCafe('shot');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
-  onInputMode(entry,stage){
+  onInputMode(entry,stage,beat){
    if(entry.mode==='flight')return;
-   const locked=['landing','landing-city','board','cockpit','exit','departure','pull'].includes(stage);
-   const actionOK=!locked,moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
+   if(hallCaptionVisible&&!beat?.hall?.hurry){hallCaptionVisible=false;caption.hidden=true;captionUntil=0;}
+   const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross'].includes(stage);
+   const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
    act.setAttribute('aria-disabled',String(!actionOK));dpad.setAttribute('aria-disabled',String(!moveOK));
+   const go=beat?.hall?.go;if(go)display.go(go.x,go.y);else display.hideGo();
   },
-  onDialogue(speaker,text){if(text&&speaker){paper.append(speaker,text);if(!muted)voice.speak({name:speaker},text);}}
+  onDialogue(speaker,text){
+   if(!text||!speaker)return;
+   if(speaker==='Evy'&&night?.state?.kind==='outbound'&&night.state.beat.stage==='hall'){
+    hallCaptionVisible=true;
+    say(text,Infinity,evySpeaker);
+   }else{paper.append(speaker,text);if(!muted)voice.speak({name:speaker},text);}
+  }
  
  });
  continuation=createDemo6Continuation({B,engine,canvas,audioContext:()=>sound.c,onHud:continuationHud,onFail:continuationFailed,isPaused:()=>paused,isMuted:()=>muted,axes,prefersReduced:minimal});
@@ -561,7 +571,6 @@ function freeze(dt){
 }
 // Optics from Demo 6's controllable INDOOR_EXPLORE camera, not its duel
 // or scripted shots. Bedroom width only changes the tracking center.
-const INDOOR_EXPLORE=Object.freeze({height:3.58,targetY:1.24,setback:8.45,fov:.9});
 function roomCameraCenter(p,aspect){
  const follow=lerp(.88,.56,clamp((aspect-.68)/.65,0,1));
  return {x:clamp(p.x*follow,-3.6,3.6),z:clamp(p.z*.38+.42,-1.4,1.8)};
@@ -1490,7 +1499,7 @@ function officeFrame(dt){
  if(!crossing&&$('modal').hidden){
   const a=axes(),v=Math.hypot(a.x,a.y);
   if(v>.01){
-   const speed=3.45*Math.min(1,v)*dt,dx=a.x/v,dz=a.y/v;
+   const speed=INDOOR_WALK_SPEED*Math.min(1,v)*dt,dx=a.x/v,dz=a.y/v;
    const before={...pos},x=pos.x+dx*speed,z=pos.z+dz*speed;
    if(canStand(x,pos.z,office))pos.x=x;if(canStand(pos.x,z,office))pos.z=z;
    walking=distance(pos,before)>.001;if(walking)heading={x:dx,z:dz};
