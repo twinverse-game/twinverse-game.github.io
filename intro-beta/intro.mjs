@@ -30,7 +30,7 @@ import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
 import {loadEngine} from './engine.mjs?v=r92';
-import {createNightRoute,nightById} from './night-route.mjs?v=r92';
+import {createNightRoute,nightById} from './night-route.mjs?v=r93';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
