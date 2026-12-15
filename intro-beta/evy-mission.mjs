@@ -1,9 +1,9 @@
 import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r73';
 import {makeMissionArt} from './evy-mission-art.mjs?v=r73';
-import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r48';
+import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r92';
 import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r73';
 import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';
-import {arenaStats,hitDamage} from './evy-balance.mjs?v=r59';
+import {arenaStats,hitDamage} from './evy-balance.mjs?v=r92';
 import {arenaDebris,stepArenaDebris} from './evy-debris.mjs?v=r46';
 import {PORT_DOOR,PORT_DOOR_REACH} from './evy-port-interaction.mjs?v=r73';
 export {PORT_DOOR};
@@ -21,20 +21,26 @@ export const cast=Object.freeze([
 export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rng=Math.random}={}){
  let state;
  const fresh=(stage='writing')=>({stage,t:0,stageTime:0,beat:'room',p:{x:55,y:26,face:1,hp:arenaStats.evy.resistance,max:arenaStats.evy.resistance,strength:arenaStats.evy.strength,lives:3,attack:null,hit:0,ko:0,guard:0,dash:0,dodge:0,lastBack:-3,wasBack:false,combo:0,moving:false,held:null},enemies:cast.map((e,i)=>({...e,max:e.hp,tell:0,wait:1.55+i*.43,down:0,lift:0,hit:0,strike:0,armed:true,variant:0,n:0,stagger:0,face:-1,moving:false})),turn:0,projectiles:[],shots:[],wave:0,score:0,cd:0,started:false,typing:0,timer:0,fragment:{x:235,y:20},berth:{x:275,y:23},loot:[],alliedShots:[],fragmentTaken:['flight','launch','arrive','port','office','deal','escape','warp','lair','reprise','demo6','safe'].includes(stage),firstStrike:false,freeze:0,impact:null,input:null,flight:null,debris:arenaDebris(),bunker:makeBunker(stage),knobTaken:false});
+ const TRIO_HP_SCALE=3;
+ function beginTrio(s){
+  if(s.trioHealth)return;
+  s.trioHealth=true;
+  for(const e of s.enemies){e.hp*=TRIO_HP_SCALE;e.max*=TRIO_HP_SCALE;}
+ }
  const stationPosition=(s,stage)=>{
   if(stage==='port'){s.p.x=68;s.p.y=14;s.p.face=1;}
   if(stage==='office'){s.p.x=45;s.p.y=157;s.p.face=1;s.bunker=makeBunker(stage);}
   if(stage==='safe'){s.p.x=49;s.p.y=166;s.p.face=1;}
  };
- const reset=(stage='writing')=>{state=fresh(stage);stationPosition(state,stage);if(stage==='escape'){state.p.x=BUNKER.desk.x;state.p.y=119;state.fragmentTaken=false;}if(stage==='flight')resetFlight(state);if(stage==='fight')addArenaGear(state);mode(stage);return state;};
+ const reset=(stage='writing')=>{state=fresh(stage);stationPosition(state,stage);if(stage==='escape'){state.p.x=BUNKER.desk.x;state.p.y=119;state.fragmentTaken=false;}if(stage==='flight')resetFlight(state);if(stage==='fight'){beginTrio(state);addArenaGear(state);}mode(stage);return state;};
  function addArenaGear(s){
   for(const [id,x,y] of [['shard',166,8],['rod',114,44]])if(!s.loot.some(q=>q.id===id))s.loot.push({id,owner:null,uses:alienGear[id].uses,x,y,status:'ground',fall:0});
  }
- const switchTo=stage=>{state.stage=stage;stationPosition(state,stage);if(stage==='fight')addArenaGear(state);state.stageTime=0;state.projectiles=[];state.alliedShots=[];state.shots=[];state.cd=0;state.p.moving=false;state.p.attack=null;if(stage==='flight')resetFlight(state);mode(stage);};
- const contact=(s,e)=>{
+ const switchTo=stage=>{state.stage=stage;stationPosition(state,stage);if(stage==='fight'){beginTrio(state);addArenaGear(state);}state.stageTime=0;state.projectiles=[];state.alliedShots=[];state.shots=[];state.cd=0;state.p.moving=false;state.p.attack=null;if(stage==='flight')resetFlight(state);mode(stage);};
+ const contact=(s,e,{stagger=false}={})=>{
   if(e.id==='squid'||!e.armed)return null;
-  const roll=e.hp?'fall':'ko';e.dropRoll??={};if(e.dropRoll[roll])return null;e.dropRoll[roll]=true;
-  if(rng()>=(roll==='fall'?.36:.29))return null;
+  // A hard stagger can knock equipment loose; the first real fall always does.
+  if(stagger&&rng()>=.45)return null;
   const q=disarm(s,e);if(q){const origin=alienMuzzle(e);q.dropX=origin.x-q.x;q.dropH=Math.max(16,-origin.dy);cue('drop');}return q;
  };
  const beginAttack=(s,key)=>{
@@ -96,15 +102,25 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
  }
  function wound(s,e,n,{heavy=false,grip=false,dir=s.p.face}={}){
   if(!e.hp)return;
-  const old=e.x;e.hp=Math.max(0,e.hp-n);e.tell=0;e.strike=0;e.wait=.8;
-  e.hit=heavy?.30:.18;
-  if(grip){
-   e.down=1.19;e.throwBeat={t:0,x:old,y:e.y,dir,heroX:s.p.x,contact:false,bumps:0};
-  }else{
-   if(!e.hp||heavy&&e.stagger>=1){e.down=.73;e.stagger=0;contact(s,e);}
-   else if(heavy)e.stagger++;
-   e.x=clamp(e.x+dir*(heavy?17:6),15,305);
+  const old=e.x;e.hp=Math.max(0,e.hp-n);
+  const holding=!!e.answer&&e.hp>0&&!grip,chain=s.t-(e.lastWound??-3)<.66?(e.chain??0)+1:1;
+  e.lastWound=s.t;e.chain=chain;
+  if(!holding){
+   e.tell=0;e.strike=0;
+   // Nonlethal follow-ups keep the opponent in the fight, but cannot reset
+   // the entire wind-up interval indefinitely.
+   e.wait=Math.min(Math.max(0,e.wait),.24);
+   e.hit=heavy?.24:.12;
+   if(grip){
+    e.down=1.19;e.throwBeat={t:0,x:old,y:e.y,dir,heroX:s.p.x,contact:false,bumps:0};
+   }else{
+    if(!e.hp||heavy&&e.stagger>=1){e.down=.73;e.stagger=0;contact(s,e);}
+    else if(heavy){e.stagger++;contact(s,e,{stagger:true});}
+    e.x=clamp(e.x+dir*(heavy?17:6),15,305);
+   }
+   if(e.hp&&chain>=3&&e.down<=0){e.answer=.72;e.hit=0;e.wait=0;e.chain=0;}
   }
+  if(!e.hp){e.answer=0;e.tell=0;e.strike=0;}
   s.freeze=grip?.072:heavy?.055:.035;s.impact={x:(old+s.p.x)*.5,y:e.y,t:.24,kind:heavy?'heavy':'spark'};
   s.firstStrike=true;cue('hit');
  }
@@ -197,12 +213,15 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
   }
   for(const [i,e] of s.enemies.entries()){
    if(e.throwBeat)flightOfVictim(s,e,dt);
+   const wasDown=e.down>0;
    e.hit=Math.max(0,e.hit-dt);e.strike=Math.max(0,e.strike-dt);e.down=Math.max(0,e.down-dt);e.moving=false;
+   e.answer=Math.max(0,(e.answer??0)-dt);
+   if(wasDown&&!e.down&&e.hp){e.answer=.72;e.wait=Math.min(e.wait,.1);e.chain=0;}
    if(!e.hp||e.hit>0||e.down>0||p.ko)continue;
    const dx=p.x-e.x,dy=p.y-e.y;e.face=Math.sign(dx)||-1;
    if(e.tell>0){
     e.tell-=dt;if(e.tell<=0){
-     e.tell=0;e.strike=.30;e.wait=1.02;s.turn=(i+1)%3;const v=e.variant;e.n++;
+     e.tell=0;e.answer=0;e.strike=.30;e.wait=1.02;s.turn=(i+1)%3;const v=e.variant;e.n++;
      if(e.armed&&(e.id==='shark'&&v===0||e.id==='raptor'&&v===1)){
       const theta=Math.atan2(dy,dx);
       for(const delta of e.id==='raptor'?[-.19,.19]:[0])s.projectiles.push({...alienMuzzle(e),vx:Math.cos(theta+delta)*126,vy:Math.sin(theta+delta)*126,life:2,kind:e.id,damage:hitDamage(e.id,arenaStats[e.id].weapon)});
@@ -217,9 +236,14 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
    if(e.strike>0)continue;
    e.wait-=dt;
    if(!s.firstStrike&&s.stageTime<3.0&&e.id!=='raptor')continue;
-   const next=[0,1,2].map(n=>(s.turn+n)%3).find(n=>s.enemies[n].hp&&!s.enemies[n].down);
+   const available=[0,1,2].map(n=>(s.turn+n)%3).filter(n=>{
+    const f=s.enemies[n],dist=Math.abs(p.x-f.x),v=f.n%2;
+    const ranged=f.armed&&(f.id==='raptor'&&v===1||f.id==='shark'&&v===0);
+    return f.hp&&!f.down&&!f.hit&&!f.strike&&f.wait<=0&&dist<(ranged?118:f.id==='shark'?51:f.id==='squid'&&v===1?49:42)&&Math.abs(p.y-f.y)<20;
+   });
+   const next=available.find(n=>s.enemies[n].answer>0)??available[0];
    const v=e.n%2,far=e.armed&&(e.id==='raptor'&&v===1||e.id==='shark'&&v===0),reach=far?118:e.id==='shark'?51:e.id==='squid'&&v===1?49:42;
-   if(!s.enemies.some(e=>e.hp&&e.tell>0)&&i===next&&e.wait<=0&&Math.abs(dx)<reach&&Math.abs(dy)<20){e.variant=v;e.tell=e.wind*(v===1?.93:1);e.windMax=e.tell;cue('tell');continue;}
+   if(!s.enemies.some(e=>e.hp&&e.tell>0)&&i===next&&e.wait<=0&&Math.abs(dx)<reach&&Math.abs(dy)<20){e.variant=v;e.tell=e.wind*(v===1?.93:1);e.windMax=e.tell;if(e.answer)e.answer=e.tell+.06;cue('tell');continue;}
    const goal=far?72:e.id==='shark'?41:31;
    if(Math.abs(dx)>goal){e.x+=Math.sign(dx)*e.speed*dt;e.moving=true;}
    if(Math.abs(dy)>4){e.y+=Math.sign(dy)*e.speed*.58*dt;e.moving=true;}
@@ -237,7 +261,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
    s.debris=arenaDebris();
    if(!s.secondRound){
     const boss=s.enemies[0];s.secondRound=true;
-    Object.assign(boss,{hp:boss.max/2,revive:1.10,hit:0,stagger:0,down:0,wait:.58,tell:0,strike:0,lift:0,n:0,variant:0});
+    Object.assign(boss,{hp:boss.max/2,revive:1.10,hit:0,stagger:0,answer:0,chain:0,down:0,wait:.58,tell:0,strike:0,lift:0,n:0,variant:0});
     s.turn=0;s.firstStrike=true;s.arenaHold={kind:'rise',time:4.08};
     cue('landing');
    }else{
@@ -256,7 +280,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
   }
   const p=s.p;for(const q of s.loot)q.fall=Math.max(0,q.fall-dt);
   p.hit=Math.max(0,p.hit-dt);p.dodge=Math.max(0,p.dodge-dt);
-  if(p.ko){p.ko=Math.max(0,p.ko-dt);if(!p.ko){p.hp=arenaStats.evy.resistance;if(s.stage==='flight'){p.x=160;p.y=355;}cue('clear');}}
+  if(p.ko){p.ko=Math.max(0,p.ko-dt);if(!p.ko){p.hp=p.max;if(s.stage==='flight'){p.x=160;p.y=355;}cue('clear');}}
 
   if(s.stage==='writing'){
    const t=s.stageTime,b=writingBeat(t),lineStart=LETTER_BEATS.eyes+.27;
@@ -279,7 +303,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
   }
   else if(s.stage==='boarding')move(s,axes,dt,122,[19,299,0,50]);
   else if(s.stage==='launch'&&s.stageTime>4.35){switchTo('flight');}
-  else if(s.stage==='flight')stepFlight(s,dt,axes,{cue,hit:n=>hit(s,n),done:()=>{switchTo('arrive');cue('clear');}});
+  else if(s.stage==='flight')stepFlight(s,dt,axes,{cue,hit:n=>hit(s,n*p.max/100),done:()=>{switchTo('arrive');cue('clear');}});
   else if(s.stage==='arrive'&&s.stageTime>3.45)switchTo('port');
   else if(s.stage==='port')move(s,axes,dt,93,[33,271,0,20]);
   else if(s.stage==='office')moveBunker(s,axes,dt);

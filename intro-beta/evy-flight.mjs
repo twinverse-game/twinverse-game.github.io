@@ -14,7 +14,7 @@ const PLAN={
  rocks:{hp:16,r:14,period:0,points:60},warden:{hp:600,r:42,period:1.50,points:3000}
 };
 export function resetFlight(s,{resetLives=false}={}){
- s.p.x=160;s.p.y=355;s.p.hp=100;s.p.hit=0;s.p.ko=0;s.p.bank=0;
+ s.p.x=160;s.p.y=355;s.p.hp=s.p.max;s.p.hit=0;s.p.ko=0;s.p.bank=0;
  if(resetLives)s.p.lives=3;
  s.flight={index:0,queue:[],id:0,charge:2,pulse:0,reload:0,power:1,boost:0,parts:[],debris:[],nextDebris:1.55,scar:0,
   phase:'quiet',elapsed:0,bank:0,bossDown:0,graze:0,notice:'',noticeUntil:0,stars:0};

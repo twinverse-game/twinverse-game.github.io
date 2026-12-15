@@ -1,3 +1,4 @@
+import {DEMO6_HEALTH_SCALE} from './demo6-runtime-patches.mjs?v=r92';
 import {demo6DuelFrame} from './volta-camera.mjs?v=r68';
 /* Native Demo 6 continuation: its actual director, physics and renderer reuse
  * the Beta's WebGL engine, screen, buttons, save paper and accessibility UI. */
@@ -124,7 +125,9 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
   const justReady=stage.isReady&&!ready;
   ready=stage.isReady;
   if(tick>=.06||!hud||justReady){
-   tick=0;hud={...director.getHUDState(),knobShot:knobClosed,knobY:knobClosed?director.knobY:null,ready,loadingProgress:stage.loadingProgress,loadingLabel:stage.loadingLabel,camera:lockedDuel?{x:stage.camera.position.x,y:stage.camera.position.y,z:stage.camera.position.z,fov:stage.camera.fov}:null};
+   const snapshot=director.getHUDState();
+   const health={ignazioHpRaw:snapshot.ignazioHp,evyHpRaw:snapshot.evyHp,ignazioHp:snapshot.ignazioHp/DEMO6_HEALTH_SCALE.ignazio,evyHp:snapshot.evyHp/DEMO6_HEALTH_SCALE.evy};
+   tick=0;hud={...snapshot,...health,knobShot:knobClosed,knobY:knobClosed?director.knobY:null,ready,loadingProgress:stage.loadingProgress,loadingLabel:stage.loadingLabel,camera:lockedDuel?{x:stage.camera.position.x,y:stage.camera.position.y,z:stage.camera.position.z,fov:stage.camera.fov}:null};
    completed=Boolean(hud.demoCompleted);
    onHud(hud);
   }

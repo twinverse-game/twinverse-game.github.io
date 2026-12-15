@@ -12,6 +12,7 @@ import * as dimension from "../demo-6/assets/dimension-door-r1.js";
 import {spriteDirection,sideFacesLeft} from "../demo-6/assets/camera-facing-r1.js";
 import {makeEvyArcade} from "../demo-6/assets/evy-bedroom-r1-render.js";
 import {makeGrappleAdapter} from "../demo-6/assets/twinverse-grapple-r1-adapter.js";
+import {IGNAZIO_MAX_HP,EVY_MAX_HP} from './character-vitals.mjs?v=r92';
 const original = new URL('../demo-6/assets/index-CU2YU7Vm.js', import.meta.url);
 const atlas = suffix => new URL('../demo-6/assets/ignazio-arcade-r1-' + suffix + '.webp', import.meta.url);
 const image = async u => { const i = new Image(); i.src = u; await i.decode(); return i; };
@@ -20,6 +21,7 @@ const replaceOnce = (s, old, updated) => {
   if (pos < 0 || s.indexOf(old, pos + old.length) !== -1) throw Error('Demo 6 bundle mismatch: '+old);
   return s.slice(0,pos) + updated + s.slice(pos+old.length);
 };
+export const DEMO6_HEALTH_SCALE=Object.freeze({ignazio:IGNAZIO_MAX_HP/100,evy:EVY_MAX_HP/100});
 export async function adaptDemo6Bundle(originalText) {
   const [idle,walk,action]=await Promise.all(['idle','walk','action'].map(suffix=>image(atlas(suffix))));
   if(idle.width!==1720 || idle.height!==350 || walk.width!==1290 || walk.height!==2800 ||
@@ -129,9 +131,13 @@ export async function adaptDemo6Bundle(originalText) {
   s=replaceOnce(s,'diameter:1.35,thickness:.06,tessellation:32},this.scene),this.interactHighlightRing','diameter:1.65,thickness:.075,tessellation:32},this.scene),this.interactHighlightRing');
   s=replaceOnce(s,'l<=o.radius&&l<a','l<=o.radius+.22&&l<a');
   s=replaceOnce(s,'dialogueCircleRadius:.82','dialogueCircleRadius:1.00');
-  // Phase 4 is scripted to end when Ignazio goes down. Use two ordinary
-  // clean hits instead of three, with a shorter idle beat between attacks.
-  // Keep the tell, parry/dodge timing, hit animation, grapple and dialogue.
+  // Keep the 100-point story percentage scale in the HUD; the shared
+  // native director starts both characters with their real persistent pools.
+  const {ignazio,evy}=DEMO6_HEALTH_SCALE;
+  s=replaceOnce(s,'IGNAZIO_MAX_HP:100,EVY_MAX_HP:100','IGNAZIO_MAX_HP:'+100*ignazio+',EVY_MAX_HP:'+100*evy);
+  s=replaceOnce(s,'nextEvyHp:Math.max(25,t-R$.IGNAZIO_ATTACK_DAMAGE)','nextEvyHp:Math.max('+25*evy+',t-R$.IGNAZIO_ATTACK_DAMAGE)');
+  s=replaceOnce(s,'KNOCKDOWN_HP_PERCENT:10,IGNAZIO_MAX_HP:', 'KNOCKDOWN_HP_PERCENT:'+10*ignazio+',IGNAZIO_MAX_HP:');
+  s=replaceOnce(s,'this.ignazioHitsOnEvy>=3||this.ignazioHp<=48','this.ignazioHitsOnEvy>=3||this.ignazioHp<='+48*ignazio);
   s=replaceOnce(s,'EVY_LIGHT_DAMAGE:32,EVY_HEAVY_DAMAGE:45','EVY_LIGHT_DAMAGE:49,EVY_HEAVY_DAMAGE:57');
   s=replaceOnce(s,'this.evy.anim=`Idle`,this.evy.attackCooldown=.46);else if(this.evy.telegraphTimer>0)','this.evy.anim=`Idle`,this.evy.attackCooldown=.22);else if(this.evy.telegraphTimer>0)');
 

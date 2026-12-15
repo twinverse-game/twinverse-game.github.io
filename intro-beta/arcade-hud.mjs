@@ -1,20 +1,22 @@
 import {atlasCellCanvas,spriteCell} from './aurora-sprite.mjs?v=r26';
 
+import {IGNAZIO_MAX_HP,healthPercent} from './character-vitals.mjs';
 export function createRunVitals(){
- let health=100,lives=3,invulnerableUntil=0;
+ const maxHealth=IGNAZIO_MAX_HP;
+ let hp=maxHealth,lives=3,invulnerableUntil=0;
  return {
-  get state(){return {health,lives,invulnerableUntil}},
-  reset(){health=100;lives=3;invulnerableUntil=0},
-  restore(hp,n){health=hp;lives=n;invulnerableUntil=0},
-  retry(now){health=100;lives=3;invulnerableUntil=now+3},
-  refill(){if(!lives)return false;health=100;return true},
+  get state(){return {health:healthPercent(hp,maxHealth),hp,maxHealth,lives,invulnerableUntil}},
+  reset(){hp=maxHealth;lives=3;invulnerableUntil=0},
+  restore(percent,n){hp=Math.max(0,Math.min(maxHealth,percent*maxHealth/100));lives=n;invulnerableUntil=0},
+  retry(now){hp=maxHealth;lives=3;invulnerableUntil=now+3},
+  refill(){if(!lives)return false;hp=maxHealth;return true},
   hit(points,now){
    if(!lives||now<invulnerableUntil||!Number.isFinite(points)||points<=0)return null;
-   health=Math.max(0,health-Math.max(1,Math.round(points)));
-   if(health){invulnerableUntil=now+.65;return 'hit'}
+   hp=Math.max(0,hp-Math.max(1,Math.round(points)));
+   if(hp){invulnerableUntil=now+.65;return 'hit'}
    lives--;
    if(!lives)return 'gameover';
-   health=100;invulnerableUntil=now+3;return 'life';
+   hp=maxHealth;invulnerableUntil=now+3;return 'life';
   }
  };
 }
@@ -46,6 +48,7 @@ export function createArcadeHud(root){
   },
   refill(){clearTimeout(refillTimer);main.classList.remove("breakfast-refill");void main.offsetWidth;main.classList.add("breakfast-refill");refillTimer=setTimeout(()=>main.classList.remove("breakfast-refill"),850)},
   paint({health:hp,lives:n}){
+   hp=Math.round(hp);
    if(healthCache!==hp){healthCache=hp;fill.style.width=hp+'%';digits.textContent=hp;health.setAttribute('aria-valuenow',String(hp));main.dataset.low=String(hp<=30);}
    if(lifeCache!==n){
     lives.setAttribute('aria-label',n+' vite su 3');

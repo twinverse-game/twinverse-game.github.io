@@ -10,15 +10,15 @@ import {attachEnemyLife} from './enemy-life.mjs?v=r43';
 import {validateViaVoltaSprite,validateViaVoltaKit} from './via-volta-sprites.mjs?v=r76';
 import {validateVoltaOverhead} from './via-volta-overhead.mjs?v=r76';
 import {arcadeItems,drawHeroObject,heroObjectMotion,heroReleaseCel,paintObject} from './street-object-art.mjs?v=r64';
-import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r77';
+import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r91';
 import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r77';
 import {alienGear} from './alien-equipment.mjs?v=r73';
-import {attachMission,PORT_DOOR,CLIENT_DESK,LETTER_BEATS,letterRoomLive} from './evy-mission.mjs?v=r73';
+import {attachMission,PORT_DOOR,CLIENT_DESK,LETTER_BEATS,letterRoomLive} from './evy-mission.mjs?v=r92';
 import {drawLetterCel} from './ignazio-letter-cels.mjs?v=r48';
 import {streetAction} from './street-encounters.mjs?v=r31';
-import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r46';
+import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r92';
 import {createVehicleInput} from './vehicle-input.mjs?v=r27';
 import {createStreetShots} from './street-shots.mjs?v=r29';
 import {createAurora} from './aurora.mjs?v=r73';
@@ -29,10 +29,10 @@ import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r42';
 import {createDriverNpc} from './driver-npc.mjs?v=r29';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
-import {loadEngine} from './engine.mjs?v=r79';
-import {createNightRoute,nightById} from './night-route.mjs?v=r87';
+import {loadEngine} from './engine.mjs?v=r92';
+import {createNightRoute,nightById} from './night-route.mjs?v=r92';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
-import {createDemo6Continuation} from './demo6-continuation.mjs?v=r70';
+import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
 import {createApartment} from './apartment.mjs?v=r52';
 import {paintNovelPage} from './letter-page.mjs?v=r55';
@@ -146,7 +146,7 @@ const paper=createConsolePaper({
 });
 function saveCheckpoint(){
  const meal=phase==='cafe'?aurora.state().phase:null;
- return {nightStage:phase==='night'?night?.state?.id:null,demo6Phase:inContinuation()?continuation.state?.phase??1:null,phase:phase==='evy'?'room':phase==='brawl'?'street':phase,evyHealth:phase==='evy'?Math.max(1,mission.state.p.hp):null,evyLives:phase==='evy'?Math.max(1,mission.state.p.lives):null,evyFragment:phase==='evy'?mission.state.fragmentTaken:null,evyEscaped:phase==='evy'?['lair','reprise','demo6','safe'].includes(mission.state.stage):null,evyLoot:phase==='evy'&&mission.state.stage==='escape'?{...mission.state.bunker.loot}:null,returnedHome:eveningHome,evyCheckpoint:phase==='evy'?(mission.state.stage==='retry'?mission.state.retry:mission.state.stage):null,pos:phase==='brawl'?{...(brawlEntry??goHomePoint)}:{...pos},heading:{...heading},health:meal==='eating'?100:vitals.state.health,lives:vitals.state.lives,
+ return {nightStage:phase==='night'?night?.state?.id:null,demo6Phase:inContinuation()?continuation.state?.phase??1:null,phase:phase==='evy'?'room':phase==='brawl'?'street':phase,evyHealth:phase==='evy'?Math.max(1,mission.state.p.hp*100/(mission.state.p.max||100)):null,evyLives:phase==='evy'?Math.max(1,mission.state.p.lives):null,evyFragment:phase==='evy'?mission.state.fragmentTaken:null,evyEscaped:phase==='evy'?['lair','reprise','demo6','safe'].includes(mission.state.stage):null,evyLoot:phase==='evy'&&mission.state.stage==='escape'?{...mission.state.bunker.loot}:null,returnedHome:eveningHome,evyCheckpoint:phase==='evy'?(mission.state.stage==='retry'?mission.state.retry:mission.state.stage):null,pos:phase==='brawl'?{...(brawlEntry??goHomePoint)}:{...pos},heading:{...heading},health:meal==='eating'?100:vitals.state.health,lives:vitals.state.lives,
   visited:cafeVisited,afterAurora:postAurora,officeReturn,alleyBodies:officeReturn===2?alleyFight.logic.actors.map(x=>({x:x.pos.x,z:x.pos.z})):null,streetCombat:streetRescue.saveCombat?.(),officeProgress:phase==='office'?officeStory.state(phaseClock):null,cafeProgress:meal==='eating'?'served':meal,carIndex:fleet.entries.indexOf(activeCar),
   cars:fleet.entries.map(e=>{
    const d=fleet.get(e);
@@ -183,7 +183,7 @@ function restoreCheckpoint(data){
      canStand(x,z,town)?{x,z}:{...(postAurora?afterAuroraSpawn:town.spawn)};
  if(data.phase==='room'&&officeReturn===2&&['writing','fight','boarding','launch','flight','arrive','port','office','deal','escape','warp','lair','reprise','demo6','safe'].includes(data.evyCheckpoint)){
   beginEvyScene(data.evyCheckpoint==='safe'?(data.evyEscaped?'lair':'arrive'):data.evyCheckpoint==='demo6'?'demo6':['deal','warp'].includes(data.evyCheckpoint)?(data.evyCheckpoint==='deal'?'office':'escape'):data.evyCheckpoint,false,{demo6Phase:data.demo6Phase});const s=mission.state;
-  if(Number.isFinite(data.evyHealth))s.p.hp=clamp(data.evyHealth,1,100);
+  if(Number.isFinite(data.evyHealth))s.p.hp=Math.round(clamp(data.evyHealth,1,100)*(s.p.max||100)/100);
   if(Number.isFinite(data.evyLives))s.p.lives=clamp(Math.round(data.evyLives),1,3);
   if(data.evyCheckpoint==='boarding')s.fragmentTaken=!!data.evyFragment;
   if(s.stage==='escape'&&data.evyLoot){for(const k of ['fragment','knob'])s.bunker.loot[k]=data.evyLoot[k]===true;s.fragmentTaken=s.bunker.loot.fragment;s.knobTaken=s.bunker.loot.knob;}
@@ -435,7 +435,7 @@ async function run(){
    paintNightControls(entry);markIndex(entry.id);
   },
   onEnd(){const done=$('finish');done.querySelector('h2').textContent='Dall’altra parte';done.querySelector('p').textContent='Il viaggio di Evy e Ignazio continua.';done.hidden=false;},
-  onEvent(type){if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='hatch-unlatch')fxCafe('phone');else if(type==='hatch-open')fxCafe('impact');else if(type==='hatch-lock')fxCafe('rumble');else if(type==='shot')fxCafe('shot');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
+  onEvent(type){if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='hatch-unlatch')fxCafe('phone');else if(type==='hatch-open')fxCafe('impact');else if(type==='hatch-lock')fxCafe('rumble');else if(type==='shot')fxCafe('shot');else if(type==='pickup')fxCafe('cassa');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
   onInputMode(entry,stage,beat){
    const launchLane=entry.kind==='outbound'&&['hangar-entry','hangar','board','cockpit','launch'].includes(stage);
    nightWindow.toggleAttribute('data-night-caption-lane',entry.mode==='flight'||launchLane);
@@ -452,7 +452,7 @@ async function run(){
      }else{caption.hidden=true;captionUntil=0;}
     }
    }
-   if(entry.mode==='flight')return;
+   if(entry.mode==='flight'){display.paint({health:beat.health,lives:beat.lives});return;}
    if(hallCaptionVisible&&!(beat?.hall?.hurry||beat?.hall?.xorgLine>=0)){hallCaptionVisible=false;caption.hidden=true;captionUntil=0;}
    const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross','hangar-entry','launch'].includes(stage);
    const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready)&&(stage!=='hangar'||beat.canBoard),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
@@ -779,7 +779,7 @@ function loop(){
    const ms=mission.state;
    if(ms.stage==='writing'&&ms.stageTime>=LETTER_BEATS.pov)markIndex('reveal');
    if(ms.stage!=='writing'){
-    display.paint({health:ms.p.hp,lives:ms.p.lives});
+    display.paint({health:ms.p.hp*100/(ms.p.max||100),lives:ms.p.lives});
     if(ms.stage==='boarding'){
      const t=mission.target,target=t?.type==='fragment'?'Sblocca':t?.type==='board'?'Sali':t?.type==='pickup'?'Raccogli':'Interagisci';
      if($('a-label').textContent!==target){$('a-label').textContent=target;act.setAttribute('aria-label','Tasto A: '+target);}
@@ -1864,7 +1864,9 @@ function paintNightControls(entry){
  $('a-label').textContent=a;$('b-label').textContent=b;$('b-key').textContent=flying?'X':'—';
  act.setAttribute('aria-label','Tasto A: '+a);brake.setAttribute('aria-label','Tasto B: '+b);
  keys.textContent=flying?'Croce · pilota | A · fuoco | B · schiva':'Croce · muoviti | A · interagisci';
- display.show(false);display.hideGo();caption.hidden=true;hint.hidden=true;
+ if(flying){display.player(evySpeaker);display.show(true);display.paint({health:100,lives:3});}
+ else{display.show(false);display.player(playerSpeaker);}
+ display.hideGo();caption.hidden=true;hint.hidden=true;
 }
 function nightScore(){
  const s=night?.state;

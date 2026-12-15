@@ -44,7 +44,7 @@ export function planAlleyEntry(player,clear,rng=Math.random,spawnClear=clear,sta
  return null;
 }
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
-export const thugMaxHP=Object.freeze([80,92]);
+export const thugMaxHP=Object.freeze([160,184]);
 // Demo 6: short 85 ms A+B window, 290 ms punch and 340 ms kick.
 export const streetTiming=Object.freeze({
  punch:{active:.065,end:.29,row:0},kick:{active:.08,end:.34,row:2},grapple:{active:.19,end:.55,row:3}

@@ -15,6 +15,7 @@ const load=path=>{if(typeof Image==='undefined')return null;const i=new Image();
 const ready=i=>i?.complete&&i.naturalWidth>0;
 const art=load('./night-ground-art.webp?v=r77');
 const ship=load('./evy-ship-art.webp');
+const turnSheet=load('./evy-launch-turn-r88.webp');
 const seatedEvy=load('./night-board-evy-r80.webp'),seatedIgnazio=load('./ignazio-seated-orbit.webp');
 const lair=load('./evy-lair-demo6-near.webp');
 const knob=load('./pomello-demo6.webp');
@@ -353,10 +354,15 @@ function portalRoom(g,t,p,stage,lineNo){
 }
 const launchAperture=[[215,135],[241,107],[312,107],[334,135],[334,218],[218,218]];
 const launchRim=[[203,129],[235,97],[316,97],[345,129],[345,232],[207,232]];
+const launchCels=[.24,.39,.56,.73,.88,1.04,1.19,1.34,1.49];
+export const LAUNCH_END=3.10;
 export function launchPose(t){
- const yaw=ease((t-.18)/1.08)*Math.PI;
- const f=clamp((t-1.30)/1.22,0,1),q=f*f*(2-f);
- return {yaw,x:mix(221,275,q),y:mix(257,163,q),size:mix(270,36,q),q,through:f>=.82,done:f>=1};
+ const flip=clamp((t-.27)/1.22,0,1),lift=ease((t-.025)/.50);
+ const f=clamp((t-1.62)/1.30,0,1),q=f*f*(2-f);
+ return {yaw:flip*Math.PI,frame:launchCels.findLastIndex(u=>t>=u),
+  x:mix(221+8*lift-8*Math.sin(flip*Math.PI),275,q),
+  y:mix(257-27*lift-7*Math.sin(flip*Math.PI),163,q),
+  size:mix(270,36,q),q,lift,through:f>=.82,done:f>=1};
 }
 function launch(g,t){
  dock(g,t,false,true);
@@ -365,30 +371,39 @@ function launch(g,t){
  line(g,'#92dbea',[[216,134],[241,109],[313,109],[333,133]],2.5);
  line(g,'#633f6a',[[215,220],[334,220]],4);
  for(const x of [225,241,309,326])rect(g,'#edc688',x,221,5,2);
- const p=launchPose(t),{x,y,size,q,yaw}=p;
+ const p=launchPose(t),{x,y,size,q,lift,frame}=p;
  if(p.done)return;
- ellipse(g,'#17152b72',mix(220,274,q),mix(326,215,q),mix(130,7,q),mix(20,2,q));
- if(t>.12){
-  for(let i=0;i<13;i++){
-   const d=((t*1.8+i*.197)%1),rtl=i%2?-1:1,off=rtl*(22+74*d)*(1-q*.65);
-   g.globalAlpha=(1-d)*.52;line(g,i%3?'#adbed8':'#8ce9f7',[[x+off*.62,y+47+d*8],[x+off,y+49+d*13]],.7+1.6*(1-d));
+ ellipse(g,'#17152b72',mix(x+5,274,q),mix(326,215,q),mix(129-16*lift,7,q),mix(20-6*lift,2,q));
+ if(t>.06&&q<.74){
+  // Floor stays fixed as the airframe lifts. Dust runs out along the dock.
+  for(let i=0;i<17;i++){
+   const d=((t*1.7+i*.193)%1),rtl=i%2?-1:1,off=rtl*(22+88*d);
+   g.globalAlpha=(1-d)*(.68-lift*.16)*(1-q);
+   line(g,i%3?'#bdc9df':'#8ce9f7',[[x+off*.60,318+d*7],[x+off,321+d*16]],.65+1.6*(1-d));
   }
   g.globalAlpha=1;
  }
  g.save();
  if(p.through){poly(g,null,launchAperture);g.clip();}
- g.translate(x,y);
- const w=.76+Math.sin(yaw)*.24;
- // Top projection makes the half-turn legible instead of reversing the sprite.
- const blend=ease((t-.12)/.40);
- if(blend<1){g.save();g.globalAlpha=1-blend;paintBoardShip(g,-1,0,0,size);g.restore();}
- g.save();g.globalAlpha=blend;g.scale(1,w);g.rotate(-2.62+yaw);
- const jet=g.createLinearGradient(0,size*.28,0,size*.73);jet.addColorStop(0,'#edffff');jet.addColorStop(.33,'#74ceeeb8');jet.addColorStop(1,'#1685df00');
- for(const side of [-1,1]){
-  const dx=side*size*.132, d=size*(.35+.045*Math.sin(t*82+side));
-  poly(g,jet,[[dx-size*.046,size*.30],[dx+size*.044,size*.30],[dx,size*.30+d]]);
+ if(frame>=5){
+  const n=frame>=7?1:.55,d=size*(.35+.048*Math.sin(t*82));
+  for(const off of [-1,1]){
+   const jx=x+size*(-.10+off*.13),jy=y+size*(.15+off*.035);
+   const plume=g.createLinearGradient(jx,jy,jx-d*.64,jy+d*.78);
+   plume.addColorStop(0,'#e5ffff');plume.addColorStop(.28,'#79dff2d1');plume.addColorStop(1,'#398cf500');
+   g.save();g.globalAlpha=n;poly(g,plume,[[jx-4*size/140,jy-4],[jx+6*size/140,jy+2],[jx-d*.67,jy+d*.78]]);g.restore();
+  }
  }
- vessel(g,0,0,size,1);g.restore();g.restore();
+ if(frame<0||!ready(turnSheet)){
+  // Legitimate source views are also available while the new atlas loads.
+  if(frame<1)paintBoardShip(g,-1,x,y,size)||vessel(g,x,y,size,0);
+  else vessel(g,x,y,size,frame===4?1:2);
+ }else{
+  const c=turnSheet.naturalWidth/3,h=turnSheet.naturalHeight/3;
+  g.imageSmoothingEnabled=false;
+  g.drawImage(turnSheet,(frame%3)*c,Math.floor(frame/3)*h,c,h,x-size*.5,y-size*.5,size,size);
+ }
+ g.restore();
 }
 export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogue=()=>{},reduced=false}={}){
  if(!['outbound','ludubo','home','portal'].includes(kind))throw new Error('Unknown TwinVerse ground scene: '+kind);
@@ -431,7 +446,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
     if(age>BOARD.end)set('cockpit');
    }
    else if(stage==='cockpit'){if(age>.33)signal('ignition');if(age>2.35)set('launch');}
-   else if(stage==='launch'&&age>2.67)done();
+   else if(stage==='launch'&&age>LAUNCH_END)done();
    return;
   }
   if(kind==='ludubo'){
