@@ -1,3 +1,6 @@
+import {paintLuduboStrike} from './ludubo-strikes-r102.mjs';
+import {paintLuduboStreetFx} from './ludubo-street-action-r102.mjs';
+import {paintDemo6FloorRing} from './demo6-floor-ring.mjs';
 import {HATCH_SHIP} from './night-hatch.mjs?v=r80';
 import {DEMO6_ACTOR_SCALE as crewScale} from './demo6-actor-scale.mjs';
 import {makeZenithAtlas,drawZenithResident} from './zenith-sprites-r96.mjs';
@@ -15,7 +18,7 @@ const HARBOR_HULL_W=184, TOP_HULL_W=169;
 export const berthedShipSize=HATCH_SHIP.w*(IGNACIO_MAP_CELL/(crewScale.ignazio.height*HARBOR_CREW_PX_PER_UNIT))*(HARBOR_HULL_W/TOP_HULL_W);
 export function luduboDockPose(age){
  const k=age===null?1:ease(age/2.36);
- return {x:PORT.x+(1-k)*41,y:PORT.y-(1-k)*148,size:berthedShipSize*(.30+.70*k),settled:k===1,k};
+ return {x:PORT.x+(1-k)*63,y:PORT.y-(1-k)*156,size:berthedShipSize*(1+.87*(1-k)),settled:k===1,k};
 }
 const zones=[
  [13,157,914,40],[15,337,910,37],[24,516,900,44],[18,638,903,49],
@@ -82,7 +85,7 @@ const frontArt=getArt('ludubo-house-r97-'),roofArt=getArt('ludubo-roof-r98-');
 // camera and their bottom corners always stay on the collision footprint.
 export function houseProjection(a,v){
  const [x,y,w,d,h]=a,cx=v.x+v.vx/2,cy=v.y+v.vy/2;
- const factor=1/(1-clamp(.135+(h-96)*.0025,.13,.225));
+ const factor=1/(1-clamp(.197+(h-96)*.0031,.18,.311));
  const base=[[x,y],[x+w,y],[x+w,y+d],[x,y+d]];
  const roof=base.map(([a,b])=>[cx+(a-cx)*factor,cy+(b-cy)*factor]);
  return {base,roof,cx,cy,factor};
@@ -277,7 +280,7 @@ function paintPaving(g,v){
 
 }
 const ageShadow=k=>'rgba(10,9,25,'+(.15+.40*k)+')';
-export function paintLudubo(g,w,h,{p,evy,t,heading,landing=null,backward=false,line=2,vessel,dialogues}){
+export function paintLudubo(g,w,h,{p,evy,t,heading,landing=null,backward=false,line=2,vessel,dialogues,street=null}){
  const v=camera(p,w,h);
  g.save();g.beginPath();g.rect(0,0,w,h);g.clip();g.scale(v.scale,v.scale);g.translate(-v.x,-v.y);
  floor(g,v);
@@ -295,31 +298,44 @@ export function paintLudubo(g,w,h,{p,evy,t,heading,landing=null,backward=false,l
  for(const a of cityBuildings)if(local(a[0]+a[2]/2,a[1]+a[3],170))jobs.push([a[1]+a[3],()=>illustratedBuilding(g,a,p,evy,v)]);
  for(const [x,y,i] of scooters)if(local(x,y,25))jobs.push([y,()=>scooter(g,x,y,i,t)]);
  for(const a of props)if(local(a[0],a[1],40))jobs.push([a[1],()=>prop(g,a,t)]);
- for(const {id,x,y,kind,dx,walk} of cityPassersAt(t)){
-  if(local(x,y))jobs.push([y,()=>person(g,kind,x,y,t+id,dx,!!walk,dx,.1)]);
+ for(const {id,x,y,kind,dx,walk,mode,flinchUntil} of street?.passers??cityPassersAt(t)){
+  if(local(x,y))jobs.push([y,()=>{
+   g.save();
+   if(flinchUntil>t)g.globalAlpha=.72+.27*Math.abs(Math.sin(t*56));
+   if(mode==='stumble'){g.translate(x,y);g.rotate(dx*.35);g.translate(-x,-y);}
+   person(g,kind,x,y,t+id,dx,!!walk,dx,.1);g.restore();
+  }]);
  }
  const q=backward?places.port:places.shop;
  if(landing===null&&local(q.x,q.y)){
-  const nearby=Math.hypot(p.x-q.x,p.y-q.y)<(backward?24:32),pulse=1+.09*Math.sin(t*8);
-  jobs.push([q.y-.1,()=>{g.strokeStyle=nearby?'#ffeb99':'#ddac5a';g.lineWidth=nearby?2:1.1;g.beginPath();g.ellipse(q.x,q.y,(backward?15:23)*pulse,(backward?5:8)*pulse,0,0,2*Math.PI);g.stroke();if(nearby)text(g,'A',q.x,q.y-15,'#fff1ae',10,'center');}]);
+  const nearby=Math.hypot(p.x-q.x,p.y-q.y)<(backward?24:32);
+  jobs.push([q.y-.1,()=>{paintDemo6FloorRing(g,{...q,rx:backward?18:25,ry:backward?13:18,t,active:nearby});if(nearby)text(g,'A',q.x,q.y-23,'#fff1ae',10,'center');}]);
  }
  const berth=luduboDockPose(landing);
  if(local(PORT.x,PORT.y,berthedShipSize/2+15)){
   const bw=berth.size,shadow=ageShadow(berth.k);
   jobs.push([PORT.y-1,()=>{oval(g,PORT.x,PORT.y+13,berthedShipSize*.33,berthedShipSize*.22,shadow);if(landing!==null&&berth.k>.89)glow(g,PORT.x,PORT.y+47,35,'#79f9f066');}]);
-  jobs.push([berth.settled?PORT.y:900,()=>vessel(g,berth.x,berth.y,bw,1)]);
+  jobs.push([berth.settled?PORT.y:900,()=>vessel(g,berth.x,berth.y,bw,1,true)]);
  }
  if(landing===null){
-  jobs.push([p.y,()=>person(g,'ignazio',p.x,p.y,t,heading.x<0?-1:1,p.moving,heading.x,heading.y)]);
-  jobs.push([evy.y,()=>person(g,'evy',evy.x,evy.y,t+.25,evy.dx<0?-1:1,evy.moving,evy.dx,evy.dy)]);
+  const drawLead=(kind,a,dx,dy,attack)=>{
+   if(attack){
+    if(paintLuduboStrike(g,{kind,x:a.x,y:a.y,dx:attack.dx,dy:attack.dy,move:attack.kind==='trip'?'kick':attack.kind,progress:attack.progress}))return;
+   }
+   person(g,kind,a.x,a.y,t+(kind==='evy'?.25:0),dx<0?-1:1,a.moving,dx,dy);
+  };
+  jobs.push([p.y,()=>drawLead('ignazio',p,heading.x,heading.y,street?.move)]);
+  jobs.push([evy.y,()=>drawLead('evy',evy,evy.dx,evy.dy,street?.assist)]);
  }
 
  jobs.sort((a,b)=>a[0]-b[0]);for(const [,draw] of jobs)draw();
+ if(street)paintLuduboStreetFx(g,street.fx);
  g.restore();
  g.save(); const banner=backward?'PORTO  ·  RIENTRO':'QUARTIERE DEL COLLEZIONISMO';
  fill(g,'#101122d9',8,8,Math.min(w-16,231),32);fill(g,'#ff7bde',8,8,2,32);
  text(g,'LÙDUBO',15,17,'#ffe0f4',10);text(g,banner,15,32,'#c7c8e2',8);
- const advice=landing!==null?'Attracco · Porto 07':backward&&line<2?dialogues[line][0]+': '+dialogues[line][1]:backward?'Torna alla nave.':'Bottega dell’Esperto · segui le luci ambrate verso est.';
+ const advice=landing!==null?'Attracco · Porto 07':backward?'Torna alla nave.':'Bottega dell’Esperto · segui le luci ambrate verso est.';
+ if(backward&&line<2){g.restore();return;}
  const max=w-30;g.font='bold 10px monospace';const rows=[''];for(const word of advice.split(' ')){const i=rows.length-1,add=rows[i]?rows[i]+' '+word:word;if(g.measureText(add).width>max-14&&rows[i])rows.push(word);else rows[i]=add;}
  const hh=rows.length*12+10;fill(g,'#121323e3',9,h-hh-5,w-18,hh);fill(g,'#dc89d5',9,h-hh-5,2,hh);
  rows.forEach((s,i)=>text(g,s,16,h-hh+6+i*12,'#eeedf8',10));g.restore();

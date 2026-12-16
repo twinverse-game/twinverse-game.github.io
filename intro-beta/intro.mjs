@@ -32,7 +32,7 @@ import {createDriverNpc} from './driver-npc.mjs?v=r95';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r96';
 import {loadEngine} from './engine.mjs?v=r92';
-import {createNightRoute,nightById} from './night-route.mjs?v=r100';
+import {createNightRoute,nightById} from './night-route.mjs?v=r102';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
@@ -202,7 +202,7 @@ function setPhase(next){
  if(next!=='night')night?.stop();
  if(next!=='brawl'){voltaLocked=null;voltaLimits=null;}
  if(next!=='evy'){continuation?.leave();$('continuation-opponent').hidden=true;$('continuation-status').hidden=true;$('restart').textContent='Rigioca l’introduzione';}
- if(next!=='night')for(const attr of ['data-night-caption-lane','data-night-flight'])$('game-window').removeAttribute(attr);
+ if(next!=='night')for(const attr of ['data-night-caption-lane','data-night-flight','data-ludubo-dialogue'])$('game-window').removeAttribute(attr);
  voice.stop();bridgePortal?.hide();
  if(insideAvatar?.plane){insideAvatar.plane.rotation.z=0;insideAvatar.plane.scaling.y=1;}
  enemyLife.hide();
@@ -427,6 +427,7 @@ async function run(){
  setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
  let hallCaptionVisible=false,nightCaptionKey='',streetBarkKey=null;
+ const expertSpeaker={id:'esperto',name:'Esperto',portrait:'./ritratto-esperto-r102.webp'};
  const nightWindow=$('game-window');
  const corridorSpeakers={
   Evy:evySpeaker,
@@ -435,12 +436,17 @@ async function run(){
  };
  night=createNightRoute({screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
   onStage(entry){hallCaptionVisible=false;nightCaptionKey='';streetBarkKey=null;caption.hidden=true;captionUntil=0;
-   nightWindow.removeAttribute('data-night-caption-lane');
+   nightWindow.removeAttribute('data-night-caption-lane');nightWindow.removeAttribute('data-ludubo-dialogue');
    nightWindow.toggleAttribute('data-night-flight',entry.mode==='flight');
    paintNightControls(entry);markIndex(entry.id);
   },
   onEnd(){const done=$('finish');done.querySelector('h2').textContent='Dall’altra parte';done.querySelector('p').textContent='Il viaggio di Evy e Ignazio continua.';done.hidden=false;},
-  onEvent(type){if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='hatch-unlatch')fxCafe('phone');else if(type==='hatch-open')fxCafe('impact');else if(type==='hatch-lock')fxCafe('rumble');else if(type==='shot')fxCafe('shot');else if(type==='pickup')fxCafe('cassa');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
+  onEvent(type,payload){if(type==='street-player-hit'){
+   const outcome=vitals.hit(payload.points,runClock);display.paint(vitals.state);
+   if(outcome==='gameover')queueMicrotask(()=>{if(phase==='night'){
+    nightDefeat='night-ludubo';defeated=true;setPhase('defeat');$('retry-checkpoint').focus({preventScroll:true});
+   }});
+  }else if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='hatch-unlatch')fxCafe('phone');else if(type==='hatch-open')fxCafe('impact');else if(type==='hatch-lock')fxCafe('rumble');else if(type==='shot')fxCafe('shot');else if(type==='pickup')fxCafe('cassa');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
   onInputMode(entry,stage,beat){
    const launchLane=entry.kind==='outbound'&&['hangar-entry','hangar','board','cockpit','launch'].includes(stage);
    nightWindow.toggleAttribute('data-night-caption-lane',launchLane);
@@ -459,10 +465,16 @@ async function run(){
    }
    if(entry.mode==='flight'){display.paint({health:beat.health,lives:beat.lives});return;}
    if(entry.kind==='ludubo'){
-    const bark=stage==='town'?beat?.streetTalk:null,key=bark?.key??null;
+    const speech=beat?.dialogue,bark=stage==='town'&&!speech?beat?.streetTalk:null;
+    const key=speech?'line:'+speech.speaker+'|'+speech.line:bark?'street:'+bark.key:null;
+    nightWindow.toggleAttribute('data-ludubo-dialogue',Boolean(speech||bark));
     if(key!==streetBarkKey){
      streetBarkKey=key;
-     if(bark){
+     if(speech){
+      const actor=speech.speaker==='Esperto'?expertSpeaker:speech.speaker==='Evy'?evySpeaker:playerSpeaker;
+      display.say(speech.line,actor,cafeAtlas);captionUntil=Infinity;
+      if(!muted)voice.speak(actor,speech.line);
+     }else if(bark){
       display.say(bark.text??'',bark.actor,cafeAtlas);captionUntil=Infinity;
       if(bark.glyphs)showStreetGlyphs($('caption-words'),bark.glyphs);
       else if(!muted)voice.speak(bark.actor,bark.text);
@@ -470,6 +482,15 @@ async function run(){
     }
    }
    if(hallCaptionVisible&&!(beat?.hall?.hurry||beat?.hall?.xorgLine>=0)){hallCaptionVisible=false;caption.hidden=true;captionUntil=0;}
+   if(entry.kind==='ludubo'){
+    const city=stage==='town',story=city&&beat.backward&&beat.line<2,combat=city&&!story;
+    const a=story?'Continua':combat?(beat.city?.near?'Interagisci':'Pugno'):'Interagisci', b=combat?'Calcio':'Inattivo';
+    if($('a-label').textContent!==a){$('a-label').textContent=a;act.setAttribute('aria-label','Tasto A: '+a);}
+    if($('b-label').textContent!==b){$('b-label').textContent=b;$('b-key').textContent=combat?'X':'—';brake.setAttribute('aria-label','Tasto B: '+b);}
+    brake.setAttribute('aria-disabled',String(!combat));display.show(combat);
+    if(combat)display.paint(vitals.state);
+    keys.textContent=combat?'Croce · muoviti | A · azione | B · calcio | A+B · sgambetto':'Croce · muoviti | A · interagisci';
+   }
    const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross','hangar-entry','launch'].includes(stage);
    const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready)&&(stage!=='hangar'||beat.canBoard)&&(stage!=='approach'||beat.shop?.canTalk)&&(stage!=='deal'||beat.shop?.canAdvance),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
    act.setAttribute('aria-disabled',String(!actionOK));dpad.setAttribute('aria-disabled',String(!moveOK));
@@ -768,7 +789,7 @@ function captureSafe(){
 function loop(){
  const now=performance.now(),dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
  syncScore();
- if(phase==='night'){night?.frame(dt);return;}
+ if(phase==='night'){if(!paused&&!paper.opened&&!document.hidden)runClock+=dt;night?.frame(dt);return;}
  if(inContinuation()){if(!paused)phaseClock+=dt;continuation.draw(dt);return;}
  if(!paused&&!defeated){
   phaseClock+=dt;runClock+=dt;
@@ -1867,7 +1888,9 @@ function continuationHud(s){
   queueMicrotask(()=>{if(inContinuation()&&continuation?.completed)beginNight('demo6-5');});
  }
 }
+let nightDefeat=null;
 function beginNight(id){
+ nightDefeat=null;
  if(!night||!nightById(id))return;
  paused=false;crossing=false;fade.classList.remove('on');lids.classList.remove('on');
  setPhase('night');night.start(id);wakeSound();
@@ -2128,7 +2151,10 @@ function jumpIndex(id,test){
  }finally{indexBootstrapping=false;}
  markIndex(id);
 }
-$('restart').addEventListener('click',()=>{if(inContinuation()&&continuation.failed){$('restart').textContent='Rigioca l’introduzione';continuation.leave();startContinuation();}else startGame();});$('retry-checkpoint').addEventListener('click',()=>recoverAtCheckpoint(true));
+$('restart').addEventListener('click',()=>{if(inContinuation()&&continuation.failed){$('restart').textContent='Rigioca l’introduzione';continuation.leave();startContinuation();}else startGame();});$('retry-checkpoint').addEventListener('click',()=>{
+ if(nightDefeat){const id=nightDefeat;nightDefeat=null;vitals.retry(runClock);defeated=false;beginNight(id);}
+ else recoverAtCheckpoint(true);
+});
 $('modalClose').addEventListener('click',()=>dismiss(true));$('modalCancel').addEventListener('click',()=>dismiss(false));$('sound').addEventListener('click',toggleMute);
 $('narration-voice').addEventListener('click',()=>{
  if(voice.toggle()&&!muted&&!caption.hidden){
