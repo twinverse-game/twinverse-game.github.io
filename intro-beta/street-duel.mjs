@@ -1,6 +1,6 @@
 import {arcadeItems,paintObject} from './street-object-art.mjs?v=r64';
 import {createViaVoltaSprite} from './via-volta-sprites.mjs?v=r76';
-import {createVoltaOverhead} from './via-volta-overhead.mjs?v=r76';
+import {createVoltaOverhead} from './via-volta-overhead.mjs?v=r95';
 export const alley=Object.freeze({minX:-17.6,maxX:-9.40,minZ:-5.37,maxZ:-3.48});
 export const goHomePoint=Object.freeze({x:-11.84,z:-5.18,label:'Casa'});
 export const approachRadius=6.7,contactRadius=3.15;

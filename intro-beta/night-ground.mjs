@@ -1,3 +1,7 @@
+import {createStreetBarks} from './ludubo-street-dialogue-r100.mjs';
+import {drawExpertRise} from './draw-expert-rise.mjs';
+import {paintExpertHologram} from './expert-hologram-r100.mjs';
+import {allowed,places,paintLudubo,cityPassersAt,camera as luduboCamera} from './ludubo-city-r94.mjs?v=r100';
 import {BOARD,boardTiming,paintBoardShip,paintHatchOccluder} from './night-hatch.mjs?v=r80';
 import {boardingActors,drawEmbarkActor} from './night-board.mjs?v=r82';
 import {rearCockpit} from './night-cockpit-r82.mjs?v=r86';
@@ -7,6 +11,14 @@ import {createStationHall} from './station-hall.mjs?v=r82';
 const W=360,H=420;
 const DOCK_RING={x:112,y:340,rx:38,ry:12};
 const canBoard=x=>Math.abs(x-42-DOCK_RING.x)<=DOCK_RING.rx-4;
+const COUNTER_RING=Object.freeze({x:152,y:305,rx:38,ry:19});
+const inCounterRing=(x,y)=>Math.hypot((x-COUNTER_RING.x)/COUNTER_RING.rx,(y-COUNTER_RING.y)/COUNTER_RING.ry)<=1;
+function drawCounterRing(g,t,active){
+ const {x,y,rx,ry}=COUNTER_RING,pulse=1+.1*Math.sin(t*7);
+ ellipse(g,active?'#e7b1414b':'#7349212c',x,y,rx,ry,active?'#ffeb9c':'#d7a55c',active?2:1.3);
+ ellipse(g,null,x,y,rx*pulse,ry*pulse,'#ffd99188',1);
+ if(active)txt(g,'A',x,y+3,10,'#fff2ba','center');
+}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -197,17 +209,6 @@ function npc(g,x,y,t,kind,scale=1,height=null){
  }
  g.restore();
 }
-const topPal={evy:['#efabe8','#874696','#503568'],ignazio:['#d7b4ae','#6b6978','#26222d'],insect:['#dbbd8a','#91735c','#5e415b'],light:['#b1ffff','#5fd3ec','#388eac'],droid:['#ee9ecb','#945a9e','#54283f'],traveler:['#fdce9e','#bd5279','#503351']};
-function overhead(g,who,x,y,t,f=1,walk=true,s=1){
- const [head,body,edge]=topPal[who];const foot=walk?Math.sign(Math.sin(t*12)):0;
- g.save();g.translate(x,y);g.scale(s,s);ellipse(g,'#100f20a0',0,2,9,4);
- if(who==='light'){g.globalAlpha=.7+.24*Math.sin(t*4);ellipse(g,'#68dbff38',0,-4,11,11);}
- rect(g,edge,-5,-5,10,10);rect(g,body,-7,-4,14,6);rect(g,body,-4,-2,8,7);rect(g,head,-4,-10,8,7);rect(g,edge,-5,-11,10,3);
- if(who==='evy'){rect(g,'#ba63b3',f<0?3:-6,-10,4,10);rect(g,'#f9c2fa',-3,-10,7,2);}
- if(who==='insect'){line(g,'#cebd96',[[-3,-9],[-7,-15],[-8,-14]]);line(g,'#cebd96',[[3,-9],[8,-14],[9,-12]]);}
- rect(g,edge,-5,3+foot,3,5);rect(g,edge,2,3-foot,3,5);
- rect(g,'#ffffff88',f<0?-3:1,-6,2,1);g.restore();
-}
 function vessel(g,x,y,size=180,frame=1){
  g.save();g.imageSmoothingEnabled=true;
  if(ready(ship))g.drawImage(ship,frame*192,0,192,192,x-size/2,y-size/2,size,size);
@@ -259,64 +260,29 @@ function cockpit(g,t,returning=false){
   }else canonical(g,who,x,y-42,evy?1:-1,0,false,h,0,evy?1:7,9,h*.76);
  });
 }
-const places={port:{x:144,y:406},shop:{x:526,y:356},right:{x:629,y:350}};
-const passages=[{k:'x',at:144,l:1,r:440,w:14},{k:'x',at:260,l:1,r:440,w:13},{k:'x',at:629,l:1,r:437,w:13},
- {k:'y',at:176,l:1,r:882,w:14},{k:'y',at:273,l:5,r:350,w:13},{k:'y',at:273,l:629,r:882,w:13},
- {k:'y',at:355,l:1,r:882,w:14},{k:'y',at:69,l:145,r:260,w:11}];
-function allowed(x,y){return x>8&&x<873&&y>11&&y<431&&passages.some(q=>{
- const a=q.k==='x'?x:y,b=q.k==='x'?y:x;return Math.abs(a-q.at)<=q.w&&b>=q.l&&b<=q.r;
-});}
-function town(g,p,t,face,moving,backward=false,landing=null){
- textureBase(g,'#160e28');
- const camX=clamp(p.x-180,0,523),camY=clamp(p.y-175,0,166);
- back(g,'city',0,45,360,276,camX,camY,360,276);
- g.save();g.beginPath();g.rect(0,45,360,276);g.clip();g.translate(-camX,45-camY);
- for(let j=0;j<27;j++){
-  const road=passages[j%passages.length],v=(rand(j*3)*340+t*(8+rand(j)*17))%(road.r-road.l)+road.l;
-  const x=road.k==='x'?road.at+Math.sin(t+j)*6:v,y=road.k==='x'?v:road.at+Math.sin(t+j)*5;
-  overhead(g,['insect','light','traveler','droid'][j%4],x,y,t+j,j%2?1:-1,true,.80+rand(j+515)*.26);
-  if(j%7===0){rect(g,'#75f5f1',x-6,y+7,11,2);ellipse(g,'#60bce680',x,y+9,6,1);}
- }
- for(const [id,pos] of Object.entries(places)){
-  if(id==='right')continue;
-  if(id==='port'){rect(g,'#10192d',pos.x-23,pos.y+5,46,21);rect(g,'#57ddee',pos.x-23,pos.y+4,46,1);txt(g,'PORTO',pos.x,pos.y+18,8,'#bde9ff','center');}
-  else{rect(g,'#281932',pos.x-37,pos.y-29,74,14);txt(g,'LA BOTTEGA',pos.x,pos.y-19,8,'#ffb2e2','center');}
-  ring(g,pos.x,pos.y,t,'A');
- }
- if(landing===null){
-  overhead(g,'ignazio',p.x-face*12,p.y+9,t,face,moving,1.2);
-  overhead(g,'evy',p.x,p.y,t,face,moving,1.2*rig.evy.height/rig.ignazio.height);
- }else{
-  const v=ease(landing/2.36),lx=places.port.x,ly=places.port.y;
-  ellipse(g,'#100c2eab',lx,ly,12+v*18,4+v*6);
-  g.save();g.globalAlpha=.65+.35*v;
-  vessel(g,lx+(1-v)*65,ly-(1-v)*156,26+v*38,1);
-  if(v>.94){g.globalAlpha=.45*(1-ease((landing-2.3)/.8));ellipse(g,'#ffbafa',lx,ly+13,43,8);ellipse(g,'#79f9f0',lx,ly+14,28,4);}
-  g.restore();
- }
- g.restore();heading(g,'LÙDUBO',backward?'Ritorno al porto':'Quartiere dell’arte e dei collezionisti');
-}
-function shop(g,t,p,lineNo,exit=false){
+const returnLines=[
+ ['Evy','Ma da dove cazzo vieni? Non ho mai visto l’Esperto con uno sguardo così avido.'],
+ ['Ignazio','Io non ero quello nell’ologramma, te lo assicuro. Il casino l’ha fatto qualcun altro.']
+];
+function shop(g,t,p,companion,lineNo,exit=false,event={}){
  textureBase(g,'#22131e');back(g,'shop',0,49,360,293,25,0,827,440);
  // Furniture and actor share coordinates: the shopkeeper stands behind the bench.
  rect(g,'#3e221e',163,180,40,38);rect(g,'#382526',165,177,37,26);rect(g,'#5a3033',169,177,25,23);
  const session=lineNo>=2, stand=lineNo>=4&&lineNo<10;
  let x=180;if(lineNo>=4&&lineNo<10)x=193;
- npc(g,x,239,t, 'expert',stand?.86:.69);
+ const riseProgress=event.riseAge===null||event.riseAge===undefined?0:clamp(event.riseAge/1.05,0,1);
+ if(stand&&riseProgress>0&&riseProgress<1)drawExpertRise(g,180+13*riseProgress,239,riseProgress);
+ else npc(g,stand&&riseProgress===0?180:x,239,t,'expert',stand&&riseProgress>0?.86:.69);
  poly(g,'#5e3230',[[109,226],[249,226],[259,243],[100,243]],'#d39b69',1);
  rect(g,'#3a2021',100,243,159,28);rect(g,'#9a6049',103,247,151,3);rect(g,'#a97658',110,257,136,1);
  rect(g,'#615587',214,224,17,9);rect(g,'#b98c9e',216,226,13,2);rect(g,'#2e283a',155,222,9,9);rect(g,'#afd6da',158,220,2,6);
  for(let q=0;q<5;q++){rect(g,'#7e6357',153+q*7,235,2,1);}
- if(lineNo>=7&&lineNo<=9){
-  const warm=lineNo===9, c=warm?'#ff626d':'#7adffe';
-  g.save();g.globalAlpha=.76+.15*Math.sin(t*13);poly(g,c+'32',[[170,234],[138,126],[232,124],[190,234]],c,1);
-  for(let j=0;j<3;j++){const px=154+j*22;line(g,c,[[px,190],[px,151],[px+16,144],[px+16,190],[px,190]],2);}
-  for(let j=0;j<2;j++){ellipse(g,c,158+j*31,157,2,2);line(g,c,[[158+j*31,160],[158+j*31,175],[154+j*31,182]],1);}
-  if(warm)line(g,'#ffc393',[[165,149],[174,159],[166,168],[181,178],[170,189]],1);
-  g.restore();
- }
- canonical(g,'evy',p.x,316,exit?-1:1,t,!session||exit,rig.evy.height*49);
- canonical(g,'ignazio',p.x-27,324,exit?-1:1,t,!session||exit,rig.ignazio.height*49);
+ if(lineNo>=7&&lineNo<=9&&event.holoAge!==null)paintExpertHologram(g,{elapsed:event.holoAge,warm:lineNo===9,clock:t});
+ const heroes=[
+  {id:'evy',...companion},
+  {id:'ignazio',...p}
+ ].sort((a,b)=>a.y-b.y);
+ for(const a of heroes)canonical(g,a.id,a.x,a.y,a.face,t+(a.id==='evy'?.28:0),a.moving,rig[a.id].height*49,a.dy??0);
  heading(g,'LA BOTTEGA DELL’ESPERTO',exit?'L’uscita dà sulla via di Lùdubo':'Intarsi, orologi e pietre di altri mondi');
 }
 function portalRoom(g,t,p,stage,lineNo){
@@ -410,6 +376,22 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
  const hall=(kind==='outbound'||kind==='home')?createStationHall(kind==='home',{reduced,onDialogue}):null;
  let stage=kind==='outbound'||kind==='home'?kind==='outbound'?'hall-entry':'landing':kind==='ludubo'?'landing-city':'room', age=0,t=0,finished=false,progress=0,face=-1,moving=false,lineNo=0,readyDelay=0,backward=false,event=false,knobGot=false;
  const p={x:kind==='ludubo'?places.port.x:101,y:kind==='ludubo'?places.port.y:296,moving:false};
+ const cityFace={x:0,y:-1},cityEvy={x:p.x+18,y:p.y+10,dx:0,dy:-1,moving:false};
+ const trail=[];
+ const barks=kind==='ludubo'?createStreetBarks():null;let streetTalk=null;
+ const shopEvy={x:83,y:311,face:1,moving:false,dy:0};
+ let shopRiseAt=null,shopHoloAt=null,shopExitFrom=null,shopFace=1;
+ function guideShopEvy(dt,targetX,targetY){
+  const u=targetX-shopEvy.x,v=targetY-shopEvy.y,d=Math.hypot(u,v),n=d>1.3?Math.min(d,77*dt):0;
+  shopEvy.moving=n>.016;
+  if(n>0){shopEvy.x+=u*n/d;shopEvy.y+=v*n/d;shopEvy.dy=v/d;if(Math.abs(u)>.4)shopEvy.face=u<0?-1:1;}
+ }
+ function shopEnter(){
+  p.x=53;p.y=323;p.face=1;p.dy=0;p.moving=false;
+  shopFace=1;shopEvy.x=83;shopEvy.y=311;shopEvy.face=1;shopEvy.moving=false;shopEvy.dy=0;
+  shopRiseAt=shopHoloAt=shopExitFrom=null;
+  set('approach');
+ }
  let dockEvyX=80,dockEvyMoving=false,boardFrom=null,hatchCues=new Set();
  const set=s=>{stage=s;age=0;lineNo=0;readyDelay=.15;};
  const done=()=>{if(finished)return;finished=true;onFinish();};
@@ -450,20 +432,63 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
    return;
   }
   if(kind==='ludubo'){
+   if(stage!=='town')streetTalk=barks.tick(t,p.x,p.y,[],false);
    if(stage==='landing-city'){if(age>3.05)set('town');return;}
    if(stage==='town'){
     const f=1/Math.max(1,Math.hypot(dx,dy)), nx=p.x+dx*f*86*dt,ny=p.y+dy*f*86*dt;
+     const px=p.x,py=p.y;
     if(allowed(nx,p.y))p.x=nx;if(allowed(p.x,ny))p.y=ny;
-    const q=backward?places.port:places.shop, near=Math.hypot(p.x-q.x,p.y-q.y)<24;
+     const vx=p.x-px,vy=p.y-py;
+     p.moving=Math.hypot(vx,vy)>.02;
+     if(p.moving){
+      const norm=Math.hypot(vx,vy);cityFace.x=vx/norm;cityFace.y=vy/norm;
+      const tail=trail.at(-1);if(!tail||Math.hypot(p.x-tail.x,p.y-tail.y)>=7)trail.push({x:p.x,y:p.y});
+     }
+     cityEvy.moving=false;
+     let followStep=110*dt;
+     while(trail.length>=4&&followStep>0){
+      const target=trail[0],u=target.x-cityEvy.x,v=target.y-cityEvy.y,d=Math.hypot(u,v);
+      if(d<.1){trail.shift();continue;}
+      const used=Math.min(followStep,d);
+      cityEvy.x+=u*used/d;cityEvy.y+=v*used/d;cityEvy.dx=u/d;cityEvy.dy=v/d;cityEvy.moving=true;
+      followStep-=used;if(used===d)trail.shift();
+     }
+    const q=backward?places.port:places.shop, near=Math.hypot(p.x-q.x,p.y-q.y)<(backward?24:32);
+    streetTalk=barks.tick(t,p.x,p.y,cityPassersAt(t),!near&&(!backward||lineNo>=2));
+    if(act&&near)streetTalk=null;
     if(backward&&act&&lineNo<2){lineNo++;readyDelay=.21;}
-    else if(act&&near){if(backward)set('departure');else{p.x=65;p.y=296;set('approach');}}
+    else if(act&&near){if(backward)set('departure');else shopEnter();}
    }else if(stage==='approach'){
-    p.x=clamp(p.x+dx*105*dt,59,169);
-    if(act&&p.x>=142)set('deal');
+    const f=1/Math.max(1,Math.hypot(dx,dy)),x=p.x,y=p.y;
+    p.x=clamp(p.x+dx*f*105*dt,46,203);
+    p.y=clamp(p.y+dy*f*48*dt,290,329);
+    p.moving=Math.hypot(p.x-x,p.y-y)>.025;
+    p.face=shopFace=Math.abs(p.x-x)>.03?(p.x<x?-1:1):shopFace;
+    p.dy=Math.abs(p.y-y)>.015?dy:0;
+    // Evy knows where to stop and takes her own steps; if Ignazio lingers at
+    // the entrance she waits instead of copying his input or moving the floor.
+    const dest=p.x<105?clamp(p.x+40,88,121):169;
+    guideShopEvy(dt,dest,304);
+    if(act&&inCounterRing(p.x,p.y)){p.moving=false;shopEvy.moving=false;set('deal');}
    }else if(stage==='deal'){
-    if(act){lineNo++;readyDelay=.18;if(lineNo>=lines.length)set('exit');}
+    p.moving=false;
+    guideShopEvy(dt,170,302);
+    if(act){
+     lineNo++;readyDelay=.18;
+     if(lineNo===4){shopRiseAt=t;readyDelay=1.05;}
+     if(lineNo===7){shopHoloAt=t;readyDelay=1.45;}
+     if(lineNo===8&&shopHoloAt!==null)readyDelay=Math.max(.18,3.8-(t-shopHoloAt));
+     if(lineNo>=lines.length){
+      shopExitFrom={ix:p.x,iy:p.y,ex:shopEvy.x,ey:shopEvy.y};
+      set('exit');
+     }
+    }
    }else if(stage==='exit'){
-    p.x=mix(169,35,ease(age/1.6));if(age>1.7){p.x=places.shop.x;p.y=places.shop.y;backward=true;set('town');}
+    const ei=ease(age/1.26),ii=ease((age-.24)/1.44);
+    const x=p.x,ex=shopEvy.x;
+    p.x=mix(shopExitFrom.ix,36,ii);p.y=mix(shopExitFrom.iy,326,ii);p.face=-1;p.dy=0;p.moving=Math.abs(x-p.x)>.015;
+    shopEvy.x=mix(shopExitFrom.ex,28,ei);shopEvy.y=mix(shopExitFrom.ey,314,ei);shopEvy.face=-1;shopEvy.dy=0;shopEvy.moving=Math.abs(ex-shopEvy.x)>.015;
+    if(age>1.7){p.x=places.shop.x;p.y=places.shop.y;cityEvy.x=p.x-16;cityEvy.y=p.y+9;trail.length=0;backward=true;set('town');}
    }else if(stage==='departure'){
     if(age>.31)signal('ignition');if(age>3.20)done();
    }
@@ -492,6 +517,9 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
     paintHallResident);
    g.restore();
    return;
+  }
+  if(kind==='ludubo'&&(stage==='landing-city'||stage==='town')){
+   paintLudubo(g,width,height,{p,evy:cityEvy,t,heading:cityFace,landing:stage==='landing-city'?age:null,backward,line:lineNo,vessel,dialogues:returnLines});return;
   }
   const scale=Math.min(width/W,height/H);g.save();rect(g,'#0a0b17',0,0,width,height);
   g.translate((width-W*scale)*.5,(height-H*scale)*.5);g.scale(scale,scale);g.imageSmoothingEnabled=false;
@@ -534,14 +562,13 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
    }else if(stage==='launch')launch(g,age);
    else cockpit(g,age);  
   }else if(kind==='ludubo'){
-   if(stage==='landing-city'){town(g,p,t,face,false,false,age);caption(g,'Spazioporto','Lùdubo · quartiere dell’arte e del collezionismo.','');}
-   else if(stage==='town'){town(g,p,t,face,moving,backward);const q=backward?places.port:places.shop,near=Math.hypot(p.x-q.x,p.y-q.y)<24;
-    if(backward&&lineNo<2){const lines=[['Evy','Ma da dove cazzo vieni? Non ho mai visto l’Esperto con uno sguardo così avido.'],['Ignazio','Io non ero quello nell’ologramma, te lo assicuro. Il casino l’ha fatto qualcun altro.']];caption(g,...lines[lineNo]);}
-    else caption(g,'Percorso',backward?'Torna alla nave.':'Dal porto: segui la via a nord, poi gira a destra verso la bottega.',near?'A   ENTRA':'');
-   }else if(stage==='departure'){cockpit(g,age,true);caption(g,'Evy','Chi se ne frega, cerchiamo di farti tornare a casa.','');}
+    if(stage==='departure'){cockpit(g,age,true);caption(g,'Evy','Chi se ne frega, cerchiamo di farti tornare a casa.','');}
    else {
-    shop(g,t,p,stage==='deal'?lineNo:-1,stage==='exit');
-    if(stage==='approach'){ring(g,152,302,t);caption(g,'Percorso','Avvicinati al banco. Ignazio segue Evy.','A   PARLA');}
+    shop(g,t,p,shopEvy,stage==='deal'?lineNo:-1,stage==='exit',{riseAge:shopRiseAt===null?null:t-shopRiseAt,holoAge:shopHoloAt===null?null:t-shopHoloAt});
+    if(stage==='approach'){
+     const near=inCounterRing(p.x,p.y);drawCounterRing(g,t,near);
+     caption(g,'Percorso','Raggiungi Evy al banco.',near?'A   PARLA':'');
+    }
     else if(stage==='deal'){caption(g,...lines[lineNo]);}
    }
   }else{
@@ -560,7 +587,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   }
   g.restore();
  }
- return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,x:stage.startsWith('hall')?hall.state.p.x:p.x,y:stage.startsWith('hall')?hall.state.p.z:p.y,progress,line:lineNo,backward,knobGot,finished,canBoard:stage==='hangar'&&canBoard(p.x),launch:stage==='launch'?launchPose(age):null,
+ return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,streetTalk:stage==='town'?streetTalk:null,shop:kind==='ludubo'&&['approach','deal','exit'].includes(stage)?{player:{x:p.x,y:p.y,moving:p.moving},evy:{...shopEvy},canTalk:inCounterRing(p.x,p.y),canAdvance:readyDelay<=0,riseAge:shopRiseAt===null?null:t-shopRiseAt,holoAge:shopHoloAt===null?null:t-shopHoloAt}:null,x:stage.startsWith('hall')?hall.state.p.x:p.x,y:stage.startsWith('hall')?hall.state.p.z:p.y,progress,line:lineNo,backward,knobGot,finished,city:kind==='ludubo'&&stage==='town'?{evy:{...cityEvy},camera:luduboCamera(p,390,500)}:null,canBoard:stage==='hangar'&&canBoard(p.x),launch:stage==='launch'?launchPose(age):null,
  dialogue:kind==='outbound'&&stage==='hangar'&&age<4.2?{speaker:'Evy',line:'Alla nave. Dobbiamo raggiungere l’Esperto.'}:kind==='outbound'&&stage==='cockpit'&&age>.55?{speaker:'Evy',line:'Partenza confermata.'}:null,
  boarding:stage==='board'?{hatch:boardTiming(age),actors:boardingActors(age)}:null,hall:hall&&stage.startsWith('hall')?hall.state:null};}};
 }

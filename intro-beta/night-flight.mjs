@@ -1,3 +1,4 @@
+import {paintLuduboApproach,LUDUBO_APPROACH_START,LUDUBO_APPROACH_END} from './ludubo-approach-r95.mjs';
 import {EVY_MAX_HP,healthPercent} from './character-vitals.mjs';
 // P06.05 / ritorno da Lùdubo. World coordinates are independent of display size.
 const W=360,H=528,TAU=Math.PI*2;
@@ -63,6 +64,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
  const damageUnit=EVY_MAX_HP/7;
  const me={x:180,y:425,hp:EVY_MAX_HP,max:EVY_MAX_HP,lives:3,iframe:0,roll:0,rollCd:0,charge:0,cd:0,special:1};
  const foes=[],bullets=[],shots=[],dust=[],rocks=[],gems=[],impactMarks=[],expertLayers=new Map();
+ let captionLimit=393;
  let ultraDropped=false,ultraTaken=false,ultraEye=0,ultraNotice=0;
  const ultraThreshold=()=>boss.hp<=boss.max*.20;
  const eyeAnchor={dx:105,y:ayY(111)},armSource={x:W+106,y:H+112};
@@ -402,7 +404,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   if(stage==='warp'){
    me.x=lerp(me.x,W/2,ease(dt*7));me.y=lerp(me.y,246,ease(dt*6));if(t>1.44)me.y-=95*dt;
-   if(t>(ai?6.35:3.7)&&!finish){finish=true;onFinish({kind,outcome:'cleared'});}
+   if(t>(ai?LUDUBO_APPROACH_END:3.7)&&!finish){finish=true;onFinish({kind,outcome:'cleared'});}
    return;
   }
   if(stage==='capsuleScene'){
@@ -414,7 +416,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   me.x=clamp(me.x+(Number(input.x)||0)*dt*speed,16,344);
   // The caption occupies the bottom strip on tall phones. Keep the ship above
   // it rather than forcing the pilot to aim through the overlay.
-  const deck=caption&&!externalDialogue?444:475;
+  const deck=caption?(externalDialogue?captionLimit:444):475;
   me.y=clamp(me.y+(Number(input.y)||0)*dt*speed,stage==='intro'?63:154,deck);
   if(stage==='intro'){
    scriptTick(dt,()=>{
@@ -465,8 +467,8 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   lastA=!!input.a;lastB=!!input.b;
  }
  function draw(g,w,h){
-  const scale=Math.min(w/W,h/H),ox=(w-W*scale)/2,oy=(h-H*scale)/2;
-  g.save();g.fillStyle='#030513';g.fillRect(0,0,w,h);g.translate(ox,oy);g.scale(scale,scale);g.beginPath();g.rect(0,0,W,H);g.clip();
+  // Preserve the canonical flight coordinates and fill the arcade viewport.
+  g.save();g.scale(w/W,h/H);g.beginPath();g.rect(0,0,W,H);g.clip();
   const rect=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
   const ell=(c,x,y,rx,ry)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,TAU);g.fill()};
   const poly=(p,c,s=null,l=1)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();if(c){g.fillStyle=c;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=l;g.stroke()}};
@@ -494,24 +496,13 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   for(const s of stars){
    g.globalAlpha=s.a;
-   const warp=stage==='warp';
+   const warp=stage==='warp'&&(!ai||t<LUDUBO_APPROACH_START+.70);
    if(warp)line([[s.x,s.y],[s.x+(s.x-180)*t*.035,s.y+Math.min(86,6+t*t*s.s*.15)]],s.s>66?'#b1f0ff':'#bc9df8',s.r);
    else if(s.r>.84){line([[s.x,s.y],[s.x,s.y+3]],s.s>66?'#94deeb':'#aab3dd',s.r*.68);if(s.r>1.35)line([[s.x-2,s.y+1],[s.x+2,s.y+1]],'#aeefff',.55);}
    else rect('#d7e4fa',s.x,s.y,s.r,s.r);
   }
   g.globalAlpha=1;
-  // A brief illustrated horizon after the light jump. No camera change while
-  // the player is in control; this starts only once the ship is centered.
-  if(ai&&stage==='warp'&&t>2.25){
-   const scene=art.ludubo,v=ease((t-2.25)/1.65);
-   if(scene?.complete&&scene.naturalWidth){
-    g.save();g.globalAlpha=v;
-    const z=1+(t-2.25)*.025,zW=H/scene.naturalHeight*scene.naturalWidth*z;
-    g.imageSmoothingEnabled=true;g.drawImage(scene,-(zW-W)*.52,-(z-1)*H*.34,zW,H*z);
-    g.globalAlpha=.42*v;rect('#0e0928',0,H-54,W,54);
-    g.restore();
-   }
-  }
+  if(ai&&stage==='warp'&&t>=LUDUBO_APPROACH_START)paintLuduboApproach(g,t,{city:art.ludubo,ship:art.ship});
   function drawRock(a){
    g.save();g.translate(a.x,a.y);const r=a.r,m=a.seed;
    if(a.front){
@@ -948,7 +939,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    glow(s.x,s.y,s.r*3,'#85eaff55');
    line([[s.x,s.y-4],[s.x-s.vx*.014,s.y+9]],'#aeedfe',s.r);ell('#fff7ed',s.x,s.y-3,s.r*.47,s.r*.86);
   }
-  if(!(ai&&stage==='warp'&&t>3.95)&&stage!=='retry'&&(me.iframe<=0||Math.floor(me.iframe*13)%2===0)){
+  if(!(ai&&stage==='warp'&&t>LUDUBO_APPROACH_START+1.15)&&stage!=='retry'&&(me.iframe<=0||Math.floor(me.iframe*13)%2===0)){
    const x=me.x,y=me.y,roll=me.roll,d=shake>0&&stage!=='warp'?Math.cos(now*83)*shake*3:0;
    g.save();g.globalAlpha=roll>0?.75:1;g.translate(x+d,y);
    const flame=4+Math.sin(now*42)*3+Number(stage==='warp')*8;
@@ -988,10 +979,11 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    for(let i=0;i<3;i++){const x=222+i*14;poly([[x,10],[x+5,15],[x,20],[x-5,15]],i<me.lives?'#e7a5db':'#352737','#ca97bb',.75);}
    font(String(Math.round(me.hp/me.max*100))+'%',330,14,9,'#a4eddc','right');
   }
-  font('RISONANZA',12,H-22,7,'#d7c6f7');
-  for(let i=0;i<3;i++){const x=18+13*i,y=H-12;poly([[x,y-4],[x+5,y],[x,y+4],[x-5,y]],me.special*3>i?'#dd91f2':'#34294c','#c297bc',.7);}
-  font(me.charge>=4?'FUOCO ULTRA':'POTENZA DI FUOCO',W-12,H-22,7,me.charge>=4?'#ffe89a':'#a9efe9','right');
-  for(let i=0;i<4;i++)rect(i<me.charge?(i===3?'#ffee9d':'#8deadd'):'#463952',W-52+i*10,H-15,7,4);
+  const hudFloor=caption&&externalDialogue?Math.min(H,captionLimit+31):H;
+  font('RISONANZA',12,hudFloor-22,7,'#d7c6f7');
+  for(let i=0;i<3;i++){const x=18+13*i,y=hudFloor-12;poly([[x,y-4],[x+5,y],[x,y+4],[x-5,y]],me.special*3>i?'#dd91f2':'#34294c','#c297bc',.7);}
+  font(me.charge>=4?'FUOCO ULTRA':'POTENZA DI FUOCO',W-12,hudFloor-22,7,me.charge>=4?'#ffe89a':'#a9efe9','right');
+  for(let i=0;i<4;i++)rect(i<me.charge?(i===3?'#ffee9d':'#8deadd'):'#463952',W-52+i*10,hudFloor-15,7,4);
   if(ultraNotice>0)font(ultraTaken?'SCUDO E FUOCO ULTRA':'GEMMA ULTRA',W/2,externalVitals?104:80,10,'#ffe8aa','center');
   const bossStage=['eye','acid','hand','cannons','nose'].includes(stage);
   if(bossStage){
@@ -1025,5 +1017,5 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   g.restore();
  }
- return {tick,draw,get state(){return Object.freeze({kind,stage,time:t,now,hp:me.hp,maxHp:me.max,health:Math.round(healthPercent(me.hp,me.max)),lives:me.lives,ultraEye:ultraEye>0,ultraDropped,ultraTaken,impactCount:impactMarks.length,ultra: gems.find(x=>x.ultra)?{...gems.find(x=>x.ultra)}:null,bossHP:boss.hp,cannons:boss.can.map(c=>c.hp),me:{x:me.x,y:me.y},crown:stage==='ayFall'?{...crownPose(t),titanGone:t>=AY_FALL_END}:null,bossX:boss.x,eyeX:boss.x+eyeAnchor.dx,eyeY:eyeAnchor.y,bossOpen:!!boss.open,arm:boss.arm?{...boss.arm,palm:sweepPose(boss.arm)}:null,caption:caption?.line??'',dialogue:caption?{...caption}:null,scratchAge,power:me.charge,gems:gems.length,meteors:rocks.filter(r=>r.front).map(({x,y,r,hp})=>({x,y,r,hp})),wave,foes:foes.map(f=>({x:f.x,y:f.y,p:f.p,hp:f.hp})),ships:foes.length,shots:shots.length,bullets:bullets.length,passed,finished:finish});}};
+ return {tick,draw,setCaptionLimit(ratio){captionLimit=clamp(ratio*H-38,190,475)},get state(){return Object.freeze({kind,stage,time:t,now,hp:me.hp,maxHp:me.max,health:Math.round(healthPercent(me.hp,me.max)),lives:me.lives,ultraEye:ultraEye>0,ultraDropped,ultraTaken,impactCount:impactMarks.length,ultra: gems.find(x=>x.ultra)?{...gems.find(x=>x.ultra)}:null,bossHP:boss.hp,cannons:boss.can.map(c=>c.hp),me:{x:me.x,y:me.y},crown:stage==='ayFall'?{...crownPose(t),titanGone:t>=AY_FALL_END}:null,bossX:boss.x,eyeX:boss.x+eyeAnchor.dx,eyeY:eyeAnchor.y,bossOpen:!!boss.open,arm:boss.arm?{...boss.arm,palm:sweepPose(boss.arm)}:null,caption:caption?.line??'',dialogue:caption?{...caption}:null,scratchAge,power:me.charge,gems:gems.length,meteors:rocks.filter(r=>r.front).map(({x,y,r,hp})=>({x,y,r,hp})),wave,foes:foes.map(f=>({x:f.x,y:f.y,p:f.p,hp:f.hp})),ships:foes.length,shots:shots.length,bullets:bullets.length,passed,finished:finish});}};
 }

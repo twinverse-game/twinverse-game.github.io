@@ -1,7 +1,7 @@
 // Post-Demo 6 route. The native director ends on its door close; no
 // standalone beta, iframe, external route, or old second level is opened.
-import {createNightGround} from './night-ground.mjs?v=r88';
-import {createNightFlight} from './night-flight.mjs?v=r93';
+import {createNightGround} from './night-ground.mjs?v=r100';
+import {createNightFlight} from './night-flight.mjs?v=r95';
 
 export const NIGHT_STAGES = Object.freeze([
  {id:'demo6-5',kind:'outbound',label:'Spazioporto',mode:'ground'},
@@ -41,7 +41,11 @@ export function createNightRoute({screen,frame,onStage,onEnd,onEvent,onDialogue,
  function tap(k){const ok=press(k,k);release(k,k);return ok}
  function paint(){
   if(!component||!record)return;
-  const {width,height}=screen.getBoundingClientRect();
+  const {width,height,top}=screen.getBoundingClientRect();
+  if(record.mode==='flight'&&component.state.dialogue){
+   const el=screen.ownerDocument.getElementById('caption'), box=el?.getBoundingClientRect();
+   component.setCaptionLimit?.(box&&box.height>0?(box.top-top)/height:.80);
+  }
   const dpr=Math.min(1.6,globalThis.devicePixelRatio||1);
   const dw=Math.max(1,Math.round(width*dpr)),dh=Math.max(1,Math.round(height*dpr));
   if(screen.width!==dw||screen.height!==dh){screen.width=dw;screen.height=dh;}

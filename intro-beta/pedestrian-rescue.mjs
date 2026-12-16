@@ -1,7 +1,7 @@
 import {aftermathPaths,getAftermathRoles,aftermathAggression} from './after-aurora.mjs?v=r31';
 import {createStreetEncounters} from './street-encounters.mjs?v=r31';
-import {createDriverNpc} from './driver-npc.mjs?v=r29';
-import {createAmbulanceActors} from './ambulance-actors.mjs?v=r14';
+import {createDriverNpc} from './driver-npc.mjs?v=r95';
+import {createAmbulanceActors} from './ambulance-actors.mjs?v=r95';
 import {createAmbulanceRouter,createRouteFollower} from './ambulance-routing.mjs?v=r27';
 import {localPoint} from './vehicle-beats.mjs?v=r13';
 

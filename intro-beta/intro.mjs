@@ -1,3 +1,5 @@
+import {showStreetGlyphs} from './ludubo-street-dialogue-r100.mjs';
+import {preloadZenith} from './zenith-sprites-r96.mjs';
 import {directionalDrive,stopForExit} from './drive-direction.mjs?v=r71';
 import {voltaFrame,auroraGroupFrame,sideEdges} from './volta-camera.mjs?v=r68';
 import {createStoryIndex,storyEntry} from './story-index.mjs?v=r78-ay';
@@ -8,9 +10,9 @@ import {createNarrativeVoice} from './narrative-voices.mjs?v=r66';
 import {BUNKER} from './evy-bunker.mjs?v=r73';
 import {attachEnemyLife} from './enemy-life.mjs?v=r43';
 import {validateViaVoltaSprite,validateViaVoltaKit} from './via-volta-sprites.mjs?v=r76';
-import {validateVoltaOverhead} from './via-volta-overhead.mjs?v=r76';
+import {validateVoltaOverhead} from './via-volta-overhead.mjs?v=r95';
 import {arcadeItems,drawHeroObject,heroObjectMotion,heroReleaseCel,paintObject} from './street-object-art.mjs?v=r64';
-import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r91';
+import {alley,goHomePoint,nearHome,approachRadius,planAlleyEntry,thugMaxHP,createAlleyEncounter,streetTiming,streetReaction,streetKnockback,viaVoltaLeftLimit} from './street-duel.mjs?v=r95';
 import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r77';
@@ -25,12 +27,12 @@ import {createAurora} from './aurora.mjs?v=r73';
 import {validateAuroraAtlas,validateAuroraPoses} from './aurora-sprite.mjs?v=r26';
 import {laneAction,laneActionTiming} from './arcade-scroll.mjs?v=r36';
 import {createAuroraCliff} from './aurora-cliff.mjs?v=r22';
-import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r42';
-import {createDriverNpc} from './driver-npc.mjs?v=r29';
+import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r95';
+import {createDriverNpc} from './driver-npc.mjs?v=r95';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
-import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r29';
+import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r96';
 import {loadEngine} from './engine.mjs?v=r92';
-import {createNightRoute,nightById} from './night-route.mjs?v=r93';
+import {createNightRoute,nightById} from './night-route.mjs?v=r100';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
@@ -200,7 +202,7 @@ function setPhase(next){
  if(next!=='night')night?.stop();
  if(next!=='brawl'){voltaLocked=null;voltaLimits=null;}
  if(next!=='evy'){continuation?.leave();$('continuation-opponent').hidden=true;$('continuation-status').hidden=true;$('restart').textContent='Rigioca l’introduzione';}
- if(next!=='night')$('game-window').removeAttribute('data-night-caption-lane');
+ if(next!=='night')for(const attr of ['data-night-caption-lane','data-night-flight'])$('game-window').removeAttribute(attr);
  voice.stop();bridgePortal?.hide();
  if(insideAvatar?.plane){insideAvatar.plane.rotation.z=0;insideAvatar.plane.scaling.y=1;}
  enemyLife.hide();
@@ -374,6 +376,7 @@ async function loadAuroraAtlas(){
  return {idle:base,moves,poses:validateAuroraPoses(poses)?poses:null,walk};
 }
 async function run(){
+ const zenithReady=preloadZenith();
  const streetArt=Promise.all([
   Promise.all(['tubo','asse'].map(id=>loadImage('./via-volta-r77-'+id+'.webp'))),
   Promise.all(['tubo','asse'].map(id=>loadImage('./via-volta-r77-'+id+'-kit.webp'))),
@@ -398,6 +401,7 @@ async function run(){
  cafeAtlas=await cafeArt;aurora=createAurora(B,scene,{atlas:cafeAtlas});office=createOffice(B,scene,cafeAtlas);alleyFight=createAlleyEncounter(B,scene,town,await streetArt);
  auroraCliff=createAuroraCliff(B,scene,town,{minimal});afterScene=createAfterAurora(B,scene,town,{minimal});
  afterSolids=streetDamage.map(q=>({id:q.id,kind:q.kind,shape:obstacleFootprint(q)}));insideAvatar.plane.setEnabled(false);shadow=createShadow();shadow.setEnabled(false);
+ await zenithReady;
  icon=createOverhead();icon.setEnabled(false);
  apartmentInteractions=[
   {kind:'leave',label:'Porta',object:room.door,radius:1.65,ground:{x:room.door.x,z:room.door.z-.71}},
@@ -422,7 +426,7 @@ async function run(){
  resetFleet();pos={...room.spawn};
  setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
- let hallCaptionVisible=false,nightCaptionKey='';
+ let hallCaptionVisible=false,nightCaptionKey='',streetBarkKey=null;
  const nightWindow=$('game-window');
  const corridorSpeakers={
   Evy:evySpeaker,
@@ -430,15 +434,16 @@ async function run(){
   'Sconosciuto 2':{id:'hall-slime',name:'Sconosciuto 2',portrait:'./hall-slime-portrait-r81.webp'}
  };
  night=createNightRoute({screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
-  onStage(entry){hallCaptionVisible=false;nightCaptionKey='';
-   nightWindow.toggleAttribute('data-night-caption-lane',entry.mode==='flight');
+  onStage(entry){hallCaptionVisible=false;nightCaptionKey='';streetBarkKey=null;caption.hidden=true;captionUntil=0;
+   nightWindow.removeAttribute('data-night-caption-lane');
+   nightWindow.toggleAttribute('data-night-flight',entry.mode==='flight');
    paintNightControls(entry);markIndex(entry.id);
   },
   onEnd(){const done=$('finish');done.querySelector('h2').textContent='Dall’altra parte';done.querySelector('p').textContent='Il viaggio di Evy e Ignazio continua.';done.hidden=false;},
   onEvent(type){if(type==='ignition')nightIgnition();else if(type.startsWith('fonembalo-note-'))nightFonembalo(Number(type.slice('fonembalo-note-'.length)));else if(['portal','roar','heavy','defeat'].includes(type))fxCafe('rumble');else if(['alarm','telegraph'].includes(type))fxCafe('phone');else if(type==='hatch-unlatch')fxCafe('phone');else if(type==='hatch-open')fxCafe('impact');else if(type==='hatch-lock')fxCafe('rumble');else if(type==='shot')fxCafe('shot');else if(type==='pickup')fxCafe('cassa');else if(['impact','hit','part'].includes(type))fxCafe('impact');},
   onInputMode(entry,stage,beat){
    const launchLane=entry.kind==='outbound'&&['hangar-entry','hangar','board','cockpit','launch'].includes(stage);
-   nightWindow.toggleAttribute('data-night-caption-lane',entry.mode==='flight'||launchLane);
+   nightWindow.toggleAttribute('data-night-caption-lane',launchLane);
    if(entry.mode==='flight'||launchLane){
     const q=beat?.dialogue,key=q?q.speaker+'|'+q.line:'';
     if(key!==nightCaptionKey){
@@ -453,9 +458,20 @@ async function run(){
     }
    }
    if(entry.mode==='flight'){display.paint({health:beat.health,lives:beat.lives});return;}
+   if(entry.kind==='ludubo'){
+    const bark=stage==='town'?beat?.streetTalk:null,key=bark?.key??null;
+    if(key!==streetBarkKey){
+     streetBarkKey=key;
+     if(bark){
+      display.say(bark.text??'',bark.actor,cafeAtlas);captionUntil=Infinity;
+      if(bark.glyphs)showStreetGlyphs($('caption-words'),bark.glyphs);
+      else if(!muted)voice.speak(bark.actor,bark.text);
+     }else{caption.hidden=true;captionUntil=0;}
+    }
+   }
    if(hallCaptionVisible&&!(beat?.hall?.hurry||beat?.hall?.xorgLine>=0)){hallCaptionVisible=false;caption.hidden=true;captionUntil=0;}
    const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross','hangar-entry','launch'].includes(stage);
-   const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready)&&(stage!=='hangar'||beat.canBoard),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
+   const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready)&&(stage!=='hangar'||beat.canBoard)&&(stage!=='approach'||beat.shop?.canTalk)&&(stage!=='deal'||beat.shop?.canAdvance),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
    act.setAttribute('aria-disabled',String(!actionOK));dpad.setAttribute('aria-disabled',String(!moveOK));
    const go=beat?.hall?.go;
    if(go)display.go(go.x,go.y);

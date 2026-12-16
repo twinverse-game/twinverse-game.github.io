@@ -14,14 +14,14 @@ const uniforms=[
  {main:'#a97949',light:'#ba9367',low:'#765644',stripe:'#c8c0a3',trouser:'#4b5255',skin:'#bd997d',hair:'#554b42',hairHi:'#85715e'},
  {main:'#9a8262',light:'#bd9c72',low:'#685547',stripe:'#cfc3a2',trouser:'#48525b',skin:'#a9816c',hair:'#655b4e',hairHi:'#91806b'},
 ];
-function responder(g,n,frame,carrying){
+function paintResponder(g,n,frame,carrying){
  const palette=uniforms[n%2],s=frame?Math.sin((frame-.19)*Math.PI*2/8):0;
  const {main,light,low,stripe,trouser,skin,hair,hairHi}=palette;
  // Rear step first; equipment trousers stay muted charcoal-blue.
  function leg(side,stride){
   const x=40+side*5.2,hip=46,y=53+stride*16,offset=side*(stride<0?2.45:.90);
   const pts=[[x,hip],[x+offset*.61,(hip+y)*.5],[x+offset,y]];
-  line(g,pts,'#292a2b',8.25);line(g,pts,trouser,6.15);
+  line(g,pts,trouser,7.1);
   line(g,[[x-1.6,hip],[x+offset*.61-1.35,(hip+y)*.5],[x+offset-1.1,y-1.3]],'#797773',1.2);
   if(y>47)line(g,[[x+offset-2.15,y-4.8],[x+offset+1.87,y-4.7]],'#a49d83',1.25);
   boot(g,x+offset,y,side);
@@ -30,14 +30,14 @@ function responder(g,n,frame,carrying){
  function arm(side,stride){
   const x=40+side*14.1,f=x+side*(carrying?2.1:2.8+Math.abs(stride)),y=carrying==='front'?47:carrying==='back'?32:47+stride*6;
   const pts=[[x-side*2,35],[x+side*2,40+stride*2],[f,y]];
-  line(g,pts,'#382f2f',7.4);line(g,pts,main,5.7);
+  line(g,pts,main,6.5);
   line(g,[[x-1.2,36],[x+side*1-.6,40+stride*2],[f-.8,y-1]],light,1.15);
   line(g,[[f-2.0,y-.75],[f+1.8,y-.75]],stripe,1.35);
   border(g,[[f-1.8,y+.35],[f-1.9,y+3.0],[f-.7,y+4.3],[f+1.25,y+3.7],[f+1.9,y+2.15],[f+1.55,y+.15]],'#68727a',1.15);
  }
  arm(-1,-s);arm(1,s);
  const coat=[[40,27.7],[47.1,28.5],[51,31],[54.8,36],[51.8,44.7],[47.5,49],[32,49],[27.2,44.6],[25.6,37],[28.7,31],[33.5,28.5]];
- border(g,coat,main,2.1);
+ shape(g,coat,main);
  shape(g,[[27.2,36.4],[32,31.5],[35,31],[33.7,35],[31.0,41],[27.8,41.25]],light);
  shape(g,[[48.75,33.6],[53.6,36],[51.2,43.6],[48,46.6],[45.5,43.4]],low);
  line(g,[[29.0,35.9],[32.5,35],[35,35.5]],stripe,2.35);
@@ -63,23 +63,23 @@ const civilians=[
  ['#827658','#a59673','#4a5154','#47403b','#9d7969'],
  ['#617384','#889a9d','#4d5158','#413c3a','#bc9c88'],
 ];
-function prone(g,variant){
+function paintProne(g,variant){
  const [cloth,hi,pants,hair,skin]=civilians[variant%civilians.length];
  // Neutral clothed/resting pose. No injury marks or medical detail.
- const shade='#252529';
+ 
  for(const [x,a,k] of [[36,-1,-1],[44,1,1]]){
   const pts=[[x,45],[x+a*1.1,54],[x+k*1.45,64]];
-  line(g,pts,shade,8.3);line(g,pts,pants,6.2);
+  line(g,pts,pants,7.1);
   line(g,[[x-1.8,47],[x+a*1.0-1.8,54],[x+k*1.3-1.3,63]],'#777871',1.24);
   boot(g,x+k*1.45,67.1,k);
  }
  for(const s of [-1,1]){
   const pts=[[40+s*11,30],[40+s*13.8,38],[40+s*17.6,49]];
-  line(g,pts,shade,6.25);line(g,pts,cloth,4.2);
+  line(g,pts,cloth,5.5);
   line(g,[[40+s*15.3,44],[40+s*17.6,50]],skin,3.1);
  }
  const top=[[33.3,25.2],[46.8,25.2],[52.1,29],[50.0,40],[47.7,47.5],[32.2,47.5],[29.9,40],[27.6,29.4]];
- border(g,top,cloth,2);
+ shape(g,top,cloth);
  line(g,[[30.4,29.7],[33.6,27.3],[36.1,28.1]],hi,1.6);
  line(g,[[40.4,30],[40.4,45.4]],'#3c4141',1.25);
  line(g,[[33.1,44.7],[40,45.2],[46.7,44.7]],hi,1.0);
@@ -88,6 +88,21 @@ function prone(g,variant){
  shape(g,[[34,19],[34.6,15.2],[37.6,13.3],[42.1,13.2],[45.8,15.4],[46.2,19.1],[43.4,17.3],[39.1,17.5],[35,19.1]],hair);
  line(g,[[36.9,21],[38.7,21]],'#654f48',.65);line(g,[[41.4,21],[43.2,21]],'#654f48',.65);
 }
+const integrated=new Map();
+function fullPose(g,key,draw){
+ if(typeof document==='undefined'){draw(g);return;}
+ let cell=integrated.get(key);
+ if(!cell){
+  const c=document.createElement('canvas');c.width=T;c.height=T;draw(c.getContext('2d'));
+  cell=document.createElement('canvas');cell.width=T;cell.height=T;const o=cell.getContext('2d');
+  for(const [x,y] of [[-1,0],[1,0],[0,-1],[0,1],[-.65,-.65],[.65,-.65],[-.65,.65],[.65,.65]])o.drawImage(c,x,y);
+  o.globalCompositeOperation='source-in';fill(o,0,0,T,T,'#262526');
+  o.globalCompositeOperation='source-over';o.drawImage(c,0,0);integrated.set(key,cell);
+ }
+ g.drawImage(cell,0,0);
+}
+function responder(g,n,f,carrying){fullPose(g,'r|'+n+'|'+f+'|'+carrying,c=>paintResponder(c,n,f,carrying));}
+function prone(g,v){fullPose(g,'p|'+v,c=>paintProne(c,v));}
 function stretcher(g,loaded,variant){
  // Long axis along the heading; handles at both ends (the responders are separate sprites).
  for(const x of [25.7,54.3]){

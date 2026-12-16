@@ -1,3 +1,5 @@
+import {makeZenithAtlas} from './zenith-sprites-r96.mjs';
+import {makeLeadOverheadAtlas,paintLeadPose} from './lead-overhead-r95.mjs';
 /** Ignazio's overhead atlas. Original art from his approved flannel/denim
  * palette: one idle pose and eight advancing stride poses for each heading. */
 const TILE=72,WALK=8,HALF=TILE/2;
@@ -39,18 +41,7 @@ function arm(c,side,armY){
  silhouette(c,sleeve);plaid(c,sleeve,.11);
  line(c,[[x-side*2.5,39.7],[x+side*2.5,39.7]],'#a58c70',1.1);
 }
-function pose(c,frame){
- const stride=frame<0?0:Math.sin((frame+.42)*Math.PI*2/WALK);
- const foot=(t)=>44+(t>0?-29*t:-19*t);
- const l=frame<0?48:foot(stride),r=frame<0?48:foot(-stride);
- const leftArm=45+stride*6,rightArm=45-stride*6;
- // The feet pass under the torso and can project beyond it at either end.
- if(l<r){denim(c,42,r,1);denim(c,30,l,-1);}
- else{denim(c,30,l,-1);denim(c,42,r,1);}
- arm(c,-1,leftArm);arm(c,1,rightArm);
- torso(c);
- crown(c,frame>=0?Math.abs(stride)*.35:0);
-}
+function pose(c,frame){paintLeadPose(c,'ignazio',frame);}
 function torso(c){
  const torso=[[24,28],[29,25],[43,25],[48,28],[52,34],[48,42],[44,46],[27,46],[23,42],[20,35]];
  silhouette(c,torso);plaid(c,torso);
@@ -72,15 +63,7 @@ function crown(c,lift=0){
  for(const [x,y,w] of [[29,26,2],[31,24,3],[34.6,23,2.4],[38,24,2],[41,25,2],[42,28,2],[32,29,2],[36,27,2],[37,32,1.7],[31,32,1.3]])fill(c,x,y,w,1.15,'#27222a');
  c.restore();
 }
-export function makeIgnazioOverheadAtlas(){
- const cells=Array.from({length:WALK+1},(_,i)=>{const a=canvas();pose(a.getContext('2d'),i-1);return a});
- const atlas=Object.assign(document.createElement('canvas'),{width:TILE*(WALK+1),height:TILE*8});
- const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;
- for(let dir=0;dir<8;dir++)for(let frame=0;frame<cells.length;frame++){
-  g.save();g.translate(HALF+frame*TILE,HALF+dir*TILE);g.rotate(dir*Math.PI/4);g.drawImage(cells[frame],-HALF,-HALF);g.restore();
- }
- return atlas;
-}
+export function makeIgnazioOverheadAtlas(){return makeZenithAtlas('ignazio')??makeLeadOverheadAtlas('ignazio');}
 // Two authored overhead strike cels, keeping the approved head and plaid silhouette.
 export function makeIgnazioOverheadPunch(){
  const out=Object.assign(document.createElement('canvas'),{width:TILE*2,height:TILE*8});
