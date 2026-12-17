@@ -1,4 +1,4 @@
-import {DEMO6_HEALTH_SCALE} from './demo6-runtime-patches.mjs?v=r92';
+import {DEMO6_HEALTH_SCALE} from './demo6-runtime-patches.mjs?v=r117';
 import {demo6DuelFrame} from './volta-camera.mjs?v=r68';
 /* Native Demo 6 continuation: its actual director, physics and renderer reuse
  * the Beta's WebGL engine, screen, buttons, save paper and accessibility UI. */

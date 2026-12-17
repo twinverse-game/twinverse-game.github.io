@@ -26,24 +26,6 @@ export function paintPorthole(texture,w,h){
   g.globalAlpha=.22+rnd()*.62;disc(g,i%9===0?'#ecc8af':i%4===0?'#a7c7e4':'#e5e3ec',x,y,r);
  }
  g.globalAlpha=1;
- const x=w*.5,y=h*.49,r=w*.181;
- g.fillStyle=gradient(g,x,y,r*.58,x,y,r*2.08,[[0,'rgba(255,176,98,.78)'],[.32,'rgba(236,96,44,.39)'],[.57,'rgba(187,37,44,.14)'],[1,'rgba(120,18,44,0)']]);g.fillRect(0,0,w,h);
- for(let j=0;j<12;j++){
-  const a=j/12*TAU+(rnd()-.5)*.24,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;
-  const f=r*(.07+rnd()*.16);
-  disc(g,gradient(g,px,py,0,px,py,f,[[0,'rgba(255,144,65,.56)'],[1,'rgba(255,72,37,0)']]),px,py,f);
- }
- // Reuse the original red-orange sun's hot center and deep copper limb.
- const sun=gradient(g,x-r*.145,y-r*.11,r*.086,x,y,r,[[0,'#fff6dc'],[.38,'#ffe294'],[.72,'#f97316'],[.92,'#c2410c'],[1,'#7c2d12']]);
- disc(g,sun,x,y,r);
- g.save();g.beginPath();g.arc(x,y,r-.65,0,TAU);g.clip();
- for(let j=0;j<410;j++){
-  const a=rnd()*TAU,d=Math.sqrt(rnd())*r;
-  const px=x+d*Math.cos(a),py=y+d*Math.sin(a),rs=.7+rnd()*3;
-  g.globalAlpha=.024+rnd()*.1;
-  disc(g,j%4===0?'#fff5b0':'#ba301c',px,py,rs);
- }
- g.restore();
  g.fillStyle=gradient(g,w*.5,h*.5,w*.38,w*.5,h*.5,w*.5,[[0,'rgba(0,0,0,0)'],[1,'rgba(3,5,12,.52)']]);g.fillRect(0,0,w,h);
  records.set(texture,{canvas,w,h,ctx:texture.getContext(),last:-Infinity});
  paintDebris(texture,0);
@@ -89,5 +71,6 @@ export function patchPorthole(s,replaceOnce){
  const source=s.slice(from,to);
  s=replaceOnce(s,source,'a=i.getContext();window.__twinVersePort.paintPorthole(i,n,r);');
  s=replaceOnce(s,'let n=1024,r=1024,i=new q0(`DeepUniversePortholeTex`','let n=512,r=512,i=new q0(`DeepUniversePortholeTex`');
- return replaceOnce(s,'this.portholeUniverseDisc.rotation.z=l*.012','window.__twinVersePort.paintDebris(this.portholeUniverseDisc.material.emissiveTexture,l)');
+ s=replaceOnce(s,'this.portholeUniverseDisc=t,this.portholeArmoredRim=v','this.portholeUniverseDisc=t,this.portholeArmoredRim=v,window.__twinVersePort.mountEvyStar(this,t,i,{Mesh:W_,Shader:Zg,Vector:M})');
+ return replaceOnce(s,'this.portholeUniverseDisc.rotation.z=l*.012','window.__twinVersePort.tickEvyStar(this,l,window.__twinVersePort.paintDebris)');
 }

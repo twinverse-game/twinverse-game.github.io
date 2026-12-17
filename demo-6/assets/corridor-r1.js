@@ -1,3 +1,4 @@
+import {EVY_THRESHOLD} from './lair-threshold-r117.js';
 // Cutaway space-station interior. Keep the approved gameplay lane and Level 2 trigger coordinates.
 export function buildCorridor(stage,{Mesh:B,Material:Mat,Color:C,Node,Texture}){
  const scene=stage.scene, root=new Node('StationTunnelSector04',scene);
@@ -63,6 +64,12 @@ export function buildCorridor(stage,{Mesh:B,Material:Mat,Color:C,Node,Texture}){
    box('MauveLamp'+i,x,1.57,2.078,1.18,.065,.028,mauve);
   }
  }
+ // Blind side of Evy's vestibule. Put the matching wall on the right of
+ // the bedroom sightline, leaving the central leftward walk unobstructed.
+ EVY_THRESHOLD.surfaces.forEach(([id,c,u0,u1,y0,y1],i)=>{
+  const za=1.04+(u0+2.15)*.29,zb=1.04+(u1+2.15)*.29;
+  box('EvyThreshold_'+id,-8.84+i*.0022,(y0+y1)/2,(za+zb)/2,.092,y1-y0,zb-za,mat('EvyThreshold_'+id,c));
+ });
  // Closed pressure bulkhead at the far end, lit expert station and dressing.
  box('FarEndBulkhead',-25.96,2.06,0,.24,4.12,4.61,dark);
  box('FarEndCenter',-25.80,1.62,0,.21,3.22,2.72,h);

@@ -1,3 +1,4 @@
+import {expertPodPose,hitsExpertPod,paintExpertPod,paintExpertPodBlast,POD_EJECT,POD_BLAST} from './expert-pod-r111.mjs';
 import {paintExpertEscort} from './expert-escorts-r108.mjs';
 import {paintLuduboShipBank} from './ludubo-ship-bank-r105.mjs';
 import {paintLuduboApproach,luduboShipApproach,LUDUBO_APPROACH_START,LUDUBO_APPROACH_END} from './ludubo-approach-r95.mjs?v=r107';
@@ -5,6 +6,8 @@ import {EVY_MAX_HP,healthPercent} from './character-vitals.mjs';
 // P06.05 / ritorno da Lùdubo. World coordinates are independent of display size.
 const W=360,H=528,TAU=Math.PI*2;
 const AY_LOWER=31;
+export const EXPERT_HOME_BLEND=2.86;
+export const EXPERT_WARP_END=3.70;
 const ayY=y=>y+AY_LOWER+169*Math.max(0,(y-301)/65)**1.38;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -48,8 +51,9 @@ const capsuleLines=[
  [4,'Evy','Posso aiutarti. O ci rivediamo dall’altra parte dello specchio.'],
  [5,'L’Esperto','Tutto quello che mi portavi lo trasformavo in gemme.'],
 ];
+const POD_DIALOGUE_TIME=capsuleLines.reduce((sec,[len])=>sec+len,0);
 const assets=Object.freeze({
- ai:'./night-ay-crown-r93.webp',ayBare:'./night-ay-bare-r93.webp',ayCrown:'./ay-crown-loose-r93.webp',ayPlanet:'./ay-planet-r89.webp',ayGrip:'./ay-grip-r89.webp',ayAnchor:'./ay-anchor-r89.webp',aySweep:'./ay-sweep-r89.webp', expert:'./night-expert-ship.webp',ludubo:'./night-ludubo-orbit.webp',polyps:'./night-polipi.webp',ship:'./evy-ship-art.webp',
+ ai:'./night-ay-crown-r93.webp',ayBare:'./night-ay-bare-r93.webp',ayCrown:'./ay-crown-loose-r93.webp',ayPlanet:'./ay-planet-r89.webp',ayGrip:'./ay-grip-r89.webp',ayAnchor:'./ay-anchor-r89.webp',aySweep:'./ay-sweep-r89.webp', expert:'./night-expert-ship.webp',expertPodCast:'./expert-motion-r101.webp',ludubo:'./night-ludubo-orbit.webp',polyps:'./night-polipi.webp',ship:'./evy-ship-art.webp',
 });
 export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=()=>{},assetUrls={},externalDialogue=false,externalVitals=false}={}){
  if(!['ai','expert'].includes(kind))throw Error('Tratta sconosciuta');
@@ -94,6 +98,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
  const cutX=x=>435-.9*x;
  const palette=['#b1a799','#f5c763','#f46770','#c9abfa'];
  let now=0,t=0,stage='intro',script=ai?introAi:introExpert,idx=0,dtime=0,caption=null,wave=0,waveDelay=.3,cleared=0,astTime=2.3;
+ let capsuleSource=180,capsuleHit=null;
  let hurtFlash=0,shake=0,finish=false,passed=0,lastA=false,lastB=false,retryFrom='waves',introRock=0;
  const notify=(speaker,line,len)=>{caption=line?{speaker,line,left:len}:null;onDialogue(speaker,line,len)};
  function say(s,line,d){notify(s,line,d)}
@@ -208,7 +213,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    phase('ayFall');say('','',0);
    rocks.length=gems.length=0;ultraNotice=0;me.iframe=me.roll=0;
   }
-  else{phase('capsuleScene');scriptStart(capsuleLines);}
+  else{capsuleSource=boss.x;capsuleHit=null;rocks.length=gems.length=0;say('','',0);phase('capsuleEject');}
  }
  function fire(input,dt){
   me.cd=Math.max(0,me.cd-dt);
@@ -392,13 +397,14 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
     boss.hp=Math.max(0,boss.hp-s.dmg);boss.flash=.13;spark(s.x,s.y,'#ffdbad',5,70);shots.splice(i,1);
     if(boss.hp<=0){defeat();return;}
    }
-   if(!ai&&stage==='capsule'&&overlap(s,capPos(),25)){
-    spark(capPos().x,capPos().y,'#fff3aa',50,140);shake=.43;shots.length=0;
-    phase('warp');onCue('part');return;
+   if(!ai&&stage==='capsule'&&hitsExpertPod(s,capPos())){
+    capsuleHit=capPos();shake=.36;shots.length=0;
+    phase('capsuleBlast');onCue('defeat');return;
    }
   }
  }
- function capPos(){return {x:180+11*Math.sin(t*.82),y:214+4*Math.sin(t*2)}}
+ function capAge(){return stage==='capsuleEject'?t:stage==='capsuleScene'?POD_EJECT+t:POD_EJECT+POD_DIALOGUE_TIME+t}
+ function capPos(){return expertPodPose(capAge(),capsuleSource)}
  scriptStart(script);
  function tick(dt,input={}){
   if(finish)return;
@@ -422,8 +428,14 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   if(stage==='warp'){
    me.x=lerp(me.x,W/2,ease(dt*7));me.y=lerp(me.y,246,ease(dt*6));if(t>1.44)me.y-=95*dt*(ai?1-ease((t-LUDUBO_APPROACH_START+.18)/.56):1);
-   if(t>(ai?LUDUBO_APPROACH_END:3.7)&&!finish){finish=true;onFinish({kind,outcome:'cleared'});}
+   if(t>(ai?LUDUBO_APPROACH_END:EXPERT_WARP_END)&&!finish){finish=true;onFinish({kind,outcome:'cleared'});}
    return;
+  }
+  if(stage==='capsuleEject'||stage==='capsuleBlast'){
+   me.x=lerp(me.x,180,dt*1.65);me.y=lerp(me.y,398,dt*1.65);
+   if(stage==='capsuleEject'&&t>=POD_EJECT){phase('capsuleScene');scriptStart(capsuleLines);}
+   else if(stage==='capsuleBlast'&&t>=POD_BLAST){phase('warp');}
+   lastA=!!input.a;lastB=!!input.b;return;
   }
   if(stage==='capsuleScene'){
    me.x=lerp(me.x,180,ease(dt*4));me.y=lerp(me.y,398,ease(dt*4));
@@ -515,7 +527,10 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   for(const s of stars){
    g.globalAlpha=s.a;
    const warp=stage==='warp'&&(!ai||t<LUDUBO_APPROACH_START+.70);
-   if(warp)line([[s.x,s.y],[s.x+(s.x-180)*t*.035,s.y+Math.min(86,6+t*t*s.s*.15)]],s.s>66?'#b1f0ff':'#bc9df8',s.r);
+   if(warp){
+    const braking=ai?1:1-.94*ease((t-2.37)/1.12);
+    line([[s.x,s.y],[s.x+(s.x-180)*t*.035*braking,s.y+Math.min(86,6+t*t*s.s*.15)*braking]],s.s>66?'#b1f0ff':'#bc9df8',s.r);
+   }
    else if(s.r>.84){line([[s.x,s.y],[s.x,s.y+3]],s.s>66?'#94deeb':'#aab3dd',s.r*.68);if(s.r>1.35)line([[s.x-2,s.y+1],[s.x+2,s.y+1]],'#aeefff',.55);}
    else rect('#d7e4fa',s.x,s.y,s.r,s.r);
   }
@@ -906,18 +921,24 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   if(!ai&&['cannons','nose'].includes(stage))drawExpert();
   if(ai&&stage==='hand')drawArm(boss.arm);
-  if(stage==='capsule'||stage==='capsuleScene'){
-   const c=capPos();
-   glow(c.x,c.y,55,'#fac99345');
-   poly([[c.x-8,c.y-18],[c.x+8,c.y-18],[c.x+14,c.y-8],[c.x+13,c.y+14],[c.x+6,c.y+21],[c.x-6,c.y+21],[c.x-13,c.y+14],[c.x-14,c.y-8]],'#c49683','#ffe6b2',1.8);
-   poly([[c.x,c.y-14],[c.x+9,c.y-8],[c.x+7,c.y+6],[c.x-7,c.y+6],[c.x-9,c.y-8]],'#6b477b','#f7c794',1.05);
-   ell('#ff6da7',c.x,c.y-4,4.8,4.7);ell('#80d8f9',c.x-1.5,c.y-6,1.05,1.2);
-   rect('#f3c67a',c.x-4,c.y-15,8,1);
-   if(stage==='capsule'){
-    const d=23+Math.sin(t*5)*3;
-    line([[c.x-d,c.y-8],[c.x-d,c.y-16],[c.x-(d-7),c.y-16]],'#ffe298',1.1);line([[c.x+d,c.y+8],[c.x+d,c.y+16],[c.x+(d-7),c.y+16]],'#ffe298',1.1);
+  if(stage==='capsuleEject'){
+   const leave=ease((t-.53)/1.23);
+   if(leave<1){
+    g.save();g.translate(0,-leave*76);g.globalAlpha=1-leave;
+    drawExpert();
+    if(t>.18){
+     const x=capsuleSource,y=141;
+     poly([[x,y-12],[x+13,y],[x,y+13],[x-13,y]],'#190e1c','#f0a368',1.1);
+     glow(x,y,24,'#eb8b674d');
+    }
+    g.restore();
    }
+   if(t>.38&&t<1.08)paintExpertPodBlast(g,{x:capsuleSource,y:139},(t-.38)*1.9);
   }
+  if(stage==='capsule'||stage==='capsuleScene'||(stage==='capsuleEject'&&t>=.40)){
+   paintExpertPod(g,capPos(),capAge(),art.expertPodCast,stage==='capsule');
+  }
+  if(stage==='capsuleBlast'&&capsuleHit)paintExpertPodBlast(g,capsuleHit,t);
   for(const f of foes){if(f.type==='polyp')drawPolyp(f);else drawWing(f);}
   for(const b of bullets){
    if(b.style==='acid'){
@@ -950,8 +971,10 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   if(stage!=='retry'&&((ai&&stage==='warp')||me.iframe<=0||Math.floor(me.iframe*13)%2===0)){
    const x=me.x,y=me.y,roll=me.roll,d=shake>0&&stage!=='warp'?Math.cos(now*83)*shake*3:0;
-   const approach=ai&&stage==='warp'?luduboShipApproach(t,x,y):{x,y,scale:1,angle:0};
-   g.save();g.globalAlpha=roll>0?.75:1;g.translate(approach.x+d,approach.y);g.rotate(approach.angle);g.scale(approach.scale,approach.scale);
+   const glide=!ai&&stage==='warp'?ease((t-2.28)/1.19):0;
+   const approach=ai&&stage==='warp'?luduboShipApproach(t,x,y):{x:lerp(x,281,glide),y:lerp(y,193,glide),scale:1-.38*glide,angle:.76*glide};
+   const warpFade=!ai&&stage==='warp'?1-ease((t-EXPERT_HOME_BLEND)/.43):1;
+   g.save();g.globalAlpha=(roll>0?.75:1)*warpFade;g.translate(approach.x+d,approach.y);g.rotate(approach.angle);g.scale(approach.scale,approach.scale);
    const flame=4+Math.sin(now*42)*3+Number(stage==='warp')*8;
    glow(0,12,29+flame,'#bb52fa5f');
    const shipAsset=art.ship,haveShip=!!(shipAsset?.complete&&shipAsset.naturalWidth);
@@ -1019,7 +1042,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    font(spk.toLocaleUpperCase('it'),25,yy+10,8,house);
    runs.forEach((l,i)=>font(l,25,yy+24+i*13,10.5,'#f6eff9'));
   }else if(!caption){
-   let txt=stage==='capsule'?'A · COLPISCI LA CAPSULA':stage==='hand'&&ultraEye>0&&!ultraDropped?'OCCHIO APERTO · GEMMA ULTRA':stage==='hand'&&boss.open?'COLPISCI LA MANO':stage==='hand'?'SCHIVA L’AFFONDO':stage==='eye'&&boss.open||stage==='acid'&&boss.open?'PUNTA ALL’OCCHIO':stage==='cannons'?'DISTRUGGI I QUATTRO CANNONI':stage==='warp'?(ai&&t>3.1?'LÙDUBO IN VISTA':'SALTO LUCE'):stage==='intro'?'VOLO LIBERO':stage==='ayFall'?'':'A · FUOCO   B · SCHIVA';
+   let txt=stage==='capsule'?'A · COLPISCI LA CAPSULA':stage==='hand'&&ultraEye>0&&!ultraDropped?'OCCHIO APERTO · GEMMA ULTRA':stage==='hand'&&boss.open?'COLPISCI LA MANO':stage==='hand'?'SCHIVA L’AFFONDO':stage==='eye'&&boss.open||stage==='acid'&&boss.open?'PUNTA ALL’OCCHIO':stage==='cannons'?'DISTRUGGI I QUATTRO CANNONI':stage==='warp'?(ai&&t>3.1?'LÙDUBO IN VISTA':'SALTO LUCE'):stage==='intro'?'VOLO LIBERO':(stage==='ayFall'||stage==='capsuleEject'||stage==='capsuleBlast')?'':'A · FUOCO   B · SCHIVA';
    font(txt,W/2,H-12,8,'#9cb2c9','center');
   }
   if(stage==='retry'){
@@ -1028,5 +1051,5 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   g.restore();
  }
- return {tick,draw,setCaptionLimit(ratio){captionLimit=clamp(ratio*H-38,190,475)},get state(){return Object.freeze({kind,stage,time:t,now,hp:me.hp,maxHp:me.max,health:Math.round(healthPercent(me.hp,me.max)),lives:me.lives,ultraEye:ultraEye>0,ultraDropped,ultraTaken,impactCount:impactMarks.length,ultra: gems.find(x=>x.ultra)?{...gems.find(x=>x.ultra)}:null,bossHP:boss.hp,cannons:boss.can.map(c=>c.hp),me:{x:me.x,y:me.y},crown:stage==='ayFall'?{...crownPose(t),titanGone:t>=AY_FALL_END}:null,bossX:boss.x,eyeX:boss.x+eyeAnchor.dx,eyeY:eyeAnchor.y,bossOpen:!!boss.open,arm:boss.arm?{...boss.arm,palm:sweepPose(boss.arm)}:null,caption:caption?.line??'',dialogue:caption?{...caption}:null,scratchAge,power:me.charge,gems:gems.length,pickups:gems.map(({x,y,ultra})=>({x,y,ultra:!!ultra})),meteors:rocks.filter(r=>r.front).map(({x,y,r,hp})=>({x,y,r,hp})),wave,foes:foes.map(f=>({x:f.x,y:f.y,p:f.p,hp:f.hp})),ships:foes.length,shots:shots.length,bullets:bullets.length,passed,finished:finish});}};
+ return {tick,draw,setCaptionLimit(ratio){captionLimit=clamp(ratio*H-38,190,475)},get state(){return Object.freeze({kind,stage,time:t,now,hp:me.hp,maxHp:me.max,health:Math.round(healthPercent(me.hp,me.max)),lives:me.lives,ultraEye:ultraEye>0,ultraDropped,ultraTaken,impactCount:impactMarks.length,ultra: gems.find(x=>x.ultra)?{...gems.find(x=>x.ultra)}:null,bossHP:boss.hp,cannons:boss.can.map(c=>c.hp),me:{x:me.x,y:me.y},crown:stage==='ayFall'?{...crownPose(t),titanGone:t>=AY_FALL_END}:null,bossX:boss.x,eyeX:boss.x+eyeAnchor.dx,eyeY:eyeAnchor.y,bossOpen:!!boss.open,arm:boss.arm?{...boss.arm,palm:sweepPose(boss.arm)}:null,capsule:['capsuleEject','capsuleScene','capsule'].includes(stage)?capPos():capsuleHit,caption:caption?.line??'',dialogue:caption?{...caption}:null,scratchAge,power:me.charge,gems:gems.length,pickups:gems.map(({x,y,ultra})=>({x,y,ultra:!!ultra})),meteors:rocks.filter(r=>r.front).map(({x,y,r,hp})=>({x,y,r,hp})),wave,foes:foes.map(f=>({x:f.x,y:f.y,p:f.p,hp:f.hp})),ships:foes.length,shots:shots.length,bullets:bullets.length,passed,finished:finish});}};
 }

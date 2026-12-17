@@ -1,3 +1,4 @@
+import {EVY_THRESHOLD} from '../demo-6/assets/lair-threshold-r117.js';
 import {DEMO6_ACTOR_SCALE as rig} from './demo6-actor-scale.mjs';
 import {INDOOR_EXPLORE as lens,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 
@@ -47,8 +48,26 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
  const e=actor('evy',entry.x+1.86,entry.z+entry.s*.36);
  const route=reverse?[...path.slice(0,5).reverse(),point(home.x-.65,bend(home.x)-.30),point(home.x-.64,home.z+.93)]:path;
  const toward=reverse?1:-1;let age=0,t=0,stage='hall-entry',i=0,doorOpen=0,ready=false,near=0,finished=false,encouraged=false,atDoor=false,hurryUntil=0;
+ let evyDoorAt=null,evyHomeAt=null,evyDoorFrom=null;
  let heardXorg=false,xorgLine=-1,xorgAt=0,xorgUntil=0;
  const cam={x:entry.x-.55,z:bend(entry.x)*.84+.16};
+ function guideHome(dt){
+  if(evyHomeAt!==null)return;
+  if(evyDoorAt!==null){
+   const q=ease((t-evyDoorAt-.19)/.86);
+   pose(e,lerp(evyDoorFrom.x,goal.x+.13,q),lerp(evyDoorFrom.z,goal.z-.88,q),dt);
+   if(q>=1){evyHomeAt=t;e.moving=false;}
+   return;
+  }
+  const target=route[i],d=dist(e,target);
+  if(d<.09){
+   if(i<route.length-1)i++;
+   else{evyDoorAt=t;evyDoorFrom={x:e.x,z:e.z};}
+   return;
+  }
+  const q=Math.min(1,3.04*dt/d);
+  move(e,(target.x-e.x)*q,(target.z-e.z)*q,dt,false);
+ }
  function tick(dt,input){
   if(finished||dt<=0)return;
   t+=dt;age+=dt;
@@ -64,6 +83,7 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
   }else if(stage==='hall'){
    const dx=input.x||0,dz=input.y||0,len=Math.max(1,Math.hypot(dx,dz)),speed=INDOOR_WALK_SPEED*dt/len;
    move(p,dx*speed,dz*speed,dt);
+   if(reverse)guideHome(dt);else{
    const gap=dist(e,p), catching=reverse?p.x<e.x-.22:p.x>e.x+.22;
    // Guide on a separate route; wait when Ignazio stops, walk back to
    // reunite if he retraces his steps. Never copy his directional input.
@@ -76,6 +96,7 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
    if(!e.moving&&gap>.85){
     const pivot=age>.20?(Math.round(Math.atan2(p.x-e.x,p.z-e.z)/(Math.PI/4))+8)%8:e.face;
     if(gap>2.65||i===route.length-1)e.face=pivot;
+   }
    }
    const dGoal=Math.hypot(p.x-goal.x,(p.z-goal.z)*.88);
    near=1-clamp((dGoal-.60)/2.20,0,1);
@@ -93,17 +114,18 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
     encouraged=true;hurryUntil=t+3.6;
     onDialogue('Evy',EVY_HURRY);
    }
-   doorOpen=clamp(doorOpen+dt*(passing?1.85:-1.6),0,1);
+   doorOpen=clamp(doorOpen+dt*((passing||reverse&&evyDoorAt!==null)?1.85:-1.6),0,1);
    ready=passing&&doorOpen>=.92;
    if(input.aPressed&&ready){stage='hall-cross';age=0;ready=false;p.from={x:p.x,z:p.z};e.from={x:e.x,z:e.z};}
   }else{
-   for(const [a,delay,sign] of [[e,0,1],[p,.34,-1]]){
+   if(reverse)guideHome(dt);
+   for(const [a,delay,sign] of (reverse?[[p,.02,-1]]:[[e,0,1],[p,.34,-1]])){
     const local=age-delay,alignment=ease(local/.40),step=ease((local-.25)/.86),turn=ease((local-.91)/.57);
     const x=lerp(a.from.x,goal.x+sign*.29,alignment)+2.05*turn;
     const z=lerp(a.from.z,goal.z+goal.s*.86,step)+goal.s*.10*turn;
     pose(a,x,z,dt);
    }
-   if(age>1.85)finished=true;
+   if(age>(reverse?1.54:1.85))finished=true;
   }
   const framing=stage==='hall-entry'?entry.x-.57:stage==='hall-cross'?goal.x:p.x;
   const wantX=clamp(framing,X0+2.55,X1-2.67),
@@ -197,7 +219,7 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
   // One projected coordinate system for all geometry, rings, feet and shadows.
   const dx=2.42;
   for(let n=0;n<13;n++){
-   const a=X0+n*dx,b=a+dx;
+   const a=X0+n*dx,b=Math.min(X1,a+dx);if(b<=a)continue;
    if(b<cam.x-11||a>cam.x+11)continue;
    face(n%2?'#383149':'#342d46',a,b,0,3.95,H,'#242236');
    face(n%2?'#443650':'#3e314b',a+.09,b-.10,1.00,3.52,H-.026,'#2a2439');
@@ -227,6 +249,12 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
     const bx=a+.36+(j*.377+n*.612)%1.9,z=bend(bx)-.8+((j*37+n*57)%19)*.12;
     polygon(null,[[bx,0,z],[bx+.11,0,z+.02],[bx+.16,0,z+.10]].map(q=>project(...q)),'#7f6d824d',.8);
    }
+  }
+  if(X1-cam.x<11){
+   EVY_THRESHOLD.surfaces.forEach(([id,c,u0,u1,y0,y1],i)=>{
+    const x=X1-i*.003;
+    polygon(c,[arc(x,y0,u0),arc(x,y0,u1),arc(x,y1,u1),arc(x,y1,u0)],i===0?'#242236':null);
+   });
   }
   // Opposite side of the ring: the only outer door, between real portholes.
   const xs=[-21.99,-16.13,-12.16,-8.25,-4.46,-.57,3.29];
@@ -266,14 +294,14 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
   }
   const ordered=[p,e,...residents].sort((a,b)=>b.z-a.z);
   for(const a of ordered){
-   const human=a===p||a===e;
+   const human=a===p||a===e;if(reverse&&a===e&&evyHomeAt!==null)continue;
    const body=rig[a.kind];
    const [u,v]=project(a.x,0,a.z),[,head]=project(a.x,a.h??body?.height??1.52,a.z);
    if(u< -63||u>w+63)continue;
    if(human){
     // Once beyond the wall, paint only the part that is visible through
     // the opening. The actor keeps walking laterally behind the jamb.
-    const aperture=stage==='hall-entry'?entry:stage==='hall-cross'?goal:null;
+    const aperture=stage==='hall-entry'?entry:stage==='hall-cross'||(a===e&&reverse&&evyDoorAt!==null)?goal:null;
     const beyond=aperture&&(a.z-aperture.z)*aperture.s>.005;
     g.save();
     if(beyond){
@@ -291,7 +319,7 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
    bulkhead(home,reverse?opening:entryOpen,'',true,true);
  }
  return {tick,draw,get state(){
-  return {stage,age,finished,p:{...p},evy:{...e},cam:{...cam},ready,near,doorOpen,hurry:stage==='hall'&&t<hurryUntil,
+  return {stage,age,finished,p:{...p},evy:{...e},cam:{...cam},ready,near,doorOpen,evyAtHome:evyHomeAt!==null,roomLead:evyHomeAt===null?0:Math.max(0,t-evyHomeAt),hurry:stage==='hall'&&t<hurryUntil,
    xorgLine:stage==='hall'?xorgLine:-1,
    go:stage==='hall'&&(near>.02||Math.abs(p.x-goal.x)<3.15)?{x:goal.x-p.x,y:-goal.s*2}:null,
    props:residents.map(n=>({kind:n.kind,x:n.x,z:n.z}))};

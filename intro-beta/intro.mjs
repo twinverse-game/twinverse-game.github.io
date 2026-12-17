@@ -31,8 +31,9 @@ import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r95';
 import {createDriverNpc} from './driver-npc.mjs?v=r95';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r96';
-import {loadEngine} from './engine.mjs?v=r92';
-import {createNightRoute,nightById} from './night-route.mjs?v=r108';
+import {loadEngine} from './engine.mjs?v=r117';
+import {attachOriginalLair} from './return-room-native-r115.mjs?v=r117';
+import {createNightRoute,nightById} from './night-route.mjs?v=r117';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
@@ -202,7 +203,7 @@ function setPhase(next){
  if(next!=='night')night?.stop();
  if(next!=='brawl'){voltaLocked=null;voltaLimits=null;}
  if(next!=='evy'){continuation?.leave();$('continuation-opponent').hidden=true;$('continuation-status').hidden=true;$('restart').textContent='Rigioca l’introduzione';}
- if(next!=='night')for(const attr of ['data-night-caption-lane','data-night-flight','data-ludubo-dialogue'])$('game-window').removeAttribute(attr);
+ if(next!=='night')for(const attr of ['data-night-caption-lane','data-night-flight','data-ludubo-dialogue','data-lair-dialogue'])$('game-window').removeAttribute(attr);
  voice.stop();bridgePortal?.hide();
  if(insideAvatar?.plane){insideAvatar.plane.rotation.z=0;insideAvatar.plane.scaling.y=1;}
  enemyLife.hide();
@@ -426,7 +427,7 @@ async function run(){
  resetFleet();pos={...room.spawn};
  setPhase('title');setTitleCamera();captureSafe();
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
- let hallCaptionVisible=false,nightCaptionKey='',streetBarkKey=null;
+ let hallCaptionVisible=false,nightCaptionKey='',streetBarkKey=null,lairCaptionKey=null;
  const expertSpeaker={id:'esperto',name:'Esperto',portrait:'./ritratto-esperto-r102.webp'};
  const nightWindow=$('game-window');
  const corridorSpeakers={
@@ -434,9 +435,9 @@ async function run(){
   'Sconosciuto 1':{id:'hall-cat',name:'Sconosciuto 1',portrait:'./hall-cat-portrait-r81.webp'},
   'Sconosciuto 2':{id:'hall-slime',name:'Sconosciuto 2',portrait:'./hall-slime-portrait-r81.webp'}
  };
- night=createNightRoute({screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
-  onStage(entry){hallCaptionVisible=false;nightCaptionKey='';streetBarkKey=null;caption.hidden=true;captionUntil=0;
-   nightWindow.removeAttribute('data-night-caption-lane');nightWindow.removeAttribute('data-ludubo-dialogue');
+ night=createNightRoute({nativeLair:attachOriginalLair({B,engine,canvas}),screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
+  onStage(entry){hallCaptionVisible=false;nightCaptionKey='';streetBarkKey=null;lairCaptionKey=null;caption.hidden=true;captionUntil=0;
+   nightWindow.removeAttribute('data-night-caption-lane');nightWindow.removeAttribute('data-ludubo-dialogue');nightWindow.removeAttribute('data-lair-dialogue');
    nightWindow.toggleAttribute('data-night-flight',entry.mode==='flight');
    paintNightControls(entry);markIndex(entry.id);
   },
@@ -455,7 +456,7 @@ async function run(){
     if(key!==nightCaptionKey){
      nightCaptionKey=key;
      if(q){
-      const actor=q.speaker==='Ignazio'?playerSpeaker:q.speaker==='Evy'?evySpeaker:narratorSpeaker;
+      const actor=q.speaker==='Ignazio'?playerSpeaker:q.speaker==='Evy'?evySpeaker:q.speaker==='L’Esperto'?expertSpeaker:narratorSpeaker;
       if(entry.mode==='flight'){
        display.say(q.line,actor,cafeAtlas);captionUntil=Infinity;
        $('caption-name').textContent=q.speaker;
@@ -463,7 +464,7 @@ async function run(){
      }else{caption.hidden=true;captionUntil=0;}
     }
    }
-   if(entry.mode==='flight'){display.paint({health:beat.health,lives:beat.lives});return;}
+   if(entry.mode==='flight'){display.paint({health:beat.health,lives:beat.lives});if(entry.kind==='expert')display.show(!(stage==='warp'&&beat.time>=3.43));return;}
    if(entry.kind==='ludubo'){
     const speech=beat?.dialogue,bark=stage==='town'&&!speech?beat?.streetTalk:null;
     const key=speech?'line:'+speech.speaker+'|'+speech.line:bark?'street:'+bark.key:null;
@@ -481,6 +482,17 @@ async function run(){
      }else{caption.hidden=true;captionUntil=0;}
     }
    }
+   if(entry.kind==='portal'){
+    const speech=beat?.dialogue,key=speech?speech.speaker+'|'+speech.line:null;
+    nightWindow.toggleAttribute('data-lair-dialogue',Boolean(speech));
+    if(key!==lairCaptionKey){
+     lairCaptionKey=key;
+     if(speech){display.say(speech.line,speech.speaker==='Evy'?evySpeaker:playerSpeaker,cafeAtlas);captionUntil=Infinity;}
+     else{caption.hidden=true;captionUntil=0;}
+    }
+    const label=stage==='room'||stage==='after-knob'?'Continua':stage==='knob'?'Raccogli':stage==='music'&&beat.age>=4.4?'Tira':'Interagisci';
+    if($('a-label').textContent!==label){$('a-label').textContent=label;act.setAttribute('aria-label','Tasto A: '+label);}
+   }
    if(hallCaptionVisible&&!(beat?.hall?.hurry||beat?.hall?.xorgLine>=0)){hallCaptionVisible=false;caption.hidden=true;captionUntil=0;}
    if(entry.kind==='ludubo'){
     const city=stage==='town',story=city&&beat.backward&&beat.line<2,combat=city&&!story;
@@ -491,7 +503,7 @@ async function run(){
     if(combat)display.paint(vitals.state);
     keys.textContent=combat?'Croce · muoviti | A · azione | B · calcio | A+B · sgambetto':'Croce · muoviti | A · interagisci';
    }
-   const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross','hangar-entry','launch'].includes(stage);
+   const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross','hangar-entry','launch','lair-entry'].includes(stage);
    const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready)&&(stage!=='hangar'||beat.canBoard)&&(stage!=='approach'||beat.shop?.canTalk)&&(stage!=='deal'||beat.shop?.canAdvance),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
    act.setAttribute('aria-disabled',String(!actionOK));dpad.setAttribute('aria-disabled',String(!moveOK));
    const go=beat?.hall?.go;

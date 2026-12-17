@@ -1,4 +1,4 @@
-import {adaptDemo6Bundle} from './demo6-runtime-patches.mjs?v=r92';
+import {adaptDemo6Bundle} from './demo6-runtime-patches.mjs?v=r117';
 /* Reuse the exact Babylon runtime already shipped with Demo 6 (9.38.0),
  * and expose its director without mounting the standalone shell. */
 export async function loadEngine(){

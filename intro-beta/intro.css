@@ -393,5 +393,5 @@ body[data-intro-state=night] #view{visibility:hidden}
 #game-window[data-night-flight] #caption{bottom:4px;box-sizing:border-box;width:min(95%,540px);max-width:95%;line-height:1.24}
 @media (max-height:720px){#game-window[data-night-flight] #caption{font-size:.70rem;padding-block:4px}}
 
-#game-window[data-ludubo-dialogue] #caption{bottom:4px;box-sizing:border-box;width:min(95%,540px);max-width:95%;line-height:1.24}
-@media (max-height:720px){#game-window[data-ludubo-dialogue] #caption{font-size:.70rem;padding-block:4px}}
+#game-window:is([data-ludubo-dialogue],[data-lair-dialogue]) #caption{bottom:4px;box-sizing:border-box;width:min(95%,540px);max-width:95%;line-height:1.24}
+@media (max-height:720px){#game-window:is([data-ludubo-dialogue],[data-lair-dialogue]) #caption{font-size:.70rem;padding-block:4px}}
