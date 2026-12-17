@@ -1,3 +1,4 @@
+import {returnCel,attachReturnDoor} from './lair-portal-r118.mjs';
 /* Import the exact Demo 6 R21 production patches, but never mount its
  * standalone React shell. The native Beta console renders the presentation. */
 import * as entrance from "../demo-6/assets/entrance-audio-r1.js";
@@ -73,7 +74,8 @@ export async function adaptDemo6Bundle(originalText) {
   window.__twinVerseIgnazioArcade = Object.freeze({render,revision:'demo6-entrance-sound-r1'});
   window.__twinVerseEvyArcade=await makeEvyArcade();
   window.__twinVerseGrapple=makeGrappleAdapter();
-  window.__twinVerseDimension=dimension;
+  window.__twinVerseDimension=attachReturnDoor(dimension);
+  window.__twinVerseReturnCel=returnCel;
   window.__twinVersePort={paintPorthole,paintDebris,mountEvyStar,tickEvyStar};
   window.__twinVerseCorridor=buildCorridor;
   window.__twinVerseBedroom=buildBedroomWithClearDuvet(buildBedroom);
@@ -85,7 +87,7 @@ export async function adaptDemo6Bundle(originalText) {
   s=patchPorthole(s,replaceOnce);
   s=patchCorridor(s,replaceOnce);
   s=replaceOnce(s,'this.camera.position.set(this.currentCamPos.x+s,this.currentCamPos.y+c,this.currentCamPos.z)','this.camera.position.set(this.currentCamPos.x+(e.fixedDuelCamera?0:s),this.currentCamPos.y+(e.fixedDuelCamera?0:c),this.currentCamPos.z)');
-  s=replaceOnce(s,'let i=e===`Ignazio`?this.ignazioExternalSheet:this.evyExternalSheet;return Y$.updateDynamicTexture(e,t,n,r,i)','let i=e===`Ignazio`?this.ignazioExternalSheet:this.evyExternalSheet;if(e===`Evy`){this.__evyArcadeApplied=window.__twinVerseEvyArcade.render(this,M,e,n,t);if(this.__evyArcadeApplied)return `evy-arcade-r1`;}if(e===`Ignazio`){this.__ignArcadeApplied=window.__twinVerseEvyArcade.render(this,M,e,n,t)||window.__twinVerseIgnazioArcade.render(this,M,n,t);if(this.__ignArcadeApplied)return `arcade-r1`;}return Y$.updateDynamicTexture(e,t,n,r,i)');
+  s=replaceOnce(s,'let i=e===`Ignazio`?this.ignazioExternalSheet:this.evyExternalSheet;return Y$.updateDynamicTexture(e,t,n,r,i)','let i=e===`Ignazio`?this.ignazioExternalSheet:this.evyExternalSheet;if(n.returnCel&&window.__twinVerseReturnCel(this,e,n,t)){if(e===`Evy`)this.__evyArcadeApplied=true;else this.__ignArcadeApplied=true;return `r118-portal`;}if(e===`Evy`){this.__evyArcadeApplied=window.__twinVerseEvyArcade.render(this,M,e,n,t);if(this.__evyArcadeApplied)return `evy-arcade-r1`;}if(e===`Ignazio`){this.__ignArcadeApplied=window.__twinVerseEvyArcade.render(this,M,e,n,t)||window.__twinVerseIgnazioArcade.render(this,M,n,t);if(this.__ignArcadeApplied)return `arcade-r1`;}return Y$.updateDynamicTexture(e,t,n,r,i)');
   // During the hand-off, retain complete sprites beyond the threshold.
   // The actual airlock jamb and wall perform occlusion instead of disabling the sprites at the door plane.
   s=replaceOnce(s,'let x=e.levelId===2||e.ignazio.x>I$.doorX+.08','let x=e.levelId===2||(e.beat===24||e.beat===25)||e.ignazio.x>I$.doorX+.08');

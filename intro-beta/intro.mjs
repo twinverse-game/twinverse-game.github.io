@@ -31,9 +31,9 @@ import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r95';
 import {createDriverNpc} from './driver-npc.mjs?v=r95';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r96';
-import {loadEngine} from './engine.mjs?v=r117';
-import {attachOriginalLair} from './return-room-native-r115.mjs?v=r117';
-import {createNightRoute,nightById} from './night-route.mjs?v=r117';
+import {loadEngine} from './engine.mjs?v=r118';
+import {attachOriginalLair} from './return-room-native-r115.mjs?v=r118';
+import {createNightRoute,nightById} from './night-route.mjs?v=r118';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
@@ -490,7 +490,7 @@ async function run(){
      if(speech){display.say(speech.line,speech.speaker==='Evy'?evySpeaker:playerSpeaker,cafeAtlas);captionUntil=Infinity;}
      else{caption.hidden=true;captionUntil=0;}
     }
-    const label=stage==='room'||stage==='after-knob'?'Continua':stage==='knob'?'Raccogli':stage==='music'&&beat.age>=4.4?'Tira':'Interagisci';
+    const label=stage==='room'||stage==='after-knob'?'Continua':stage==='knob'?'Raccogli':'Interagisci';
     if($('a-label').textContent!==label){$('a-label').textContent=label;act.setAttribute('aria-label','Tasto A: '+label);}
    }
    if(hallCaptionVisible&&!(beat?.hall?.hurry||beat?.hall?.xorgLine>=0)){hallCaptionVisible=false;caption.hidden=true;captionUntil=0;}
@@ -503,7 +503,7 @@ async function run(){
     if(combat)display.paint(vitals.state);
     keys.textContent=combat?'Croce · muoviti | A · azione | B · calcio | A+B · sgambetto':'Croce · muoviti | A · interagisci';
    }
-   const locked=['landing','landing-city','board','cockpit','exit','departure','pull','hall-entry','hall-cross','hangar-entry','launch','lair-entry'].includes(stage);
+   const locked=['landing','landing-city','board','cockpit','exit','departure','music','pull','hall-entry','hall-cross','hangar-entry','launch','lair-entry'].includes(stage);
    const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready)&&(stage!=='hangar'||beat.canBoard)&&(stage!=='approach'||beat.shop?.canTalk)&&(stage!=='deal'||beat.shop?.canAdvance),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
    act.setAttribute('aria-disabled',String(!actionOK));dpad.setAttribute('aria-disabled',String(!moveOK));
    const go=beat?.hall?.go;

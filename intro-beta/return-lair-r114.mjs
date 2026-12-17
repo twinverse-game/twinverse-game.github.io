@@ -4,6 +4,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const get=path=>{if(typeof Image==='undefined')return null;const el=new Image();el.src=new URL(path,import.meta.url);return el};
 const sit=get('../demo-6/assets/evy-jazz-seated-r1.webp');
 const idle=get('../demo-6/assets/evy-arcade-r1-idle.webp');
+export const loadLairSeat=()=>Promise.all([sit.decode(),idle.decode()]);
 const has=i=>i?.complete&&i.naturalWidth;
 export const LAIR_SEAT=Object.freeze({x:106,y:250});
 export const LAIR_ENTRY_SECONDS=1.16, EVY_BED_SECONDS=3.12;
