@@ -1,4 +1,6 @@
-import {paintLuduboApproach,LUDUBO_APPROACH_START,LUDUBO_APPROACH_END} from './ludubo-approach-r95.mjs';
+import {paintExpertEscort} from './expert-escorts-r108.mjs';
+import {paintLuduboShipBank} from './ludubo-ship-bank-r105.mjs';
+import {paintLuduboApproach,luduboShipApproach,LUDUBO_APPROACH_START,LUDUBO_APPROACH_END} from './ludubo-approach-r95.mjs?v=r107';
 import {EVY_MAX_HP,healthPercent} from './character-vitals.mjs';
 // P06.05 / ritorno da Lùdubo. World coordinates are independent of display size.
 const W=360,H=528,TAU=Math.PI*2;
@@ -65,7 +67,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
  const me={x:180,y:425,hp:EVY_MAX_HP,max:EVY_MAX_HP,lives:3,iframe:0,roll:0,rollCd:0,charge:0,cd:0,special:1};
  const foes=[],bullets=[],shots=[],dust=[],rocks=[],gems=[],impactMarks=[],expertLayers=new Map();
  let captionLimit=393;
- let ultraDropped=false,ultraTaken=false,ultraEye=0,ultraNotice=0;
+ let ultraDropped=false,ultraTaken=false,ultraEye=0,ultraNotice=0,expertStarter=false,expertGemNext=0;
  const ultraThreshold=()=>boss.hp<=boss.max*.20;
  const eyeAnchor={dx:105,y:ayY(111)},armSource={x:W+106,y:H+112};
  const GRIP_CONTACT=.86, RISE_START=1.31, RISE_END=3.94;
@@ -124,6 +126,14 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   impactAt(boss.x+eyeAnchor.dx,eyeAnchor.y,'eye');
   onCue('pickup');
  }
+ function expertGem(x,y,ultra=false){
+  if(ultra){
+   if(ultraDropped)return;
+   ultraDropped=true;ultraNotice=2.4;
+  }else if(gems.filter(g=>!g.ultra).length>=3)return;
+  gems.push({x:clamp(x,22,W-22),y:clamp(y,125,345),age:0,ultra,expert:true});
+  if(ultra)impactAt(x,y,'eye');else spark(x,y,'#b3fffb',8,44);
+ }
  function hit(p=1,source='enemy'){
   if(me.iframe>0||me.roll>0||(stage==='intro'&&source!=='meteor')||stage==='retry'||stage==='warp'||stage==='capsuleScene')return false;
   me.hp=Math.max(0,me.hp-p*damageUnit);if(me.hp<1e-6)me.hp=0;me.charge=Math.max(0,me.charge-1);me.iframe=1.15;shake=.25;hurtFlash=.19;
@@ -181,11 +191,14 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }else if(retryFrom==='intro'){astTime=2.3;phase('intro');scriptStart(introExpert);
   }else if(retryFrom==='nose'){
    boss.hp=boss.max=290;boss.can.forEach(c=>c.hp=0);phase('nose');boss.delay=1.6;
+   if(ultraTaken)me.charge=4;
+   else if(ultraDropped)gems.push({x:180,y:164,age:0,ultra:true,expert:true});
    say('Evy','Riprendiamo dal muso.',2.5);
   }else{setCannons();phase('cannons');say('Evy','Tieni duro. Abbattiamo i suoi cannoni.',2.8)}
 
  }
  function setCannons(){
+  expertStarter=false;expertGemNext=0;cleared=0;
   boss.can=[[-97,16],[-60,16],[60,16],[97,16]].map(([x,y])=>({x:180+x,y:93+y,dx:x,dy:y,max:70,hp:70,cd:.46+Math.abs(x)/140+rng()*.3,flash:0}));
  }
  function defeat(){
@@ -301,6 +314,11 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
  function updateExpert(dt){
   if(stage==='cannons'){
    const live=boss.can.filter(c=>c.hp>0),n=live.length;
+   if(n&&!expertStarter&&t>=.68){
+    expertStarter=true;expertGemNext=t+7.5;expertGem(clamp(me.x,52,308),207);
+   }else if(n&&t>=expertGemNext&&expertStarter&&me.charge<3&&!gems.some(q=>!q.ultra)){
+    expertGemNext=t+8.0;expertGem(clamp(me.x,52,308),208);
+   }
    for(const c of boss.can){
     c.x=boss.x+c.dx;c.y=93+c.dy;c.flash=Math.max(0,c.flash-dt);
     if(c.hp<=0)continue;
@@ -309,7 +327,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
     aimed(c.x,c.y+12,173+(4-n)*18,Math.min(4,5-n),.138,{r:n<=2?5.4:4.4});
    }
    if(n&&n<4&&boss.delay<=0){boss.delay=5.1-n*.56;group(2+4-n,4-n,true);}
-   if(!n){phase('nose');boss.hp=boss.max=290;boss.delay=2.4;say('L’Esperto','Non ho ancora finito, Sima Evy!',2.6);onCue('alarm');}
+   if(!n){expertGem(boss.x,145,true);phase('nose');boss.hp=boss.max=290;boss.delay=2.4;say('L’Esperto','Non ho ancora finito, Sima Evy!',2.6);onCue('alarm');}
    return;
   }
   if(stage==='nose'){
@@ -330,7 +348,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    const f=foes.findIndex(f=>overlap(s,f,f.r+2));
    if(f>=0){
     const o=foes[f];o.hp-=ai?Math.max(1,Math.floor(s.dmg/4)):1;spark(s.x,s.y,'#e4fb98',3,42);
-    if(o.hp<=0){spark(o.x,o.y,o.type==='polyp'?palette[o.p]:'#fadb8a',10,82);foes.splice(f,1);cleared++;if(ai&&((stage==='waves'&&!foes.length)||cleared%6===0))gems.push({x:o.x,y:o.y,age:0});else if(!ai&&cleared%8===0){me.charge=Math.min(3,me.charge+1);me.special=Math.min(1,me.special+.5);}}
+    if(o.hp<=0){spark(o.x,o.y,o.type==='polyp'?palette[o.p]:'#fadb8a',10,82);foes.splice(f,1);cleared++;if(ai&&((stage==='waves'&&!foes.length)||cleared%6===0))gems.push({x:o.x,y:o.y,age:0});else if(!ai&&cleared%3===0&&me.charge<3)expertGem(o.x,o.y);}
     shots.splice(i,1);continue;
    }
    const rock=rocks.findIndex(r=>overlap(r,s,r.r+2));
@@ -368,7 +386,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    }
    if(!ai&&stage==='cannons'){
     const c=boss.can.find(c=>c.hp>0&&overlap(s,c,22));
-    if(c){c.hp=Math.max(0,c.hp-s.dmg);c.flash=.12;shots.splice(i,1);spark(s.x,s.y,'#ffcb8e',4,68);if(c.hp<=0){onCue('part');shake=.32;spark(c.x,c.y,'#fff0a8',25,130);boss.delay=Math.min(boss.delay,.36);for(const q of boss.can)q.cd=Math.min(q.cd,.49);}continue;}
+    if(c){c.hp=Math.max(0,c.hp-s.dmg);c.flash=.12;shots.splice(i,1);spark(s.x,s.y,'#ffcb8e',4,68);if(c.hp<=0){onCue('part');shake=.32;spark(c.x,c.y,'#fff0a8',25,130);boss.delay=Math.min(boss.delay,.36);for(const q of boss.can)q.cd=Math.min(q.cd,.49);if(boss.can.some(q=>q.hp>0))expertGem(c.x,c.y+19);}continue;}
    }
    if(!ai&&stage==='nose'&&overlap(s,{x:boss.x,y:boss.y+29},43)){
     boss.hp=Math.max(0,boss.hp-s.dmg);boss.flash=.13;spark(s.x,s.y,'#ffdbad',5,70);shots.splice(i,1);
@@ -403,7 +421,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    return;
   }
   if(stage==='warp'){
-   me.x=lerp(me.x,W/2,ease(dt*7));me.y=lerp(me.y,246,ease(dt*6));if(t>1.44)me.y-=95*dt;
+   me.x=lerp(me.x,W/2,ease(dt*7));me.y=lerp(me.y,246,ease(dt*6));if(t>1.44)me.y-=95*dt*(ai?1-ease((t-LUDUBO_APPROACH_START+.18)/.56):1);
    if(t>(ai?LUDUBO_APPROACH_END:3.7)&&!finish){finish=true;onFinish({kind,outcome:'cleared'});}
    return;
   }
@@ -459,8 +477,8 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
     else{me.charge=Math.max(me.charge,Math.min(3,me.charge+1));me.special=Math.min(1,me.special+.5);}
     spark(q.x,q.y,q.ultra?'#fff5b4':'#b3fffb',q.ultra?25:12,66);onCue('pickup');continue;
    }
-   if((d<(q.ultra?145:100)||stage==='calm'||stage==='planet'||stage==='grasp')&&d>0){const v=d<100?208:163;q.x+=dt*v*dx/d;q.y+=dt*v*dy/d;}
-   else q.y=Math.min(H-42,q.y+dt*(q.ultra?147:128));
+   if((d<(q.ultra?(q.expert?255:145):100)||stage==='calm'||stage==='planet'||stage==='grasp')&&d>0){const v=d<100?208:163;q.x+=dt*v*dx/d;q.y+=dt*v*dy/d;}
+   else q.y=Math.min(q.expert&&caption?deck-4:H-42,q.y+dt*(q.ultra?147:128));
    if(!q.ultra&&q.age>13)gems.splice(i,1);
   }
   shootCollisions(dt);
@@ -502,7 +520,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    else rect('#d7e4fa',s.x,s.y,s.r,s.r);
   }
   g.globalAlpha=1;
-  if(ai&&stage==='warp'&&t>=LUDUBO_APPROACH_START)paintLuduboApproach(g,t,{city:art.ludubo,ship:art.ship});
+  if(ai&&stage==='warp'&&t>=LUDUBO_APPROACH_START)paintLuduboApproach(g,t,{city:art.ludubo});
   function drawRock(a){
    g.save();g.translate(a.x,a.y);const r=a.r,m=a.seed;
    if(a.front){
@@ -563,16 +581,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    ell('#a8ff65',-.8,4,3.2,1.3);line([[-1,5],[-2,9],[1,10]],'#7ad865',.65);
    g.restore();
   }
-  function drawWing(o){
-   const c=o.p<2?'#f4cb7b':'#ff8637';
-   g.save();g.translate(o.x,o.y);g.rotate(Math.sin(o.t*2)*.20);
-   poly([[-15,-7],[-10,-11],[-6,-6],[-2,-15],[2,-15],[6,-6],[10,-11],[15,-7],[11,5],[5,6],[2,13],[-2,13],[-5,6],[-11,5]],'#443052','#ffe6a1',1.1);
-   poly([[-12,-5],[-5,-3],[-3,6],[-8,5]],c);poly([[12,-5],[5,-3],[3,6],[8,5]],c);
-   poly([[0,-11],[4,-1],[2,6],[-2,6],[-4,-1]],'#fa6ca6','#914981',1.1);
-   line([[-14,-5],[-9,-4],[-8,-1]],'#fff1a3');line([[14,-5],[9,-4],[8,-1]],'#fff1a3');
-   line([[-6,-8],[-7,-15]],'#87dbf6',1.1);line([[6,-8],[7,-15]],'#87dbf6',1.1);
-   g.restore();
-  }
+  function drawWing(o){paintExpertEscort(g,o);}
   function splitBody(){
    const source=art.ai,anchor=art.ayAnchor;
    if(ayLayer.body||!source?.naturalWidth||!anchor?.naturalWidth)return ayLayer.body;
@@ -939,13 +948,15 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    glow(s.x,s.y,s.r*3,'#85eaff55');
    line([[s.x,s.y-4],[s.x-s.vx*.014,s.y+9]],'#aeedfe',s.r);ell('#fff7ed',s.x,s.y-3,s.r*.47,s.r*.86);
   }
-  if(!(ai&&stage==='warp'&&t>LUDUBO_APPROACH_START+1.15)&&stage!=='retry'&&(me.iframe<=0||Math.floor(me.iframe*13)%2===0)){
+  if(stage!=='retry'&&((ai&&stage==='warp')||me.iframe<=0||Math.floor(me.iframe*13)%2===0)){
    const x=me.x,y=me.y,roll=me.roll,d=shake>0&&stage!=='warp'?Math.cos(now*83)*shake*3:0;
-   g.save();g.globalAlpha=roll>0?.75:1;g.translate(x+d,y);
+   const approach=ai&&stage==='warp'?luduboShipApproach(t,x,y):{x,y,scale:1,angle:0};
+   g.save();g.globalAlpha=roll>0?.75:1;g.translate(approach.x+d,approach.y);g.rotate(approach.angle);g.scale(approach.scale,approach.scale);
    const flame=4+Math.sin(now*42)*3+Number(stage==='warp')*8;
    glow(0,12,29+flame,'#bb52fa5f');
    const shipAsset=art.ship,haveShip=!!(shipAsset?.complete&&shipAsset.naturalWidth);
-   if(haveShip){
+   const banked=haveShip&&paintLuduboShipBank(g,shipAsset,approach.bank??0);
+   if(haveShip&&!banked){
     g.imageSmoothingEnabled=true;
     if(shipAsset.naturalWidth>=shipAsset.naturalHeight*2.7&&shipAsset.naturalHeight>=192)g.drawImage(shipAsset,192,0,192,192,-25,-25,50,50);
     else g.drawImage(shipAsset,-22,-24,44,47);
@@ -1017,5 +1028,5 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
   }
   g.restore();
  }
- return {tick,draw,setCaptionLimit(ratio){captionLimit=clamp(ratio*H-38,190,475)},get state(){return Object.freeze({kind,stage,time:t,now,hp:me.hp,maxHp:me.max,health:Math.round(healthPercent(me.hp,me.max)),lives:me.lives,ultraEye:ultraEye>0,ultraDropped,ultraTaken,impactCount:impactMarks.length,ultra: gems.find(x=>x.ultra)?{...gems.find(x=>x.ultra)}:null,bossHP:boss.hp,cannons:boss.can.map(c=>c.hp),me:{x:me.x,y:me.y},crown:stage==='ayFall'?{...crownPose(t),titanGone:t>=AY_FALL_END}:null,bossX:boss.x,eyeX:boss.x+eyeAnchor.dx,eyeY:eyeAnchor.y,bossOpen:!!boss.open,arm:boss.arm?{...boss.arm,palm:sweepPose(boss.arm)}:null,caption:caption?.line??'',dialogue:caption?{...caption}:null,scratchAge,power:me.charge,gems:gems.length,meteors:rocks.filter(r=>r.front).map(({x,y,r,hp})=>({x,y,r,hp})),wave,foes:foes.map(f=>({x:f.x,y:f.y,p:f.p,hp:f.hp})),ships:foes.length,shots:shots.length,bullets:bullets.length,passed,finished:finish});}};
+ return {tick,draw,setCaptionLimit(ratio){captionLimit=clamp(ratio*H-38,190,475)},get state(){return Object.freeze({kind,stage,time:t,now,hp:me.hp,maxHp:me.max,health:Math.round(healthPercent(me.hp,me.max)),lives:me.lives,ultraEye:ultraEye>0,ultraDropped,ultraTaken,impactCount:impactMarks.length,ultra: gems.find(x=>x.ultra)?{...gems.find(x=>x.ultra)}:null,bossHP:boss.hp,cannons:boss.can.map(c=>c.hp),me:{x:me.x,y:me.y},crown:stage==='ayFall'?{...crownPose(t),titanGone:t>=AY_FALL_END}:null,bossX:boss.x,eyeX:boss.x+eyeAnchor.dx,eyeY:eyeAnchor.y,bossOpen:!!boss.open,arm:boss.arm?{...boss.arm,palm:sweepPose(boss.arm)}:null,caption:caption?.line??'',dialogue:caption?{...caption}:null,scratchAge,power:me.charge,gems:gems.length,pickups:gems.map(({x,y,ultra})=>({x,y,ultra:!!ultra})),meteors:rocks.filter(r=>r.front).map(({x,y,r,hp})=>({x,y,r,hp})),wave,foes:foes.map(f=>({x:f.x,y:f.y,p:f.p,hp:f.hp})),ships:foes.length,shots:shots.length,bullets:bullets.length,passed,finished:finish});}};
 }

@@ -3,7 +3,7 @@ import {paintDemo6FloorRing} from './demo6-floor-ring.mjs';
 import {createStreetBarks} from './ludubo-street-dialogue-r100.mjs';
 import {expertPoseAt,paintExpertMotion,EXPERT_RISE_SECONDS,EXPERT_SIT_SECONDS} from './expert-motion-r101.mjs';
 import {paintExpertHologram} from './expert-hologram-r100.mjs';
-import {allowed,places,paintLudubo,cityPassersAt,camera as luduboCamera} from './ludubo-city-r94.mjs?v=r102';
+import {allowed,places,paintLudubo,cityPassersAt,camera as luduboCamera} from './ludubo-city-r94.mjs?v=r106';
 import {BOARD,boardTiming,paintBoardShip,paintHatchOccluder} from './night-hatch.mjs?v=r80';
 import {boardingActors,drawEmbarkActor} from './night-board.mjs?v=r82';
 import {rearCockpit} from './night-cockpit-r82.mjs?v=r86';
@@ -516,7 +516,30 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   }
  }
  const shopDialogue=()=>kind!=='ludubo'?null:stage==='deal'&&lines[lineNo]?{speaker:lines[lineNo][0],line:lines[lineNo][1]}:stage==='town'&&backward&&lineNo<2?{speaker:returnLines[lineNo][0],line:returnLines[lineNo][1]}:stage==='departure'?{speaker:'Evy',line:'Chi se ne frega, cerchiamo di farti tornare a casa.'}:null;
+ let wideLayer;
  function draw(g,width=W,height=H){
+  const framed=!(hall&&stage.startsWith('hall'))&&!(kind==='ludubo'&&['landing-city','town'].includes(stage));
+  const shopMode=kind==='ludubo'&&stage!=='departure';
+  const base=Math.min(width/W,height/H),over=(width-W*base)*.5;
+  if(framed&&!shopMode&&over>W*base*.105&&typeof document!=='undefined'){
+   // On very wide screens extend the near scenery rather than widening
+   // faces, seats or the ship. The canonical centre is drawn unchanged.
+   if(!wideLayer){const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2;wideLayer=canvas.getContext('2d',{alpha:false});}
+   wideLayer.setTransform(2,0,0,2,0,0);
+   drawFrame(wideLayer,W,H);
+   const img=wideLayer.canvas,ext=Math.max(16,Math.min(96,over/base*.52));
+   g.save();g.imageSmoothingEnabled=true;
+   const shade=(x,w,right)=>{
+    g.save();g.translate(x+w,0);g.scale(-1,1);
+    g.drawImage(img,right?img.width-ext:0,0,ext,img.height,0,0,w,height);g.restore();
+   };
+   shade(0,over+.5,false);shade(width-over-.5,over+.5,true);
+   g.drawImage(img,0,0,img.width, img.height,over,0,width-2*over,height);
+   g.restore();return;
+  }
+  drawFrame(g,width,height);
+ }
+ function drawFrame(g,width=W,height=H){
   if(hall&&stage.startsWith('hall')){
    g.save();
    hall.draw(g,width,height,(ctx,a,x,y,h,w)=>canonical(ctx,a.kind,x,y,1,a.walk,a.moving,h,0,a.face,1/.095,w),
@@ -527,8 +550,17 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   if(kind==='ludubo'&&(stage==='landing-city'||stage==='town')){
    paintLudubo(g,width,height,{p,evy:cityEvy,t,heading:cityFace,landing:stage==='landing-city'?age:null,backward,line:lineNo,vessel,dialogues:returnLines,street:stage==='town'&&street.passers.length?street:null});return;
   }
-  const scale=Math.min(width/W,height/H);g.save();rect(g,'#0a0b17',0,0,width,height);
-  g.translate((width-W*scale)*.5,(height-H*scale)*.5);g.scale(scale,scale);g.imageSmoothingEnabled=false;
+  const scale=Math.min(width/W,height/H),side=(width-W*scale)*.5,top=(height-H*scale)*.5;
+  g.save();rect(g,'#0a0b17',0,0,width,height);
+  const isShop=kind==='ludubo'&&stage!=='departure';
+  if(side>.5&&isShop&&ready(art)){
+   // Extend only the wood architecture at the sides; keep the authored
+   // central staging and the intentional upper/lower narrative bands.
+   const [ax,ay,aw,ah]=zones.shop,fy=top+49*scale,fh=293*scale;
+   g.drawImage(art,ax,ay,25,ah,0,fy,side+1,fh);
+   g.drawImage(art,ax+aw-32,ay,32,ah,width-side-1,fy,side+1,fh);
+  }
+  g.translate(isShop?side:0,top);g.scale(isShop?scale:width/W,scale);g.imageSmoothingEnabled=false;
   if(kind==='outbound'||kind==='home'){
    if(stage==='landing'){dock(g,age,true);heading(g,'SPACE HARBOR','Rientro alla stazione');caption(g,'Evy','Siamo a casa.','');}
    else if(stage==='hangar-entry'||stage==='hangar'||stage==='board'){

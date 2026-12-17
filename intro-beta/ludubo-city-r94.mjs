@@ -45,7 +45,7 @@ const cityBuildings=[
  [290,610,68,19,88,'residenza',2],[359,609,57,20,104,'residenza',1],[659,571,65,57,106,'residenza',3],[725,575,78,53,118,'residenza',0]
 ];
 const scooters=[[199,382,0],[218,390,1],[336,377,1],[357,377,0],[555,379,1],[572,383,0],[719,477,0],[766,471,1],[558,542,1],[773,189,0]];
-const props=[[203,359,'gate'],[214,452,'lamp'],[196,438,'bench'],[308,339,'grate'],[374,371,'bench'],[408,340,'lamp'],[574,367,'kiosk'],[575,330,'lamp'],[645,365,'gate'],[720,454,'kiosk'],[739,462,'bench'],[795,479,'lamp'],[676,540,'grate'],[530,543,'gate'],[326,544,'bench'],[539,602,'lamp'],[97,547,'lamp'],[776,179,'gate'],[544,170,'kiosk'],[317,171,'lamp'],[799,658,'lamp'],[457,653,'bench'],[107,471,'lamp'],[23,365,'grate']];
+const props=[[203,359,'gate'],[196,438,'bench'],[308,339,'grate'],[374,371,'bench'],[408,340,'lamp'],[574,367,'kiosk'],[575,330,'lamp'],[645,365,'gate'],[720,454,'kiosk'],[739,462,'bench'],[795,479,'lamp'],[676,540,'grate'],[530,543,'gate'],[326,544,'bench'],[539,602,'lamp'],[776,179,'gate'],[544,170,'kiosk'],[317,171,'lamp'],[799,658,'lamp'],[457,653,'bench'],[23,365,'grate']];
 const npcs=[
  [173,348,'pilot',45,1],[212,374,'drone',29,0],[322,365,'visitor',59,1],[446,346,'pilot',34,0],[499,367,'drone',38,0],[693,354,'visitor',65,1],[757,455,'pilot',39,1],[780,482,'drone',28,0],[571,546,'pilot',46,1],[355,553,'visitor',70,1],[312,183,'drone',53,1],[523,181,'visitor',50,1],[764,653,'pilot',50,1],[164,636,'drone',28,1],[794,189,'pilot',36,1]
 ];
@@ -314,7 +314,7 @@ export function paintLudubo(g,w,h,{p,evy,t,heading,landing=null,backward=false,l
  const berth=luduboDockPose(landing);
  if(local(PORT.x,PORT.y,berthedShipSize/2+15)){
   const bw=berth.size,shadow=ageShadow(berth.k);
-  jobs.push([PORT.y-1,()=>{oval(g,PORT.x,PORT.y+13,berthedShipSize*.33,berthedShipSize*.22,shadow);if(landing!==null&&berth.k>.89)glow(g,PORT.x,PORT.y+47,35,'#79f9f066');}]);
+  jobs.push([PORT.y-1,()=>{oval(g,PORT.x,PORT.y+13,berthedShipSize*.33,berthedShipSize*.22,shadow);}]);
   jobs.push([berth.settled?PORT.y:900,()=>vessel(g,berth.x,berth.y,bw,1,true)]);
  }
  if(landing===null){

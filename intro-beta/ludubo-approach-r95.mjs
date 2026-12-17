@@ -4,7 +4,22 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const ease=n=>{const t=Math.max(0,Math.min(1,n));return t*t*(3-2*t)};
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 export const LUDUBO_APPROACH_START=2.27;
-export const LUDUBO_APPROACH_END=7.8;
+export const LUDUBO_APPROACH_END=9.85;
+export const LUDUBO_CITY_REVEAL=5.28; // late, once the projected district fills the shot
+const TARGET={az:-.43,lat:-.74},SY=.91;
+export function orbitPose(elapsed){
+ const q=ease(elapsed/4.45),push=Math.max(0,elapsed-2.95),zoom=Math.exp(.71*push);
+ const r=(94+q*584)*zoom;
+ const baseX=mix(235,209,q),baseY=mix(244,614,q),baseR=94+q*584;
+ const rawSpin=elapsed*.15-q*.43,spin=mix(rawSpin,.235,ease((elapsed-3.85)/1.50));
+ const u=Math.sin(TARGET.az+spin)*Math.cos(TARGET.lat),v=Math.sin(TARGET.lat)*SY;
+ const toward=ease((elapsed-3.20)/2.37);
+ const fx=mix(baseX+baseR*u,W*.50,toward),fy=mix(baseY+baseR*v,H*.49,toward);
+ return {q,r,x:fx-r*u,y:fy-r*v,sy:SY,spin,fx,fy};
+}
+export function approachTarget(elapsed){
+ const {fx:x,fy:y}=orbitPose(elapsed);return {x,y};
+}
 let seed=78931;
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
 const districts=Array.from({length:24},(_,i)=>({az:rand()*1.97-1.10,lat:rand()*2.9-1.5,bright:i%3===0,offset:rand()}));
@@ -29,6 +44,99 @@ function halo(g,x,y,r,tint){
  const a=g.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,tint);a.addColorStop(1,'#0000');
  g.fillStyle=a;g.fillRect(x-r,y-r,r*2,r*2);
 }
+// A mid-distance model of the same neighbourhood: dome, climb to the
+// citadel, arched span, and clustered roofs. It grows out of the selected
+// surface light, then yields to the approved, detailed illustration.
+const townBlocks=[
+ [-24,5,7,5,5],[-19,0,6,6,11],[-16,9,8,7,9],[-11,3,7,7,14],[-9,-5,6,6,11],
+ [-23,-4,6,4,8],[-15,-8,6,4,8],[-4,-11,5,5,16],[-1,-3,8,8,14],[0,9,9,5,10],
+ [6,-13,7,6,18],[9,-4,5,8,13],[12,7,7,5,11],[17,0,7,6,8],[21,7,7,4,4],
+ [14,-9,4,4,11],[24,0,6,4,7],[20,-6,5,4,7],[-13,14,9,4,8],[4,14,8,5,10],
+ [15,14,6,4,8],[-23,13,5,4,6]
+];
+function texturedWall(g,art,points,key,weight){
+ if(!art?.naturalWidth||weight<.025)return;
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
+ const w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+ if(w<.2||h<.2)return;
+ const srcW=Math.min(art.naturalWidth*.16,art.naturalHeight*.21*w/h);
+ const srcH=art.naturalHeight*(.19+(key%3)*.035);
+ const srcX=art.naturalWidth*(.19+((key*31)%89)/155),srcY=art.naturalHeight*(.25+(key%5)*.069);
+ g.save();g.beginPath();points.forEach(([u,v],i)=>i?g.lineTo(u,v):g.moveTo(u,v));g.closePath();g.clip();
+ g.globalAlpha*=weight;g.drawImage(art,srcX,srcY,srcW,srcH,x,y,w,h);g.restore();
+}
+function paintLocalTown(g,elapsed,street,show,art){
+ const grow=ease((elapsed-2.05)/3.12),presence=ease((elapsed-1.70)/1.30)*(1-street);
+ if(presence<.003)return;
+ const t=approachTarget(elapsed);
+ const radius=orbitPose(elapsed).r;
+ const m=radius*.00250;
+ g.save();g.globalAlpha*=presence*show;g.translate(t.x,t.y);g.scale(m,m);
+ halo(g,0,1,39,'#ab3a9d8c');
+ g.save();g.scale(1,.60);halo(g,0,16,75,'#602157ca');g.restore();
+ // Surrounding blocks exist in the same footprint and become legible at
+ // camera scale; no plate or miniature-shaped boundary around the town.
+ const fringes=[];
+ for(let row=-8;row<8;row++){
+  for(let col=-11;col<=11;col++){
+   const k=(row+8)*23+col+11,n=((k*73+19)%127)/127;
+   const x=col*8+row*3,y=row*6-n*2;
+   if(Math.abs(x)<31&&y>-16&&y<24||n<.11)continue;
+   const bw=2.2+(k%5)*.8,bh=1.6+n*6.7+(k%12===0?3.5:0);
+   fringes.push([x,y,bw,bh,n]);
+  }
+ }
+ fringes.sort((a,b)=>a[1]-b[1]);
+ for(const [x,y,w,h,n] of fringes){
+  g.globalAlpha=presence*show*mix(.11,.9,grow);
+  const wall=[[x,y],[x+w,y],[x+w,y-h],[x,y-h]];
+  polygon(g,wall,n>.68?'#49305a':'#372144');
+  if(n>.49&&radius>940)texturedWall(g,art,wall,Math.round(n*97),grow*.64);
+  polygon(g,[[x+w,y],[x+w+1.4,y-1.2],[x+w+1.4,y-h-1.2],[x+w,y-h]],'#241a32');
+  polygon(g,[[x,y-h],[x+1.4,y-h-1.2],[x+w+1.4,y-h-1.2],[x+w,y-h]],n>.74?'#ce7fa2':'#765176');
+  if(n>.26){g.fillStyle=n>.88?'#fff5b4':n>.62?'#ec9add':'#b764a6';g.fillRect(x+.8,y-h*.51,.6,1.1);}
+ }
+ g.globalAlpha=presence*show;
+ g.fillStyle='#653659';g.globalAlpha*=.42;
+ polygon(g,[[-32,15],[-21,3],[7,-14],[24,-3],[31,9],[21,20],[-14,23]],'#462149');
+ g.globalAlpha=presence*show;
+ const road=[[-30,16],[-20,18],[-7,12],[5,7],[16,5],[25,0]];
+ for(const [color,width] of [['#72245d',3.3],['#e083ad',.82],['#fbe3af',.33]]){
+  g.beginPath();road.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=color;g.lineWidth=width;g.stroke();
+ }
+ const palette=[
+  ['#713050','#a85378','#e195a5'],['#4d315e','#865381','#e4ab0c'],['#51385e','#98657e','#71d2db']
+ ];
+ for(const [i,[x,y,w,d,h]] of [...townBlocks].sort((a,b)=>a[1]-b[1]).entries()){
+  const [ink,front,rim]=palette[i%3];
+  const wall=[[x,y],[x+w,y],[x+w,y-h],[x,y-h]];
+  const wing=[[x+w,y],[x+w+d*.46,y-d*.31],[x+w+d*.46,y-h-d*.31],[x+w,y-h]];
+  polygon(g,wall,front);
+  polygon(g,wing,ink);
+  texturedWall(g,art,wall,i,grow*.88);texturedWall(g,art,wing,i+5,grow*.52);
+  polygon(g,[[x,y-h],[x+d*.46,y-h-d*.31],[x+w+d*.46,y-h-d*.31],[x+w,y-h]],rim);
+  if(h>12){
+   const cap=x+w*.58;
+   polygon(g,[[cap-1.6,y-h+.3],[cap,y-h-3.1-h*.09],[cap+1.6,y-h+.3]],'#a76192');
+   g.fillStyle='#ffbb96';g.fillRect(cap-.23,y-h-2.7-h*.09,.36,2.1);
+  }
+  if(h>7){
+   g.fillStyle=i%4===0?'#84e8f4':'#ffdba5';
+   for(let j=2;j<h;j+=3){g.fillRect(x+1.3,y-j,.85,1.35);g.fillRect(x+w-2.2,y-j,.85,1.35);}
+  }else{g.fillStyle='#ffbb69';g.fillRect(x+w*.4,y-2,1.2,1.2);}
+ }
+ // Copper dome and narrow central lantern share the silhouette of the close view.
+ g.beginPath();g.moveTo(-14,-4);g.bezierCurveTo(-14,-14,-2,-15,-2,-4);g.closePath();g.fillStyle='#76415f';g.fill();
+ g.strokeStyle='#e49aaf';g.lineWidth=.85;g.stroke();
+ g.fillStyle='#ffd38b';g.fillRect(-8.8,-14,1.8,2);g.fillRect(-9.1,-15,.6,1.6);
+ polygon(g,[[5,-24],[7.2,-17],[7.2,-10],[2.5,-10],[2.5,-17]],'#a2597b');g.fillRect(4.5,-23,1,.4);
+ g.strokeStyle='#b46898';g.lineWidth=1.5;g.beginPath();g.moveTo(-17,15);g.lineTo(17,5);g.stroke();
+ for(let j=0;j<5;j++){
+  const x=-15+j*6.4,y=16-j*1.9;g.strokeStyle='#ffb87b';g.lineWidth=.55;
+  g.beginPath();g.moveTo(x,y+3);g.quadraticCurveTo(x+1,y-2,x+3,y+1.6);g.stroke();
+ }
+ g.restore();
+}
 function civilian(g,x,y,angle,size,depth,t){
  g.save();g.translate(x,y);g.rotate(angle);g.scale(size,size);
  g.globalAlpha*=depth;halo(g,-3,0,9,'#ffb8ed55');
@@ -39,10 +147,48 @@ function civilian(g,x,y,angle,size,depth,t){
  polygon(g,[[-5,-.65],[-8-exhaust,0],[-5,.65]],'#f570ea');
  g.restore();
 }
-export function paintLuduboApproach(g,t,{city=null,ship=null}={}){
+// A silhouette along the eaves and spires of the copper arcade in the
+// approved illustration. Only the buildings come forward, not a second sky.
+const foregroundArcade=[
+ [.545,.779],[.608,.755],[.612,.726],[.643,.711],[.655,.676],[.688,.674],
+ [.692,.631],[.724,.624],[.729,.604],[.774,.583],[.779,.544],[.822,.532],
+ [.830,.508],[.869,.493],[.873,.480],[.917,.477],[.929,.448],[.967,.441],
+ [1,.425],[1,1],[.545,1]
+];
+export function cityCameraAt(elapsed){
+ const far=ease((elapsed-LUDUBO_CITY_REVEAL)/2.12);
+ const near=clamp((elapsed-5.73)/1.53,0,1),flight=near*near*(1.15-.15*near);
+ return {far, flight, opacity:ease(near/.21)*(1-ease((near-.56)/.44))};
+}
+function paintCityDepth(g,city,elapsed,street){
+ const {far,flight,opacity}=cityCameraAt(elapsed);
+ const scale=Math.max(W/city.naturalWidth,H/city.naturalHeight)*mix(1.02,1.34,far);
+ const w=city.naturalWidth*scale,h=city.naturalHeight*scale;
+ const x=W*.51-w*mix(.505,.545,far),y=-Math.max(0,h-H)*mix(.40,.66,far);
+ // This is a true late dissolve at the scale of the streets already in
+ // view. Every frame of the artwork covers the camera, with no inset or edge.
+ g.save();g.globalAlpha=street;g.imageSmoothingEnabled=true;
+ g.drawImage(city,x,y,w,h);
+ // The near arcade advances much faster than the horizon. Distinct in depth
+ // and drift, it clears the right/bottom frame before the ship touches down.
+ if(opacity>.002){
+  const k=mix(1.13,1.88,flight),nw=w*k,nh=h*k;
+  const nx=x-(nw-w)*.48+34+flight*180,ny=y-(nh-h)*.68+18+flight*244;
+  g.save();g.globalAlpha=street*opacity;
+  g.beginPath();for(const [i,[u,v]] of foregroundArcade.entries()){
+   const px=nx+u*nw,py=ny+v*nh;if(i)g.lineTo(px,py);else g.moveTo(px,py);
+  }
+  g.closePath();g.clip();g.drawImage(city,nx,ny,nw,nh);
+  g.fillStyle='#160f2d13';g.fillRect(0,0,W,H);g.restore();
+ }
+ const f=g.createLinearGradient(0,0,0,H);
+ f.addColorStop(0,'#20153515');f.addColorStop(.70,'#17102a00');f.addColorStop(1,'#150c4094');
+ g.fillStyle=f;g.fillRect(0,0,W,H);g.restore();
+}
+export function paintLuduboApproach(g,t,{city=null}={}){
  const elapsed=t-LUDUBO_APPROACH_START;if(elapsed<0)return;
- const q=ease(elapsed/4.15),show=ease(elapsed/.59),street=ease((elapsed-3.20)/1.92);
- const r=94+q*584,x=mix(235,209,q),y=mix(244,614,q),sy=.91;
+ const {q,r,x,y,sy,spin}=orbitPose(elapsed),show=ease(elapsed/.59),street=city?.naturalWidth?ease((elapsed-LUDUBO_CITY_REVEAL)/1.50):0;
+ const runIn=ease((elapsed-2.65)/1.86);
  const ax=x-r,ay=y-r*sy;
  // Atmospheric glow and an actual convex limb, not a pan across a flat matte.
  g.save();g.globalAlpha=show*(1-street*.56);
@@ -56,14 +202,13 @@ export function paintLuduboApproach(g,t,{city=null,ship=null}={}){
  const haze=g.createLinearGradient(0,ay,0,ay+r*.52);
  haze.addColorStop(0,'#f98bff58');haze.addColorStop(1,'#b4278500');
  g.fillStyle=haze;g.fillRect(ax,ay,r*2,r*.55);
- const spin=elapsed*.15-q*.43;
  for(const b of buildings){
   const co=Math.cos(b.lat),a=b.az+spin,k=Math.cos(a)*co;if(k<.032)continue;
   const xx=x+r*Math.sin(a)*co,yy=y+r*Math.sin(b.lat)*sy;
   if(xx<-7||xx>W+7||yy<-9||yy>H+10)continue;
-  const z=(.46+q*1.42)*(.55+.55*k),w=clamp(b.size*1.6*z,.38,2.6);
+  const z=(.46+q*1.42+runIn*.72)*(.55+.55*k),w=clamp(b.size*1.6*z,.38,3.8);
   const hh=w*(.65+b.elevation*(.40+q*2.4));
-  g.globalAlpha=show*(.30+.7*k)*(1-street*.94);
+  g.globalAlpha=show*(.30+.7*k)*(1-street*.94)*(1-.68*ease((elapsed-3.10)/1.85));
   const hot=b.shade>.77;
   g.fillStyle=hot?'#fff7fd':b.shade>.42?'#fa70d6':'#aa63ba';
   g.fillRect(xx,yy-hh,w,hh);
@@ -73,6 +218,18 @@ export function paintLuduboApproach(g,t,{city=null,ship=null}={}){
   if(q>.43&&b.elevation>.74&&b.size>.55){
    g.fillStyle='#c13b9740';g.fillRect(xx-w,yy,w*2.8,.7);
   }
+ }
+ // A compact bright district fixed to the very same point the pilot aims for.
+ const target=approachTarget(elapsed);
+ g.globalAlpha=show*(1-street*.98)*(1-.90*ease((elapsed-2.10)/1.55));
+ const radius=1.5+q*10.6;
+ halo(g,target.x,target.y,radius*3.1,'#ffb0f957');
+ for(let i=0;i<34;i++){
+  const theta=i*2.399963,rr=Math.sqrt((i+.3)/34)*radius;
+  const u=target.x+Math.cos(theta)*rr*1.28,v=target.y+Math.sin(theta)*rr*.68;
+  const b=.6+q*(i%3===0?2.45:.9);
+  g.fillStyle=i%4===0?'#fffaff':i%4===1?'#ffc9ef':'#ed72d4';
+  g.fillRect(u,v-b*(1+q),b*.68,b*(1+q));
  }
  g.restore();
  // Orbital traffic projects onto the same rotating globe. Rear ships only
@@ -87,26 +244,16 @@ export function paintLuduboApproach(g,t,{city=null,ship=null}={}){
   civilian(g,ox,oy,angle,c.q*(.50+q*.69),k<0?.45:1,elapsed);
  }
  g.restore();
- if(city?.naturalWidth&&street>.001){
-  // The actual Lùdubo matte supplies the same visual language as the R94
-  // destination. Start a district away and drift towards its port lights.
-  const scale=Math.max(W/city.naturalWidth,H/city.naturalHeight)*mix(.92,1.28,street),
-   cw=city.naturalWidth*scale,ch=city.naturalHeight*scale;
-  g.save();g.globalAlpha=street;g.imageSmoothingEnabled=true;
-  g.drawImage(city,mix(-(cw-W)*.30,-(cw-W)*.61,street),mix(26,-Math.max(0,ch-H)*.77,street),cw,ch);
-  const f=g.createLinearGradient(0,0,0,H);
-  f.addColorStop(0,'#20153515');f.addColorStop(.70,'#17102a00');f.addColorStop(1,'#150c40ab');
-  g.fillStyle=f;g.fillRect(0,0,W,H);g.restore();
- }
- if(elapsed>1.17){
-  const pass=ease((elapsed-1.17)/3.52),fade=ease((elapsed-4.18)/.72);
-  const xx=mix(135,242,pass)+Math.sin(pass*Math.PI)*24,yy=mix(H+28,192,pass),sc=mix(1.20,.31,pass);
-  g.save();g.translate(xx,yy);g.rotate(.15+Math.sin(pass*Math.PI)*.34);g.scale(sc,sc);g.globalAlpha=1-fade;
-  halo(g,0,20,37,'#e949eb85');
-  if(ship?.naturalWidth>=ship?.naturalHeight*2.7&&ship.naturalHeight>=192)
-   g.drawImage(ship,192,0,192,192,-28,-28,56,56);
-  else if(ship?.naturalWidth)g.drawImage(ship,-24,-26,48,52);
-  else polygon(g,[[0,-20],[7,-9],[17,10],[11,14],[0,9],[-11,14],[-17,10],[-7,-9]],'#c0b4e1');
-  polygon(g,[[-4,10],[4,10],[1,28+Math.sin(elapsed*42)*4]],'#ecadff');g.restore();
- }
+ paintLocalTown(g,elapsed,street,show,city);
+ if(street>.001)paintCityDepth(g,city,elapsed,street);
+}
+// One continuous flight sprite: no hidden gap, second spawn, or opacity cut
+// between the jump and the approach. At Porto 07 the camera changes shot.
+export function luduboShipApproach(t,x,y){
+ const elapsed=t-LUDUBO_APPROACH_START;
+ const p=ease((elapsed-.50)/7.08),bank=ease((elapsed-.25)/1.14);
+ const target=approachTarget(Math.max(0,elapsed));
+ // The bright district drifts with the planet while the ship closes on it.
+ const tx=mix(x,target.x,p),ty=mix(y,target.y,p);
+ return {x:tx,y:ty,scale:mix(1,.27,p),angle:-.56*bank+.32*p,bank:bank*(1-.32*p)};
 }
