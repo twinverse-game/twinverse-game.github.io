@@ -1,5 +1,6 @@
 import {bedroomSeat} from '../demo-6/assets/room-r1.js';
 import {preloadReturnArt,drawIncision} from './lair-portal-r118.mjs';
+import {ENDING_START,endingBeat,paintDoorEnding} from './chapter-ending-r120.mjs';
 import {portalBeat} from './return-portal-timing-r118.mjs';
 const threshold={posX:-1.55,posY:2.05,posZ:-4.65,targetX:-5.85,targetY:1.22,targetZ:.43,fovRadians:.73};
 const settled={posX:-1.85,posY:3.58,posZ:-8.45,targetX:-1.85,targetY:1.24,targetZ:.42,fovRadians:.90};
@@ -62,7 +63,9 @@ export function attachOriginalLair({B,engine,canvas}){
    Object.assign(shot.evy,seat,{anim:'Idle',facing:'right',returnCel:{mode:evy.mode,age:beatAge,playing:mode==='music'}});
   }
   shot.returnDoorReveal=profile.reveal;
-  shot.riftOpen=profile.open>.1;shot.woodenDoorSlideRatio=profile.open;
+  const closing=mode==='pull'&&beatAge>=ENDING_START;
+  const close=closing?endingBeat(beatAge).close:0,open=profile.open*(1-close);
+  shot.riftOpen=open>.1;shot.woodenDoorSlideRatio=open;
   shot.knobDropped=profile.cut<.99;shot.returnKnobVisible=!knobGot||profile.active;
   shot.knobY=profile.active?mix(.16,1.32,ease((beatAge-.4)/1.9)):knobGot?-4:.16;
   if(mode==='pull'){
@@ -84,7 +87,14 @@ export function attachOriginalLair({B,engine,canvas}){
     const a=stage.projectWorldToScreen(new B.Vector3(5.15,.017,.55));const b=stage.projectWorldToScreen(new B.Vector3(5.38,.017,.55));const r=Math.max(7,Math.abs(a.x-b.x)*sx);
     if(a.visible){g.save();g.strokeStyle='#ffdb59';g.lineWidth=Math.max(1.3,r*.12);g.globalAlpha=.72+.25*Math.sin(clock*5);g.beginPath();g.ellipse(a.x*sx,a.y*sy,r,r*.39,0,0,Math.PI*2);g.stroke();g.restore();}
    }
-   drawIncision(g,stage,B,sx,sy,profile.cut,w,h,profile.open,mode==='pull'?beatAge:0);
+   if(closing){
+    const root=stage.riftGroup;
+    const points=[[.74,2.7],[-.74,2.7],[-.74,.07],[.74,.07]].map(([z,y])=>{
+     const v=stage.projectWorldToScreen(new B.Vector3(root.position.x+Math.sin(root.rotation.y)*z,y,root.position.z+Math.cos(root.rotation.y)*z));
+     return [v.x*sx,v.y*sy];
+    });
+    paintDoorEnding(g,w,h,points,beatAge);
+   }else drawIncision(g,stage,B,sx,sy,profile.cut,w,h,profile.open,mode==='pull'?beatAge:0);
    return true;
   }catch(e){error=true;console.error('Errore nella regia del rientro',e);return false;}
  }

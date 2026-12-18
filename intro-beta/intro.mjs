@@ -1,3 +1,4 @@
+import {ENDING_START} from './chapter-ending-r120.mjs';
 import {showStreetGlyphs} from './ludubo-street-dialogue-r100.mjs';
 import {preloadZenith} from './zenith-sprites-r96.mjs';
 import {directionalDrive,stopForExit} from './drive-direction.mjs?v=r71';
@@ -32,8 +33,8 @@ import {createDriverNpc} from './driver-npc.mjs?v=r95';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r96';
 import {loadEngine} from './engine.mjs?v=r118';
-import {attachOriginalLair} from './return-room-native-r115.mjs?v=r118';
-import {createNightRoute,nightById} from './night-route.mjs?v=r118';
+import {attachOriginalLair} from './return-room-native-r115.mjs?v=r120';
+import {createNightRoute,nightById} from './night-route.mjs?v=r120';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
@@ -203,7 +204,7 @@ function setPhase(next){
  if(next!=='night')night?.stop();
  if(next!=='brawl'){voltaLocked=null;voltaLimits=null;}
  if(next!=='evy'){continuation?.leave();$('continuation-opponent').hidden=true;$('continuation-status').hidden=true;$('restart').textContent='Rigioca l’introduzione';}
- if(next!=='night')for(const attr of ['data-night-caption-lane','data-night-flight','data-ludubo-dialogue','data-lair-dialogue'])$('game-window').removeAttribute(attr);
+ if(next!=='night')for(const attr of ['data-night-caption-lane','data-night-flight','data-ludubo-dialogue','data-lair-dialogue','data-chapter-finale'])$('game-window').removeAttribute(attr);
  voice.stop();bridgePortal?.hide();
  if(insideAvatar?.plane){insideAvatar.plane.rotation.z=0;insideAvatar.plane.scaling.y=1;}
  enemyLife.hide();
@@ -437,11 +438,11 @@ async function run(){
  };
  night=createNightRoute({nativeLair:attachOriginalLair({B,engine,canvas}),screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
   onStage(entry){hallCaptionVisible=false;nightCaptionKey='';streetBarkKey=null;lairCaptionKey=null;caption.hidden=true;captionUntil=0;
-   nightWindow.removeAttribute('data-night-caption-lane');nightWindow.removeAttribute('data-ludubo-dialogue');nightWindow.removeAttribute('data-lair-dialogue');
+   nightWindow.removeAttribute('data-chapter-finale');nightWindow.removeAttribute('data-night-caption-lane');nightWindow.removeAttribute('data-ludubo-dialogue');nightWindow.removeAttribute('data-lair-dialogue');
    nightWindow.toggleAttribute('data-night-flight',entry.mode==='flight');
    paintNightControls(entry);markIndex(entry.id);
   },
-  onEnd(){const done=$('finish');done.querySelector('h2').textContent='Dall’altra parte';done.querySelector('p').textContent='Il viaggio di Evy e Ignazio continua.';done.hidden=false;},
+  onEnd(){display.hideGo();},
   onEvent(type,payload){if(type==='street-player-hit'){
    const outcome=vitals.hit(payload.points,runClock);display.paint(vitals.state);
    if(outcome==='gameover')queueMicrotask(()=>{if(phase==='night'){
@@ -483,11 +484,18 @@ async function run(){
     }
    }
    if(entry.kind==='portal'){
-    const speech=beat?.dialogue,key=speech?speech.speaker+'|'+speech.line:null;
-    nightWindow.toggleAttribute('data-lair-dialogue',Boolean(speech));
+    const finale=stage==='pull'&&beat.age>=ENDING_START;
+    nightWindow.toggleAttribute('data-chapter-finale',finale);
+    const guide=beat?.knobGuide,speech=beat?.dialogue;
+    const key=guide?(guide.near?'pomello:near':'pomello:far'):speech?speech.speaker+'|'+speech.line:null;
+    nightWindow.toggleAttribute('data-lair-dialogue',Boolean(speech||guide));
     if(key!==lairCaptionKey){
      lairCaptionKey=key;
-     if(speech){display.say(speech.line,speech.speaker==='Evy'?evySpeaker:playerSpeaker,cafeAtlas);captionUntil=Infinity;}
+     if(guide){
+      const gameHint={...narratorSpeaker,id:'game-hint',name:'Indicazione'};
+      display.say(guide.near?'Premi A per raccogliere il Pomello.':'Raccogli il Pomello sul pavimento.',gameHint,cafeAtlas);
+      captionUntil=Infinity;
+     }else if(speech){display.say(speech.line,speech.speaker==='Evy'?evySpeaker:playerSpeaker,cafeAtlas);captionUntil=Infinity;}
      else{caption.hidden=true;captionUntil=0;}
     }
     const label=stage==='room'||stage==='after-knob'?'Continua':stage==='knob'?'Raccogli':'Interagisci';
@@ -506,8 +514,9 @@ async function run(){
    const locked=['landing','landing-city','board','cockpit','exit','departure','music','pull','hall-entry','hall-cross','hangar-entry','launch','lair-entry'].includes(stage);
    const actionOK=!locked&&(stage!=='hall'||beat.hall?.ready)&&(stage!=='hangar'||beat.canBoard)&&(stage!=='approach'||beat.shop?.canTalk)&&(stage!=='deal'||beat.shop?.canAdvance),moveOK=!locked&&['hall','hangar','town','approach','knob'].includes(stage);
    act.setAttribute('aria-disabled',String(!actionOK));dpad.setAttribute('aria-disabled',String(!moveOK));
-   const go=beat?.hall?.go;
-   if(go)display.go(go.x,go.y);
+   const go=beat?.hall?.go,knobGuide=beat?.knobGuide;
+   if(knobGuide&&!knobGuide.near)display.go(knobGuide.dx,knobGuide.dy);
+   else if(go)display.go(go.x,go.y);
    else if(stage==='hangar'&&!beat.canBoard)display.go(beat.x<112?1:-1,0);
    else display.hideGo();
   },
