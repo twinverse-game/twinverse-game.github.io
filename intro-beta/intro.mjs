@@ -1,4 +1,4 @@
-import {ENDING_START} from './chapter-ending-r120.mjs';
+import {ENDING_START,LOGO_START,endingBeat} from './chapter-ending-r121.mjs';
 import {showStreetGlyphs} from './ludubo-street-dialogue-r100.mjs';
 import {preloadZenith} from './zenith-sprites-r96.mjs';
 import {directionalDrive,stopForExit} from './drive-direction.mjs?v=r71';
@@ -33,8 +33,8 @@ import {createDriverNpc} from './driver-npc.mjs?v=r95';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r96';
 import {loadEngine} from './engine.mjs?v=r118';
-import {attachOriginalLair} from './return-room-native-r115.mjs?v=r120';
-import {createNightRoute,nightById} from './night-route.mjs?v=r120';
+import {attachOriginalLair} from './return-room-native-r115.mjs?v=r121';
+import {createNightRoute,nightById} from './night-route.mjs?v=r121';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
@@ -201,7 +201,7 @@ function restoreCheckpoint(data){
 
 
 function setPhase(next){
- if(next!=='night')night?.stop();
+ if(next!=='night'){night?.stop();$('chapter-wordmark').hidden=true;}
  if(next!=='brawl'){voltaLocked=null;voltaLimits=null;}
  if(next!=='evy'){continuation?.leave();$('continuation-opponent').hidden=true;$('continuation-status').hidden=true;$('restart').textContent='Rigioca l’introduzione';}
  if(next!=='night')for(const attr of ['data-night-caption-lane','data-night-flight','data-ludubo-dialogue','data-lair-dialogue','data-chapter-finale'])$('game-window').removeAttribute(attr);
@@ -430,7 +430,12 @@ async function run(){
  window.addEventListener('resize',()=>{syncRenderDensity();cameraAim(1/60)});
  let hallCaptionVisible=false,nightCaptionKey='',streetBarkKey=null,lairCaptionKey=null;
  const expertSpeaker={id:'esperto',name:'Esperto',portrait:'./ritratto-esperto-r102.webp'};
- const nightWindow=$('game-window');
+ const nightWindow=$('game-window'), finalWordmark=$('chapter-wordmark');
+ function showFinalWordmark(age){
+  const visible=age>LOGO_START;
+  if(finalWordmark.hidden===visible)finalWordmark.hidden=!visible;
+  if(visible)finalWordmark.style.opacity=String(endingBeat(age).logo);
+ }
  const corridorSpeakers={
   Evy:evySpeaker,
   'Sconosciuto 1':{id:'hall-cat',name:'Sconosciuto 1',portrait:'./hall-cat-portrait-r81.webp'},
@@ -438,7 +443,7 @@ async function run(){
  };
  night=createNightRoute({nativeLair:attachOriginalLair({B,engine,canvas}),screen:$('night-view'),frame:$('diegetic-frame'),isPaused:()=>paused||paper.opened||document.hidden,axes,reduced:minimal,
   onStage(entry){hallCaptionVisible=false;nightCaptionKey='';streetBarkKey=null;lairCaptionKey=null;caption.hidden=true;captionUntil=0;
-   nightWindow.removeAttribute('data-chapter-finale');nightWindow.removeAttribute('data-night-caption-lane');nightWindow.removeAttribute('data-ludubo-dialogue');nightWindow.removeAttribute('data-lair-dialogue');
+   showFinalWordmark(0);nightWindow.removeAttribute('data-chapter-finale');nightWindow.removeAttribute('data-night-caption-lane');nightWindow.removeAttribute('data-ludubo-dialogue');nightWindow.removeAttribute('data-lair-dialogue');
    nightWindow.toggleAttribute('data-night-flight',entry.mode==='flight');
    paintNightControls(entry);markIndex(entry.id);
   },
@@ -486,6 +491,7 @@ async function run(){
    if(entry.kind==='portal'){
     const finale=stage==='pull'&&beat.age>=ENDING_START;
     nightWindow.toggleAttribute('data-chapter-finale',finale);
+    showFinalWordmark(finale?beat.age:0);
     const guide=beat?.knobGuide,speech=beat?.dialogue;
     const key=guide?(guide.near?'pomello:near':'pomello:far'):speech?speech.speaker+'|'+speech.line:null;
     nightWindow.toggleAttribute('data-lair-dialogue',Boolean(speech||guide));

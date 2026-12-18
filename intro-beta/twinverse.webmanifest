@@ -4,7 +4,7 @@
   "short_name": "TwinVerse",
   "description": "L’avventura arcade di Ignazio ed Evy.",
   "lang": "it",
-  "start_url": "./",
+  "start_url": "./?ver=r121",
   "scope": "./",
   "display": "standalone",
   "background_color": "#14111e",

@@ -1,4 +1,4 @@
-import {ENDING_START,ENDING_END,endingBeat,paintDoorEnding,paintWordmark} from './chapter-ending-r120.mjs';
+import {ENDING_START,ENDING_END,BLACK_START,endingBeat,paintDoorEnding} from './chapter-ending-r121.mjs';
 import {paintFallbackPull} from './lair-portal-r118.mjs';
 import {portalBeat,MUSIC_END} from './return-portal-timing-r118.mjs';
 import {LAIR_SCALE,LAIR_ENTRY_SECONDS,EVY_BED_SECONDS,evyLairPose,ignazioLairEntry,lairDoorOpening,paintLairSeat,paintLairAirlock} from './return-lair-r114.mjs?v=r118';
@@ -614,7 +614,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
  const shopDialogue=()=>kind!=='ludubo'?null:stage==='deal'&&lines[lineNo]?{speaker:lines[lineNo][0],line:lines[lineNo][1]}:stage==='town'&&backward&&lineNo<2?{speaker:returnLines[lineNo][0],line:returnLines[lineNo][1]}:stage==='departure'?{speaker:'Evy',line:'Chi se ne frega, cerchiamo di farti tornare a casa.'}:null;
  let wideLayer;
  function draw(g,width=W,height=H){
-  if(kind==='portal'&&stage==='pull'&&age>=4.62){paintWordmark(g,width,height,age);return;}
+  if(kind==='portal'&&stage==='pull'&&age>=BLACK_START){g.fillStyle='#000';g.fillRect(0,0,width,height);return;}
   if(kind==='portal'&&nativeLair&&['lair-entry','room','knob','after-knob','music','pull'].includes(stage)){
    const drawn=nativeLair.paint(g,width,height,{clock:t,p,evy:evyLairPose(stage==='lair-entry'?age+roomLead:EVY_BED_SECONDS),door:lairDoorOpening(t,roomLead),mode:stage,beatAge:age,knobGot});
    if(drawn||nativeLair.pending){

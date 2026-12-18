@@ -397,3 +397,6 @@ body[data-intro-state=night] #view{visibility:hidden}
 @media (max-height:720px){#game-window:is([data-ludubo-dialogue],[data-lair-dialogue]) #caption{font-size:.70rem;padding-block:4px}}
 
 #game-window[data-chapter-finale] :is(#grain,#hud,#chapter,#hint,#arcade-go){visibility:hidden}
+
+#chapter-wordmark{position:absolute;inset:0;display:grid;place-items:center;z-index:2;pointer-events:none;color:#eee;font-weight:bold}
+#chapter-wordmark img{display:block;width:min(82%,940px);height:auto;max-height:52%;object-fit:contain}

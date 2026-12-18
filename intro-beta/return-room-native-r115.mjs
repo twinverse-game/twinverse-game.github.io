@@ -1,6 +1,6 @@
 import {bedroomSeat} from '../demo-6/assets/room-r1.js';
 import {preloadReturnArt,drawIncision} from './lair-portal-r118.mjs';
-import {ENDING_START,endingBeat,paintDoorEnding} from './chapter-ending-r120.mjs';
+import {ENDING_START,endingBeat,paintDoorEnding} from './chapter-ending-r121.mjs';
 import {portalBeat} from './return-portal-timing-r118.mjs';
 const threshold={posX:-1.55,posY:2.05,posZ:-4.65,targetX:-5.85,targetY:1.22,targetZ:.43,fovRadians:.73};
 const settled={posX:-1.85,posY:3.58,posZ:-8.45,targetX:-1.85,targetY:1.24,targetZ:.42,fovRadians:.90};
