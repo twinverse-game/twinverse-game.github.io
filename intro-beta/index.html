@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./twinverse-touch-v3.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./twinverse-favicon-v3.png">
 <link rel="icon" type="image/svg+xml" href="./twinverse-logo-r58.svg">
-<link rel="manifest" href="./twinverse.webmanifest?v=r121">
+<link rel="manifest" href="./twinverse.webmanifest?v=r122">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r121">
+<link rel="stylesheet" href="./intro.css?v=r122">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -22,7 +22,26 @@
     <canvas id="view" aria-label="Scena di TwinVerse"></canvas>
     <canvas id="night-view" aria-label="Scena di TwinVerse dopo la tana di Evy" hidden></canvas>
     <svg id="office-flash" viewBox="0 0 360 480" preserveAspectRatio="none" hidden aria-hidden="true"><path class="violet-halo" pathLength="100" d="M316 -18 290 21 302 40 270 61 279 81 233 108 245 125 205 146 218 162 169 188 182 211 137 238 147 260 107 291"/><path class="violet-core" pathLength="100" d="M316 -18 290 21 302 40 270 61 279 81 233 108 245 125 205 146 218 162 169 188 182 211 137 238 147 260 107 291"/><path class="violet-branch" pathLength="100" d="M270 61l-30-13-22 8-21-19-24 8m60 63-39-11-34 20-20-4-25 16m102 33 37 2 17 20 24-4 22 17m-148-9-33-4-28 25-35-5-23 21m127-13 25 14-7 21 33 24m-75-33-23 21 2 18-21 25"/><path class="violet-echo" pathLength="100" d="M345 -10 319 28 324 45 293 81 303 92 267 117 277 134 244 145 236 174 205 191"/></svg>
-    <div id="chapter-wordmark" hidden><img src="./twinverse-titolo-r58.svg" width="803" height="143" alt="TwinVerse"></div>
+    <div id="chapter-ending" hidden>
+     <svg class="ending-door" viewBox="0 0 42 140" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+       <linearGradient id="ending-aperture" x2="1" y2="1"><stop stop-color="#b9bbca"/><stop offset=".48" stop-color="#606879"/><stop offset="1" stop-color="#222733"/></linearGradient>
+       <clipPath id="ending-opening"><path d="M5 8 36 13 36 129 5 124Z"/></clipPath>
+      </defs>
+      <g class="ending-room">
+       <path d="M5 8 36 13 36 129 5 124Z" fill="url(#ending-aperture)"/>
+       <g clip-path="url(#ending-opening)">
+        <path d="M-1 35 15 37 15 85 -1 90M18 45 39 48 39 77 18 76Z" fill="#222632"/>
+        <path d="M2 91 19 82 44 91V145H0Z" fill="#737887"/>
+        <path d="m3 116 25-26m-3 43 12-38M7 25l23 5M3 42l28 3" fill="none" stroke="#b3b6c1" stroke-width=".7" opacity=".8"/>
+       </g>
+       <path d="M5 8 36 13 36 129 5 124Z" fill="none" stroke="#c1c3ce" stroke-width="1.15"/>
+      </g>
+      <path class="ending-seam ending-halo" d="M5 8 36 13 36 129 5 124"/>
+      <path class="ending-seam ending-core" d="M5 8 36 13 36 129 5 124"/>
+     </svg>
+     <div id="chapter-wordmark"><img src="./twinverse-titolo-r58.svg" width="803" height="143" alt="TwinVerse"></div>
+    </div>
     <div id="grain" aria-hidden="true"></div>
     <div id="fade" aria-hidden="true"></div>
     <div id="lids" aria-hidden="true"><div></div><div></div></div>
@@ -168,7 +187,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r121').catch(blocked);
+import('./intro.mjs?v=r122').catch(blocked);
 </script>
 </body>
 </html>

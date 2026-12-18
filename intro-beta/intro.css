@@ -398,5 +398,25 @@ body[data-intro-state=night] #view{visibility:hidden}
 
 #game-window[data-chapter-finale] :is(#grain,#hud,#chapter,#hint,#arcade-go){visibility:hidden}
 
-#chapter-wordmark{position:absolute;inset:0;display:grid;place-items:center;z-index:2;pointer-events:none;color:#eee;font-weight:bold}
+#chapter-ending{position:absolute;inset:0;pointer-events:none;z-index:5;isolation:isolate}
+#chapter-ending::before{content:"";position:absolute;inset:0;background:#000;animation:ending-night .75s ease both}
+.ending-door{position:absolute;left:var(--door-x,67.5%);top:var(--door-y,34%);width:var(--door-w,7.8%);height:var(--door-h,27%);overflow:visible}
+.ending-room{transform-box:view-box;transform-origin:36px 70px;animation:ending-shutter 1.94s ease-in-out both}
+.ending-seam{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-dasharray:179 179;animation:ending-zip 4.65s linear both}
+.ending-halo{stroke:#ab98ed;stroke-width:6;opacity:.34}
+.ending-core{stroke:#f2effe;stroke-width:2}
+#chapter-wordmark{position:absolute;inset:0;display:grid;place-items:center;color:#eee;font-weight:bold;animation:ending-title .64s 5.2s ease both}
 #chapter-wordmark img{display:block;width:min(82%,940px);height:auto;max-height:52%;object-fit:contain}
+@keyframes ending-night{from{opacity:0}to{opacity:1}}
+@keyframes ending-shutter{
+ 0%{opacity:0;transform:scaleX(1)}
+ 35%,60%{opacity:1;transform:scaleX(1)}
+ 100%{opacity:0;transform:scaleX(.05)}
+}
+@keyframes ending-zip{
+ 0%,24%{visibility:hidden;stroke-dashoffset:0}
+ 25%,54%{visibility:visible;stroke-dashoffset:0}
+ 99%{visibility:visible;stroke-dashoffset:179}
+ 100%{visibility:hidden;stroke-dashoffset:179}
+}
+@keyframes ending-title{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
