@@ -1,4 +1,4 @@
-import {ENDING_START,ENDING_END} from './chapter-ending-r122.mjs';
+import {CLOSE_START,ENDING_START,ENDING_END,finaleOpen} from './chapter-ending-r123.mjs';
 import {paintFallbackPull} from './lair-portal-r118.mjs';
 import {portalBeat,MUSIC_END} from './return-portal-timing-r118.mjs';
 import {LAIR_SCALE,LAIR_ENTRY_SECONDS,EVY_BED_SECONDS,evyLairPose,ignazioLairEntry,lairDoorOpening,paintLairSeat,paintLairAirlock} from './return-lair-r114.mjs?v=r118';
@@ -291,6 +291,7 @@ function shop(g,t,p,companion,lineNo,exit=false,event={}){
  for(const a of heroes)canonical(g,a.id,a.x,a.y,a.face,t+(a.id==='evy'?.28:0),a.moving,rig[a.id].height*49,a.dy??0,a.dir??null);
  heading(g,'LA BOTTEGA DELL’ESPERTO',exit?'L’uscita dà sulla via di Lùdubo':'Intarsi, orologi e pietre di altri mondi');
 }
+const fallbackPortal=[[247,112],[205,122],[205,260],[247,275]];
 function portalRoom(g,t,p,stage,lineNo,homeEvy,localDoor){
  textureBase(g,'#151125');
  if(ready(lair)){g.imageSmoothingEnabled=true;g.drawImage(lair,0,100,450,420,0,30,360,336);}
@@ -316,9 +317,10 @@ function portalRoom(g,t,p,stage,lineNo,homeEvy,localDoor){
   if(ready(knob))g.drawImage(knob,knobX-8,knobY-8,18,20);
   else ellipse(g,'#ebc180',knobX,knobY,5,5,'#fff1b7');
  }
- const {cut,open,reveal,cross}=portalBeat(stage,t),charge=reveal;
+ const {cut,open:rawOpen,reveal,cross}=portalBeat(stage,t),charge=reveal;
+ const open=stage==='pull'?finaleOpen(rawOpen,t):rawOpen;
  if(charge){
-  const polyPts=[[247,112],[205,122],[205,260],[247,275]];
+  const polyPts=fallbackPortal;
   g.save();g.globalAlpha=charge;
   if(open<=.14)poly(g,'#312a38',polyPts);
   else{
@@ -330,8 +332,8 @@ function portalRoom(g,t,p,stage,lineNo,homeEvy,localDoor){
   g.restore();
   if(open>.12)poly(g,'#312a38',[[247,112],[247+open*39,124],[247+open*39,264],[247,275]]);
  }
- if(cut>0){
-  const pts=[[247,112],[205,122],[205,260],[247,275]], pts2=[pts[0]];
+ if(cut>0&&(stage!=='pull'||t<CLOSE_START)){
+  const pts=fallbackPortal, pts2=[pts[0]];
   let left=cut*225;
   for(let i=0;i<3&&left>0;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],d=Math.hypot(xx-x,yy-y),p=Math.min(1,left/d);pts2.push([mix(x,xx,p),mix(y,yy,p)]);left-=d;}
   g.globalAlpha=1-.86*open;line(g,'#9b73e6',pts2,5);line(g,'#ffe7ff',pts2,1.3);g.globalAlpha=1;
@@ -607,15 +609,16 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   if(kind!=='portal')return null;
   let cue=stage==='room'?homeLines[lineNo]:stage==='after-knob'?afterKnob[lineNo]:null;
   if(stage==='music')cue=['Evy',age<3.19?'… quasi. No, questa nota era un’altra.':'Il Pomello si muove. La porta è di nuovo qui.'];
-  if(stage==='pull'&&age<ENDING_START)cue=age<.82?['Ignazio','Funziona!']:['Evy','Funziona troppo!'];
+  if(stage==='pull'&&age<CLOSE_START)cue=age<.82?['Ignazio','Funziona!']:['Evy','Funziona troppo!'];
   return cue?{speaker:cue[0],line:cue[1]}:null;
  }
  const shopDialogue=()=>kind!=='ludubo'?null:stage==='deal'&&lines[lineNo]?{speaker:lines[lineNo][0],line:lines[lineNo][1]}:stage==='town'&&backward&&lineNo<2?{speaker:returnLines[lineNo][0],line:returnLines[lineNo][1]}:stage==='departure'?{speaker:'Evy',line:'Chi se ne frega, cerchiamo di farti tornare a casa.'}:null;
- let wideLayer;
+ let wideLayer,doorSeam=null;
  function draw(g,width=W,height=H){
-  if(kind==='portal'&&stage==='pull'&&age>=ENDING_START+.82){g.fillStyle='#000';g.fillRect(0,0,width,height);return;}
+  if(kind==='portal'&&stage==='pull'&&age>=ENDING_START+.94){g.fillStyle='#000';g.fillRect(0,0,width,height);return;}
   if(kind==='portal'&&nativeLair&&['lair-entry','room','knob','after-knob','music','pull'].includes(stage)){
    const drawn=nativeLair.paint(g,width,height,{clock:t,p,evy:evyLairPose(stage==='lair-entry'?age+roomLead:EVY_BED_SECONDS),door:lairDoorOpening(t,roomLead),mode:stage,beatAge:age,knobGot});
+   if(drawn&&stage==='pull')doorSeam=nativeLair.doorSeam;
    if(drawn||nativeLair.pending){
     g.save();g.scale(width/W,height/H);
     if(!drawn){textureBase(g);txt(g,'TANA DI EVY',180,206,14,'#dcceeb','center');}
@@ -629,7 +632,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   const framed=!(hall&&stage.startsWith('hall'))&&!(kind==='ludubo'&&['landing-city','town'].includes(stage));
   const shopMode=kind==='ludubo'&&stage!=='departure';
   const base=Math.min(width/W,height/H),over=(width-W*base)*.5;
-  if(framed&&!shopMode&&over>W*base*.105&&typeof document!=='undefined'){
+  if(kind!=='portal'&&framed&&!shopMode&&over>W*base*.105&&typeof document!=='undefined'){
    // On very wide screens extend the near scenery rather than widening
    // faces, seats or the ship. The canonical centre is drawn unchanged.
    if(!wideLayer){const canvas=document.createElement('canvas');canvas.width=W*2;canvas.height=H*2;wideLayer=canvas.getContext('2d',{alpha:false});}
@@ -718,6 +721,10 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
     else if(stage==='deal'&&!externalDialogue){caption(g,...lines[lineNo]);}
    }
   }else{
+   if(stage==='pull'){
+    const m=g.getTransform();
+    doorSeam=fallbackPortal.map(([x,y])=>[(m.a*x+m.c*y+m.e)/g.canvas.width,(m.b*x+m.d*y+m.f)/g.canvas.height]);
+   }
    portalRoom(g,stage==='room'?t:age,p,stage,lineNo,evyLairPose(stage==='lair-entry'?age+roomLead:EVY_BED_SECONDS),lairDoorOpening(t,roomLead));
    if(!externalDialogue&&stage==='room')caption(g,...homeLines[lineNo]);
    else if(stage==='knob'&&!externalDialogue)caption(g,'Percorso','Raccogli il Pomello sul pavimento.','A   RACCOGLI');
@@ -729,7 +736,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   }
   g.restore();
  }
- return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,streetTalk:stage==='town'?streetTalk:null,shop:kind==='ludubo'&&['approach','deal','exit'].includes(stage)?{player:{x:p.x,y:p.y,moving:p.moving,dir:p.dir},evy:{...shopEvy},canTalk:inCounterRing(p.x,p.y),canAdvance:readyDelay<=0,riseAge:shopRiseAt===null?null:t-shopRiseAt,sitAge:shopSitAt===null?null:t-shopSitAt,holoAge:shopHoloAt===null?null:t-shopHoloAt}:null,x:stage.startsWith('hall')?hall.state.p.x:p.x,y:stage.startsWith('hall')?hall.state.p.z:p.y,progress,line:lineNo,backward,knobGot,knobGuide:stage==='knob'?{dx:POMELLO.x-p.x,dy:POMELLO.y-p.y,near:canCollectPomello(p)}:null,finished,room:kind==='portal'?{lead:roomLead,evy:evyLairPose(stage==='lair-entry'?age+roomLead:EVY_BED_SECONDS),ignazio:{...p},originalRoom:Boolean(nativeLair&&!nativeLair.pending),doorBounds:nativeLair?.doorBounds??null,doorOpen:lairDoorOpening(t,roomLead),mirrorOpen:portalBeat(stage,age).open>.15,portal:portalBeat(stage,age)}:null,city:kind==='ludubo'&&stage==='town'?{evy:{...cityEvy},camera:luduboCamera(p,390,500),near:Math.hypot(p.x-(backward?places.port:places.shop).x,p.y-(backward?places.port:places.shop).y)<(backward?24:32),move:street.move,passers:street.passers,fx:street.fx}:null,canBoard:stage==='hangar'&&canBoard(p.x),landing:stage==='landing'?homeLandingPose(age):null,launch:stage==='launch'?launchPose(age):null,
+ return {tick,draw,get state(){return {kind,stage,name:kind==='outbound'?'Spazioporto':kind==='ludubo'?'Lùdubo':kind==='home'?'Ritorno allo Spazioporto':'Il Pomello',age,t,streetTalk:stage==='town'?streetTalk:null,shop:kind==='ludubo'&&['approach','deal','exit'].includes(stage)?{player:{x:p.x,y:p.y,moving:p.moving,dir:p.dir},evy:{...shopEvy},canTalk:inCounterRing(p.x,p.y),canAdvance:readyDelay<=0,riseAge:shopRiseAt===null?null:t-shopRiseAt,sitAge:shopSitAt===null?null:t-shopSitAt,holoAge:shopHoloAt===null?null:t-shopHoloAt}:null,x:stage.startsWith('hall')?hall.state.p.x:p.x,y:stage.startsWith('hall')?hall.state.p.z:p.y,progress,line:lineNo,backward,knobGot,knobGuide:stage==='knob'?{dx:POMELLO.x-p.x,dy:POMELLO.y-p.y,near:canCollectPomello(p)}:null,finished,room:kind==='portal'?{lead:roomLead,evy:evyLairPose(stage==='lair-entry'?age+roomLead:EVY_BED_SECONDS),ignazio:{...p},originalRoom:Boolean(nativeLair&&!nativeLair.pending),doorSeam,portalClose:stage==='pull'?1-finaleOpen(1,age):0,doorOpen:lairDoorOpening(t,roomLead),mirrorOpen:portalBeat(stage,age).open>.15,portal:portalBeat(stage,age)}:null,city:kind==='ludubo'&&stage==='town'?{evy:{...cityEvy},camera:luduboCamera(p,390,500),near:Math.hypot(p.x-(backward?places.port:places.shop).x,p.y-(backward?places.port:places.shop).y)<(backward?24:32),move:street.move,passers:street.passers,fx:street.fx}:null,canBoard:stage==='hangar'&&canBoard(p.x),landing:stage==='landing'?homeLandingPose(age):null,launch:stage==='launch'?launchPose(age):null,
  dialogue:lairDialogue()??shopDialogue()??(kind==='outbound'&&stage==='hangar'&&age<4.2?{speaker:'Evy',line:'Alla nave. Dobbiamo raggiungere l’Esperto.'}:kind==='outbound'&&stage==='cockpit'&&age>.55?{speaker:'Evy',line:'Partenza confermata.'}:null),
  boarding:stage==='board'?{hatch:boardTiming(age),actors:boardingActors(age)}:null,hall:hall&&stage.startsWith('hall')?hall.state:null};}};
 }

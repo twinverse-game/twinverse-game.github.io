@@ -1,5 +1,6 @@
 import {bedroomSeat} from '../demo-6/assets/room-r1.js';
-import {preloadReturnArt,drawIncision} from './lair-portal-r118.mjs';
+import {preloadReturnArt} from './lair-portal-r118.mjs';
+import {CLOSE_START,finaleOpen,projectIncision,drawIncision} from './chapter-ending-r123.mjs';
 import {portalBeat} from './return-portal-timing-r118.mjs';
 const threshold={posX:-1.55,posY:2.05,posZ:-4.65,targetX:-5.85,targetY:1.22,targetZ:.43,fovRadians:.73};
 const settled={posX:-1.85,posY:3.58,posZ:-8.45,targetX:-1.85,targetY:1.24,targetZ:.42,fovRadians:.90};
@@ -15,7 +16,7 @@ function world(a,isEvy=false){
  return {x,y:0,z,facing,moveDir:facing,anim:a.moving?'Walk':'Idle'};
 }
 export function attachOriginalLair({B,engine,canvas}){
- let stage,director,error=false,artReady=false,focus=0,lastClock=null,lastMode=null,modeAt=0,doorBounds=null;
+ let stage,director,error=false,artReady=false,focus=0,lastClock=null,lastMode=null,modeAt=0,doorSeam=null;
  const clockAfterPickup=clock=>clamp((clock-modeAt)/.9);
  function preload(){
   if(stage||error)return;
@@ -62,7 +63,7 @@ export function attachOriginalLair({B,engine,canvas}){
    Object.assign(shot.evy,seat,{anim:'Idle',facing:'right',returnCel:{mode:evy.mode,age:beatAge,playing:mode==='music'}});
   }
   shot.returnDoorReveal=profile.reveal;
-  const open=profile.open;
+  const open=mode==='pull'?finaleOpen(profile.open,beatAge):profile.open;
   shot.riftOpen=open>.1;shot.woodenDoorSlideRatio=open;
   shot.knobDropped=profile.cut<.99;shot.returnKnobVisible=!knobGot||profile.active;
   shot.knobY=profile.active?mix(.16,1.32,ease((beatAge-.4)/1.9)):knobGot?-4:.16;
@@ -85,19 +86,11 @@ export function attachOriginalLair({B,engine,canvas}){
     const a=stage.projectWorldToScreen(new B.Vector3(5.15,.017,.55));const b=stage.projectWorldToScreen(new B.Vector3(5.38,.017,.55));const r=Math.max(7,Math.abs(a.x-b.x)*sx);
     if(a.visible){g.save();g.strokeStyle='#ffdb59';g.lineWidth=Math.max(1.3,r*.12);g.globalAlpha=.72+.25*Math.sin(clock*5);g.beginPath();g.ellipse(a.x*sx,a.y*sy,r,r*.39,0,0,Math.PI*2);g.stroke();g.restore();}
    }
-   if(mode==='pull'){
-    const root=stage.riftGroup;
-    const points=[[.74,2.7],[-.74,2.7],[-.74,.07],[.74,.07]].map(([z,y])=>{
-     const v=stage.projectWorldToScreen(new B.Vector3(root.position.x+Math.sin(root.rotation.y)*z,y,root.position.z+Math.cos(root.rotation.y)*z));
-     return [v.x*sx/w,v.y*sy/h];
-    });
-    const xs=points.map(a=>a[0]),ys=points.map(a=>a[1]),x=Math.min(...xs),y=Math.min(...ys);
-    doorBounds={x:x-.01,y:y-.012,w:Math.max(...xs)-x+.02,h:Math.max(...ys)-y+.024};
-   }
-   drawIncision(g,stage,B,sx,sy,profile.cut,w,h,profile.open,mode==='pull'?beatAge:0);
+   if(mode==='pull')doorSeam=projectIncision(stage,B,sx/w,sy/h);
+   if(mode!=='pull'||beatAge<CLOSE_START)drawIncision(g,stage,B,sx,sy,profile.cut,w,h,profile.open,mode==='pull'?beatAge:0);
    return true;
   }catch(e){error=true;console.error('Errore nella regia del rientro',e);return false;}
  }
- function dispose(){stage?.dispose();stage=director=null;error=artReady=false;focus=0;lastClock=null;lastMode=null;doorBounds=null;}
- return {preload,paint,dispose,get doorBounds(){return doorBounds;},get pending(){return Boolean(stage&&(!stage.isReady||!artReady)&&!error);}};
+ function dispose(){stage?.dispose();stage=director=null;error=artReady=false;focus=0;lastClock=null;lastMode=null;doorSeam=null;}
+ return {preload,paint,dispose,get doorSeam(){return doorSeam;},get pending(){return Boolean(stage&&(!stage.isReady||!artReady)&&!error);}};
 }

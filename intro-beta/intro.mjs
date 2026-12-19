@@ -1,4 +1,4 @@
-import {ENDING_START,chapterFinale} from './chapter-ending-r122.mjs';
+import {ENDING_START,chapterFinale} from './chapter-ending-r123.mjs';
 import {showStreetGlyphs} from './ludubo-street-dialogue-r100.mjs';
 import {preloadZenith} from './zenith-sprites-r96.mjs';
 import {directionalDrive,stopForExit} from './drive-direction.mjs?v=r71';
@@ -33,8 +33,8 @@ import {createDriverNpc} from './driver-npc.mjs?v=r95';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r96';
 import {loadEngine} from './engine.mjs?v=r118';
-import {attachOriginalLair} from './return-room-native-r115.mjs?v=r122';
-import {createNightRoute,nightById} from './night-route.mjs?v=r122';
+import {attachOriginalLair} from './return-room-native-r115.mjs?v=r123';
+import {createNightRoute,nightById} from './night-route.mjs?v=r123';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
@@ -485,7 +485,7 @@ async function run(){
    }
    if(entry.kind==='portal'){
     const finale=stage==='pull'&&beat.age>=ENDING_START;
-    if(finale)finaleCard.start(beat.room?.doorBounds);
+    if(finale)finaleCard.start(beat.room?.doorSeam);
     const guide=beat?.knobGuide,speech=beat?.dialogue;
     const key=guide?(guide.near?'pomello:near':'pomello:far'):speech?speech.speaker+'|'+speech.line:null;
     nightWindow.toggleAttribute('data-lair-dialogue',Boolean(speech||guide));
