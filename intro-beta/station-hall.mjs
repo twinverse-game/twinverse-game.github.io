@@ -1,3 +1,4 @@
+import {paintDemo6FloorRing} from './demo6-floor-ring.mjs?v=r125';
 import {EVY_THRESHOLD} from '../demo-6/assets/lair-threshold-r117.js';
 import {DEMO6_ACTOR_SCALE as rig} from './demo6-actor-scale.mjs';
 import {INDOOR_EXPLORE as lens,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
@@ -285,12 +286,12 @@ export function createStationHall(reverse=false,{reduced=false,onDialogue=()=>{}
    bulkhead(home,reverse?opening:entryOpen,'',true);
   }
   if(stage==='hall'&&near>.015){
-   const [u,v]=project(goal.x,.04,goal.z-goal.s*.53),
-      [r]=project(goal.x+lerp(.30,1.08,near),.04,goal.z-goal.s*.53),
-      [,b]=project(goal.x,.04,goal.z-goal.s*(.53+lerp(.25,.55,near)));
-   const a=clamp(near*1.50,0,1),pulse=reduced?1:Math.sin(t*7)*.10+.90;
-   g.save();g.globalAlpha=a;g.strokeStyle='#ffdc4c';g.lineWidth=2;g.fillStyle='#f6d12f34';g.beginPath();g.ellipse(u,v,Math.abs(r-u)*pulse,Math.abs(b-v)*pulse,0,0,Math.PI*2);g.fill();g.stroke();
-   if(ready){g.fillStyle='#ffef9d';g.font='bold 11px ui-monospace,monospace';g.textAlign='center';g.fillText('A',u,v+4);}g.restore();
+   const centerZ=goal.z-goal.s*.60,radius=lerp(.30,.59,near);
+   const [u,v]=project(goal.x,.04,centerZ),[r]=project(goal.x+radius,.04,centerZ);
+   paintDemo6FloorRing(g,{x:u,y:v,rx:Math.abs(r-u),ry:0,t,active:ready,reduced,
+    opacity:clamp(near*1.50,0,1),
+    project:(cx,sz)=>project(goal.x+cx*radius,.04,centerZ+sz*radius)});
+
   }
   const ordered=[p,e,...residents].sort((a,b)=>b.z-a.z);
   for(const a of ordered){

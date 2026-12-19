@@ -1,6 +1,6 @@
 import {paintLuduboStrike} from './ludubo-strikes-r102.mjs';
 import {paintLuduboStreetFx} from './ludubo-street-action-r102.mjs';
-import {paintDemo6FloorRing} from './demo6-floor-ring.mjs';
+import {paintDemo6FloorRing} from './demo6-floor-ring.mjs?v=r125';
 import {HATCH_SHIP} from './night-hatch.mjs?v=r80';
 import {DEMO6_ACTOR_SCALE as crewScale} from './demo6-actor-scale.mjs';
 import {makeZenithAtlas,drawZenithResident} from './zenith-sprites-r96.mjs';
@@ -309,7 +309,7 @@ export function paintLudubo(g,w,h,{p,evy,t,heading,landing=null,backward=false,l
  const q=backward?places.port:places.shop;
  if(landing===null&&local(q.x,q.y)){
   const nearby=Math.hypot(p.x-q.x,p.y-q.y)<(backward?24:32);
-  jobs.push([q.y-.1,()=>{paintDemo6FloorRing(g,{...q,rx:backward?18:25,ry:backward?13:18,t,active:nearby});if(nearby)text(g,'A',q.x,q.y-23,'#fff1ae',10,'center');}]);
+  jobs.push([q.y-.1,()=>paintDemo6FloorRing(g,{...q,rx:backward?18:25,ry:backward?18:25,t,active:nearby})]);
  }
  const berth=luduboDockPose(landing);
  if(local(PORT.x,PORT.y,berthedShipSize/2+15)){

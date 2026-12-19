@@ -1,29 +1,26 @@
-import {CLOSE_START,ENDING_START,ENDING_END,finaleOpen} from './chapter-ending-r123.mjs';
+import {CLOSE_START,ENDING_START,ENDING_END,finaleOpen} from './chapter-ending-r127.mjs';
 import {paintFallbackPull} from './lair-portal-r118.mjs';
 import {portalBeat,MUSIC_END} from './return-portal-timing-r118.mjs';
 import {LAIR_SCALE,LAIR_ENTRY_SECONDS,EVY_BED_SECONDS,evyLairPose,ignazioLairEntry,lairDoorOpening,paintLairSeat,paintLairAirlock} from './return-lair-r114.mjs?v=r118';
 import {createLuduboStreetAction} from './ludubo-street-action-r102.mjs';
-import {paintDemo6FloorRing} from './demo6-floor-ring.mjs';
+import {paintDemo6FloorRing} from './demo6-floor-ring.mjs?v=r125';
 import {createStreetBarks} from './ludubo-street-dialogue-r100.mjs';
 import {expertPoseAt,paintExpertMotion,EXPERT_RISE_SECONDS,EXPERT_SIT_SECONDS} from './expert-motion-r101.mjs';
 import {paintExpertHologram} from './expert-hologram-r100.mjs';
-import {allowed,places,paintLudubo,cityPassersAt,camera as luduboCamera} from './ludubo-city-r94.mjs?v=r106';
+import {allowed,places,paintLudubo,cityPassersAt,camera as luduboCamera} from './ludubo-city-r94.mjs?v=r125';
 import {BOARD,boardTiming,paintBoardShip,paintHatchOccluder} from './night-hatch.mjs?v=r80';
 import {boardingActors,drawEmbarkActor} from './night-board.mjs?v=r82';
 import {rearCockpit} from './night-cockpit-r82.mjs?v=r86';
 import {DEMO6_ACTOR_SCALE as rig} from './demo6-actor-scale.mjs';
-import {createStationHall} from './station-hall.mjs?v=r117';
+import {createStationHall} from './station-hall.mjs?v=r125';
 /* Night chapters after the Demo 6 duel: same screen, authored 2D game scenes. */
 const W=360,H=420;
 const DOCK_RING={x:112,y:340,rx:38,ry:12};
 const canBoard=x=>Math.abs(x-42-DOCK_RING.x)<=DOCK_RING.rx-4;
 const COUNTER_RING=Object.freeze({x:152,y:305,rx:38,ry:19});
 const inCounterRing=(x,y)=>Math.hypot((x-COUNTER_RING.x)/COUNTER_RING.rx,(y-COUNTER_RING.y)/COUNTER_RING.ry)<=1;
-function drawCounterRing(g,t,active){
- const {x,y}=COUNTER_RING;
- paintDemo6FloorRing(g,{...COUNTER_RING,t,active});
- if(active)txt(g,'A',x,y+3,10,'#fff2ba','center');
-}
+// Match the floorboards, not the tall screen-space interaction bounds.
+const COUNTER_FLOOR_RING={x:COUNTER_RING.x,y:COUNTER_RING.y,rx:38,ry:12};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
@@ -97,11 +94,7 @@ function heading(g,name,sub){
  rect(g,'#0c1020ed',10,13,205,36);rect(g,'#7ac7ee',10,13,3,36);
  txt(g,name,20,28,11);txt(g,sub,20,42,8,'#adbbd3');
 }
-function ring(g,x,y,t,txtLabel='A'){
- ellipse(g,'#15162488',x,y,13,5,'#e7c87c',1);
- g.globalAlpha=.55+.35*Math.sin(t*6);ellipse(g,null,x,y,17,7,'#edb96f',1);
- g.globalAlpha=1;txt(g,txtLabel,x,y-9,9,'#fff2a0','center');
-}
+
 function back(g,key,dx=0,dy=51,dw=360,dh=289,sx=0,sy=0,sw=null,sh=null){
  if(ready(art)){const [ax,ay,aw,ah]=zones[key];g.imageSmoothingEnabled=true;g.drawImage(art,ax+sx,ay+sy,sw??aw,sh??ah,dx,dy,dw,dh);}
  else{const c=key==='shop'?'#4f2825':key==='city'?'#321d51':'#2b3553';rect(g,c,dx,dy,dw,dh);for(let j=0;j<12;j++)rect(g,'#161a2b',dx+j*dw/12,dy,1,dh);}
@@ -284,6 +277,7 @@ function shop(g,t,p,companion,lineNo,exit=false,event={}){
  rect(g,'#615587',214,224,17,9);rect(g,'#b98c9e',216,226,13,2);rect(g,'#2e283a',155,222,9,9);rect(g,'#afd6da',158,220,2,6);
  for(let q=0;q<5;q++){rect(g,'#7e6357',153+q*7,235,2,1);}
  if(lineNo>=7&&lineNo<=9&&event.holoAge!==null)paintExpertHologram(g,{elapsed:event.holoAge,warm:lineNo===9,clock:t});
+ if(event.marker)paintDemo6FloorRing(g,event.marker);
  const heroes=[
   {id:'evy',...companion},
   {id:'ignazio',...p}
@@ -312,7 +306,7 @@ function portalRoom(g,t,p,stage,lineNo,homeEvy,localDoor){
   g.restore();
  }
  let knobX=242,knobY=stage==='music'||stage==='pull'?mix(288,199,ease(t*.68)):288;
- if(stage==='knob')ring(g,knobX,knobY+11,t);
+ if(stage==='knob')paintDemo6FloorRing(g,{x:POMELLO.x,y:POMELLO.y+2,rx:17,ry:6,t,active:canCollectPomello(p)});
  if(['lair-entry','room','knob','music','pull'].includes(stage)){
   if(ready(knob))g.drawImage(knob,knobX-8,knobY-8,18,20);
   else ellipse(g,'#ebc180',knobX,knobY,5,5,'#fff1b7');
@@ -372,7 +366,7 @@ export function homeLandingPose(t){
  return {x,y,size:mix(29,254,inbound),yaw:Math.PI*turn,frame:Math.min(8,Math.floor(turn*9)),
   land,through:t<.92,touchdown:t>=4.18,parked:t>=4.18};
 }
-function returnLanding(g,t){
+function returnLanding(g,t,externalDialogue=false){
  dock(g,t,true,true);
  poly(g,'#24263c',launchRim,'#9d7196',2);
  g.save();poly(g,null,launchAperture);g.clip();pureStars(g,212,105,124,117,t,0);g.restore();
@@ -414,7 +408,7 @@ function returnLanding(g,t){
   g.drawImage(turnSheet,(frame%3)*c,Math.floor(frame/3)*h,c,h,x-size*.5,y-size*.5,size,size);
  }else vessel(g,x,y,size,frame===4?1:frame>=5?2:0);
  g.restore();
- if(p.touchdown){heading(g,'SPACE HARBOR','Rientro alla stazione');caption(g,'Evy','Siamo a casa.','');}
+ if(p.touchdown){heading(g,'SPACE HARBOR','Rientro alla stazione');if(!externalDialogue)caption(g,'Evy','Siamo a casa.','');}
 }
 function launch(g,t){
  dock(g,t,false,true);
@@ -617,7 +611,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
  function draw(g,width=W,height=H){
   if(kind==='portal'&&stage==='pull'&&age>=ENDING_START+.94){g.fillStyle='#000';g.fillRect(0,0,width,height);return;}
   if(kind==='portal'&&nativeLair&&['lair-entry','room','knob','after-knob','music','pull'].includes(stage)){
-   const drawn=nativeLair.paint(g,width,height,{clock:t,p,evy:evyLairPose(stage==='lair-entry'?age+roomLead:EVY_BED_SECONDS),door:lairDoorOpening(t,roomLead),mode:stage,beatAge:age,knobGot});
+   const drawn=nativeLair.paint(g,width,height,{clock:t,p,evy:evyLairPose(stage==='lair-entry'?age+roomLead:EVY_BED_SECONDS),door:lairDoorOpening(t,roomLead),mode:stage,beatAge:age,knobGot,knobNear:canCollectPomello(p)});
    if(drawn&&stage==='pull')doorSeam=nativeLair.doorSeam;
    if(drawn||nativeLair.pending){
     g.save();g.scale(width/W,height/H);
@@ -673,7 +667,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   }
   g.translate(isShop?side:0,top);g.scale(isShop?scale:width/W,scale);g.imageSmoothingEnabled=false;
   if(kind==='outbound'||kind==='home'){
-   if(stage==='landing')returnLanding(g,age);
+   if(stage==='landing')returnLanding(g,age,externalDialogue);
    else if(stage==='hangar-entry'||stage==='hangar'||stage==='board'){
     dock(g,age,false,stage==='board');heading(g,'SPACE HARBOR','Piattaforma d’imbarco');
     if(stage==='hangar-entry'||stage==='hangar'){
@@ -689,12 +683,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
      poly(g,'#272139',[[0,101],[25,112],[25,357],[0,377]],'#745774',1.2);
      line(g,'#698fa6',[[23,119],[23,349]],2);
      if(!visible){
-      const r=DOCK_RING,active=canBoard(p.x),pulse=1+.07*Math.sin(t*6);
-      g.save();g.globalAlpha=active?1:.76;
-      ellipse(g,'#efca392e',r.x,r.y,r.rx,r.ry,'#ffde52',1.4);
-      ellipse(g,null,r.x,r.y,r.rx*pulse+3,r.ry*pulse+2,'#ffca385c',1);
-      if(active)txt(g,'A',r.x,r.y+4,10,'#fff0af','center');
-      g.restore();
+      paintDemo6FloorRing(g,{...DOCK_RING,t,active:canBoard(p.x)});
      }
     }
     else{
@@ -713,9 +702,9 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   }else if(kind==='ludubo'){
     if(stage==='departure'){cockpit(g,age,true);if(!externalDialogue)caption(g,'Evy','Chi se ne frega, cerchiamo di farti tornare a casa.','');}
    else {
-    shop(g,t,p,shopEvy,stage==='deal'?lineNo:-1,stage==='exit',{riseAge:shopRiseAt===null?null:t-shopRiseAt,sitAge:shopSitAt===null?null:t-shopSitAt,holoAge:shopHoloAt===null?null:t-shopHoloAt});
-    if(stage==='approach'){
-     const near=inCounterRing(p.x,p.y);drawCounterRing(g,t,near);
+    shop(g,t,p,shopEvy,stage==='deal'?lineNo:-1,stage==='exit',{riseAge:shopRiseAt===null?null:t-shopRiseAt,sitAge:shopSitAt===null?null:t-shopSitAt,holoAge:shopHoloAt===null?null:t-shopHoloAt,marker:stage==='approach'?{...COUNTER_FLOOR_RING,t,active:inCounterRing(p.x,p.y)}:null});
+    if(stage==='approach'&&!externalDialogue){
+     const near=inCounterRing(p.x,p.y);
      caption(g,'Percorso','Raggiungi Evy al banco.',near?'A   PARLA':'');
     }
     else if(stage==='deal'&&!externalDialogue){caption(g,...lines[lineNo]);}

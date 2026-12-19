@@ -318,10 +318,10 @@ export function createAlleyEncounter(B,scene,town,{body,kits,overhead:overheadAt
   for(const q of tops)q.setEnabled(false);
   for(const [i,a] of logic.actors.entries()){
    avatars[i].setEnabled(false);rings[i].setEnabled(false);
-   const p=prone[i];p.update(a.pos,a.heading,false,i);p.setEnabled(true);
+   prone[i].setEnabled(false);
   }
  }
  function reset(spawns,loot){root.setEnabled(false);for(const v of avatars)v.setEnabled(false);drawLoot(null,false);for(const q of tops)q.setEnabled(false);logic.reset(spawns,loot);for(const p of prone)p.setEnabled(false);}
  reset();
- return {root,art,logic,draw,overhead,passers,reset};
+ return {root,art,logic,draw,overhead,prone,passers,reset};
 }

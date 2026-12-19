@@ -5,8 +5,9 @@ import {drawBunker} from './evy-bunker-art.mjs?v=r73';
 import {isBunkerStage,stepBunkerCamera} from './evy-bunker-camera.mjs?v=r73';
 import {bunkerTarget} from './evy-bunker.mjs?v=r73';
 import {spaceArt} from './evy-space-art.mjs?v=r47';
-import {drawFlight} from './evy-flight-art.mjs?v=r48';
-import {FH} from './evy-flight.mjs?v=r48';
+import {paintDemo6FloorRing} from './demo6-floor-ring.mjs?v=r125';
+import {drawFlight} from './evy-flight-art.mjs?v=r125';
+import {FH} from './evy-flight.mjs?v=r125';
 import {alienGear,gearTarget} from './alien-equipment.mjs?v=r73';
 import {equipmentFrames,holdSpriteFrame,evySocket} from './weapon-cels.mjs?v=r44';
 import {PORT_DOOR,PORT_DOOR_REACH} from './evy-port-interaction.mjs?v=r73';
@@ -103,13 +104,7 @@ export function makeMissionArt(canvas,reduced,beats){
   g.restore();
  }
  function ring(x,y,t,active=false,size=15){
-  const u=(Math.sin(t*5.2)+1)*.5;
-  const rx=size+u*1.5,ry=(size+u)*.34;
-  g.save();g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);
-  g.fillStyle=active?'#ffd84442':'#eed05026';g.fill();
-  g.strokeStyle='#241a31';g.lineWidth=active?4:3.3;g.stroke();
-  g.strokeStyle=active?'#fff39a':'#f4ce47';g.lineWidth=active?2.45:1.7;g.globalAlpha=(active?.86:.68)+u*.13;
-  g.stroke();g.restore();
+  paintDemo6FloorRing(g,{x,y,rx:size,ry:size*.34,t,active});
  }
  function deck(t){
   space(t);oval('#27223c',267,45,46,46);oval('#332546',268,43,43,44);drawDeckRim(g,{poly,rect,flash:art.flash,shard:art.shard,reduced},t);

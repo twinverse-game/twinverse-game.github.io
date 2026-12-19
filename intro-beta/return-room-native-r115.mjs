@@ -1,6 +1,7 @@
+import {paintDemo6RingGlyph} from './demo6-floor-ring.mjs?v=r125';
 import {bedroomSeat} from '../demo-6/assets/room-r1.js';
 import {preloadReturnArt} from './lair-portal-r118.mjs';
-import {CLOSE_START,finaleOpen,projectIncision,drawIncision} from './chapter-ending-r123.mjs';
+import {CLOSE_START,finaleOpen,projectIncision,drawIncision} from './chapter-ending-r127.mjs';
 import {portalBeat} from './return-portal-timing-r118.mjs';
 const threshold={posX:-1.55,posY:2.05,posZ:-4.65,targetX:-5.85,targetY:1.22,targetZ:.43,fovRadians:.73};
 const settled={posX:-1.85,posY:3.58,posZ:-8.45,targetX:-1.85,targetY:1.24,targetZ:.42,fovRadians:.90};
@@ -28,7 +29,7 @@ export function attachOriginalLair({B,engine,canvas}){
    preloadReturnArt().then(()=>{artReady=true},e=>{error=true;console.error('Sprite del portale non disponibili',e);});
   }catch(e){error=true;console.error('Tana originale non disponibile',e);}
  }
- function paint(g,w,h,{clock,p,evy,door,mode,beatAge,knobGot}){
+ function paint(g,w,h,{clock,p,evy,door,mode,beatAge,knobGot,knobNear=false}){
   if(!stage?.isReady||!artReady||error)return false;
   const shot=director.getStageSnapshot();
   const pan=ease((clock-.36)/2.40);
@@ -81,10 +82,16 @@ export function attachOriginalLair({B,engine,canvas}){
    stage.fonembaloFadeAlpha=0;stage.renderFrame(shot,1/60);
    // Copy before leaving the WebGL frame; the shared engine owns its buffer.
    g.drawImage(canvas,0,0,w,h);
-   const sx=w/Math.max(1,canvas.clientWidth),sy=h/Math.max(1,canvas.clientHeight);
-   if(mode==='knob'){
-    const a=stage.projectWorldToScreen(new B.Vector3(5.15,.017,.55));const b=stage.projectWorldToScreen(new B.Vector3(5.38,.017,.55));const r=Math.max(7,Math.abs(a.x-b.x)*sx);
-    if(a.visible){g.save();g.strokeStyle='#ffdb59';g.lineWidth=Math.max(1.3,r*.12);g.globalAlpha=.72+.25*Math.sin(clock*5);g.beginPath();g.ellipse(a.x*sx,a.y*sy,r,r*.39,0,0,Math.PI*2);g.stroke();g.restore();}
+   // Stage.projectWorldToScreen returns back-buffer pixels divided by the
+   // hardware scale. Undo that conversion and map to the buffer just drawn,
+   // not its CSS size: the two diverge on Retina and adaptive render density.
+   const pixelScale=engine.getHardwareScalingLevel();
+   const sx=w*pixelScale/Math.max(1,engine.getRenderWidth()),sy=h*pixelScale/Math.max(1,engine.getRenderHeight());
+   if(mode==='knob'&&knobNear){
+    // The native Stage already draws the torus in the floor plane. Add only its prompt.
+    const a=stage.projectWorldToScreen(new B.Vector3(5.15,.05,.55));
+    const f=stage.projectWorldToScreen(new B.Vector3(5.15,.05,-.275));
+    if(a.visible)paintDemo6RingGlyph(g,a.x*sx,Math.max(a.y,f.y)*sy+4);
    }
    if(mode==='pull')doorSeam=projectIncision(stage,B,sx/w,sy/h);
    if(mode!=='pull'||beatAge<CLOSE_START)drawIncision(g,stage,B,sx,sy,profile.cut,w,h,profile.open,mode==='pull'?beatAge:0);

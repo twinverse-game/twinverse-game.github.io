@@ -399,17 +399,34 @@ body[data-intro-state=night] #view{visibility:hidden}
 #game-window[data-chapter-finale] :is(#grain,#hud,#chapter,#hint,#arcade-go){visibility:hidden}
 
 #chapter-ending{position:absolute;inset:0;pointer-events:none;z-index:5;isolation:isolate}
-#chapter-ending::before{content:"";position:absolute;inset:0;background:#000;animation:ending-night .87s ease-in-out both}
+.ending-black{position:absolute;inset:0;background:#000;opacity:0}
 .ending-door{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-.ending-core{fill:none;stroke:#fffcff;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-dasharray:var(--seam-length,1) var(--seam-length,1);animation:ending-zip 4.1s linear both}
-#chapter-wordmark{position:absolute;inset:0;display:grid;place-items:center;color:#eee;font-weight:bold;animation:ending-title .64s 4.61s ease both}
+.ending-core{fill:none;stroke:#fffcff;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#chapter-wordmark{position:absolute;inset:0;display:grid;place-items:center;opacity:0;visibility:hidden}
 #chapter-wordmark img{display:block;width:min(82%,940px);height:auto;max-height:52%;object-fit:contain}
-@keyframes ending-night{from{opacity:0}to{opacity:1}}
-@keyframes ending-zip{
- 0%,13%{opacity:0;stroke-dashoffset:0}
- 21%,43%{opacity:1;stroke-dashoffset:0}
- 85%{opacity:1}
- 99%{opacity:0;stroke-dashoffset:var(--seam-length,1)}
- 100%{opacity:0;stroke-dashoffset:var(--seam-length,1)}
-}
-@keyframes ending-title{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
+
+/* R125: a single arcade information skin for proximity and inspection. */
+.game-booklet{display:block;width:28px;height:28px;flex:0 0 28px;border:1px solid #71677d;background:#231c33 url("./narrator-portrait.svg?v=r47") center/cover no-repeat}
+#hint{display:flex;align-items:center;gap:7px;max-width:min(94%,540px);width:max-content;background:var(--arcade-ground);color:#f4edf6;text-align:left;border:1px solid #7f7789;border-left:3px solid #aaa2b0;box-shadow:2px 3px 0 #0b0810b8;padding:3px 7px;font-size:clamp(.65rem,2.7vw,.80rem);line-height:1.15;z-index:10}
+#hint .game-booklet{width:24px;height:24px;flex-basis:24px}
+#hint-title,#modal #modalTitle{display:block;color:#edbbf1;text-transform:uppercase;letter-spacing:.07em;font:800 10px/1.12 monospace}
+#hint-title{margin-bottom:2px}
+#caption:not([hidden])~#hint:not([hidden]) #hint-words{color:#e4dae8}
+#modal[data-place]{align-items:end;justify-items:center;overflow:hidden;padding:0 10px 11px;background:transparent}
+#modal[data-place] .panel,#game.office-reading #modal .panel{display:grid;grid-template-columns:28px minmax(0,1fr) max-content;gap:2px 8px;align-items:start;width:min(440px,100%);max-width:100%;margin:0;padding:7px 8px;color:#f4edf6;background:var(--arcade-ground);border:1px solid #7f7789;border-left:3px solid #aaa2b0;box-shadow:2px 4px 0 #0b0810b8;font:inherit;text-align:left}
+#modal[data-place] .panel::before{display:none}
+#modal[data-place] .panel .game-booklet{grid-column:1;grid-row:1/4}
+#modal[data-place] .eyebrow{grid-column:2;grid-row:1;display:block;margin:0;color:#c5bdcc;font:800 8px/1.12 monospace;letter-spacing:.08em}
+#modal[data-place] #modalTitle,#game.office-reading #modal #modalTitle{grid-column:2;grid-row:2;margin:0;font:800 11px/1.15 monospace}
+#modal[data-place] #modalText,#game.office-reading #modalText{grid-column:2/-1;grid-row:3;margin:1px 0 0;color:inherit;font-size:clamp(.73rem,3.15vw,.92rem);line-height:1.25;white-space:pre-line}
+#modal[data-place] .detail-actions{display:flex;grid-column:3;grid-row:1/3;gap:4px;flex-wrap:wrap;justify-content:end;align-self:start;margin:0}
+#modal[data-place] .detail-actions button,#game.office-reading #modalClose{margin:0;min-height:28px;padding:4px 7px;border:1px solid #9a7a9e;border-radius:2px;background:#312137;color:#ffedf9;text-decoration:none;font:800 10px/1 monospace}
+#modal[data-place] .detail-actions button:focus-visible{outline:2px solid #edbbf1;outline-offset:1px}
+#modal[data-place] .detail-actions .quiet{color:#d7cbdc;background:transparent;border-color:#675c70}
+#game.office-reading #modal.office-interference .panel{border-color:#c591ee;box-shadow:2px 4px 0 #0b0810b8,0 0 11px #8f4eb64a}
+.hotspot:is(.floor-action,.vehicle-action,.own-car-beacon){display:grid;place-items:center;transform:translate(-50%,-50%);background:transparent;border:0;border-radius:0;padding:0;box-shadow:none;opacity:1}
+.hotspot:is(.floor-action,.vehicle-action,.own-car-beacon)::after{display:none}
+.hotspot:is(.floor-action,.vehicle-action,.own-car-beacon) span{display:none}
+.hotspot:is(.floor-action,.vehicle-action) b{background:transparent;color:#fff2ba;padding:0;font:900 11px/1 ui-monospace,monospace;text-shadow:-1px 0 #211817,1px 0 #211817,0 -1px #211817,0 1px #211817}
+.hotspot.own-car-beacon{width:8px;height:8px;background:#fad114;transform:translate(-50%,-50%) rotate(45deg);border:1px solid #634a00;box-shadow:0 0 7px #fad1148c}
+#game-window:has(> #hint:not([hidden])) > #caption{bottom:59px}

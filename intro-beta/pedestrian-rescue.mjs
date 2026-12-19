@@ -2,7 +2,7 @@ import {aftermathPaths,getAftermathRoles,aftermathAggression} from './after-auro
 import {createStreetEncounters} from './street-encounters.mjs?v=r31';
 import {createDriverNpc} from './driver-npc.mjs?v=r95';
 import {createAmbulanceActors} from './ambulance-actors.mjs?v=r95';
-import {createAmbulanceRouter,createRouteFollower} from './ambulance-routing.mjs?v=r27';
+import {createAmbulanceRouter,createRouteFollower,attachRouteMotion} from './ambulance-routing.mjs?v=r126';
 import {localPoint} from './vehicle-beats.mjs?v=r13';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -46,7 +46,7 @@ function bangInRoad(p,from,to,who,walkable){
 }
 function bestSide(p,d){return (p.x-d.x)*Math.cos(d.yaw)-(p.z-d.z)*Math.sin(d.yaw)<0?-1:1;}
 
-export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption,carPose,obstacles,canMoveAmbulance,onCounter,onStreetFeedback,streetRandom}){
+export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption,carPose,obstacles,canMoveAmbulance,routeShapes,onCounter,onStreetFeedback,streetRandom}){
  const amb=town.ambulance??town.parked?.find(e=>e.name==='Ambulanza');
  const hospital=town.hospital;
  const tools=createAmbulanceActors(B,scene),walkers=[],wounded=[],queue=[];
@@ -57,11 +57,11 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  const overheadRoot=new B.TransformNode('Pedoni e soccorsi dall’alto',scene);overheadRoot.parent=town.root;
  const outdoors=sprite=>{sprite.mesh.parent=overheadRoot;return sprite;};
  params.forEach(outdoors);outdoors(stretcher);
- let dispatch=null,nextTry=0,clock=0,active=false,lastHit=null,delivered=0;
+ let dispatch=null,nextTry=0,clock=0,active=false,lastHit=null,delivered=0,impactSerial=0;
  const toRoute=([a,b,offset,speed])=>({a:{x:a[0],z:a[1]},b:{x:b[0],z:b[1]},offset,speed});
  const quiet=WALKS.map(toRoute),aftermath=aftermathPaths.map(toRoute);
  let spots=quiet,riot=false,grace=0,roles=[];
- const pronePool=[];
+ const pronePool=[],pending=new Set(),treated=new Set();
  const maxCombatHP=100,combatDamage={punch:25,shot:50,trip:32};
  let profiles={quiet:[],aftermath:[]};
  const profile=()=>riot?'aftermath':'quiet';
@@ -73,10 +73,28 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   return walkers.slice(0,spots.length).flatMap(p=>p.combatHP===maxCombatHP||p.state==='down'?[]:
    [{id:p.id,hp:p.combatHP,...(p.state==='collapsed'?{pos:{...p.pos},heading:{...p.heading}}:{})}]);
  }
- function collapse(p){
+ function collapse(p,announce=true){
   fights.remove(p);p.state='collapsed';p.combatPose='down';p.sprite.setEnabled(false);
-  p.knockoutSprite??=pronePool.pop()??outdoors(tools.createProne());
-  p.knockoutSprite.update(p.pos,p.heading,false,p.variant);p.knockoutSprite.setEnabled(true);
+  if(p.combatHP===0){
+   releaseProne(p);
+   admit('pedone:'+profile()+':'+p.id,p,{cause:'ko',announce});
+  }else{
+   p.knockoutSprite??=pronePool.pop()??outdoors(tools.createProne());
+   p.knockoutSprite.update(p.pos,p.heading,false,p.variant);p.knockoutSprite.setEnabled(true);
+  }
+ }
+ function admit(id,person,{cause,health=.38,sprite=null,announce=true}={}){
+  if(treated.has(id)||pending.has(id))return false;
+  const pooled=!sprite;
+  sprite??=pronePool.pop()??outdoors(tools.createProne());
+  const patient={id,cause,pos:{...person.pos},heading:person.heading??{x:0,z:1},variant:person.variant??0,health,sprite,pooled};
+  sprite.update(patient.pos,patient.heading,false,patient.variant);sprite.setEnabled(true);
+  pending.add(id);wounded.push(patient);queue.push(patient);
+  if(announce&&!dispatch&&queue.length===1)caption('Soccorsi in arrivo.',2.5);
+  return true;
+ }
+ function admitAlley(actors,prone){
+  for(const [i,p] of actors.entries())if(p.hp===0)admit('via-volta:'+i,p,{cause:'via-volta',sprite:prone[i],announce:false});
  }
  const cleanPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?{x:p.x,z:p.z}:null;
  function cleanProfile(list){
@@ -99,15 +117,17 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
    if(p.combatHP===0){
     if(entry.pos)p.pos={...entry.pos};
     if(entry.heading)p.heading={...entry.heading};
-    collapse(p);
+    collapse(p,false);
    }
   }
  }
  function saveCombat(){
   if(active)profiles[profile()]=snapshot();
-  return {quiet:cleanProfile(profiles.quiet),aftermath:cleanProfile(profiles.aftermath)};
+  return {quiet:cleanProfile(profiles.quiet),aftermath:cleanProfile(profiles.aftermath),treated:[...treated].filter(persistentId)};
  }
+ const persistentId=id=>typeof id==='string'&&/^(?:pedone:(?:quiet|aftermath):[0-9]|via-volta:[01])$/.test(id);
  function restoreCombat(data){
+  for(const id of Array.isArray(data?.treated)?data.treated:[])if(persistentId(id))treated.add(id);
   profiles={quiet:cleanProfile(data?.quiet),aftermath:cleanProfile(data?.aftermath)};
   if(!active)return;
   for(const p of walkers.slice(0,spots.length)){
@@ -140,8 +160,9 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  function reset(){
   fights.reset();active=false;riot=false;spots=quiet;roles=[];grace=0;nextTry=0;clock=0;lastHit=null;delivered=0;dispatch=null;queue.length=0;
   for(const p of walkers){p.sprite.setEnabled(false);releaseProne(p);}
-  for(const p of wounded){p.sprite.setEnabled(false);pronePool.push(p.sprite);}
-  wounded.length=0;profiles={quiet:[],aftermath:[]};
+  for(const p of wounded){p.sprite.setEnabled(false);if(p.pooled)pronePool.push(p.sprite);}
+  pending.clear();treated.clear();
+  wounded.length=0;cancelRoute();profiles={quiet:[],aftermath:[]};
   for(const p of params)p.setEnabled(false);
   stretcher.setEnabled(false);stretcher.setPatient(false);
   amb?.setRearDoors?.(0);amb?.setEmergency?.(false);
@@ -215,11 +236,8 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
    if(isDriver)p.mode='done';else p.state='down';
    p.sprite.setEnabled(false);
    const health=severity==='fatal'?0:Math.max(0,(p.health??1)-.62);
-   const sprite=pronePool.pop()??outdoors(tools.createProne());
-   const casualty={pos:{...destination},heading:p.heading??{x:0,z:1},variant:p.variant??0,health,sprite};
-   sprite.update(casualty.pos,casualty.heading,false,casualty.variant);sprite.setEnabled(true);
-   wounded.push(casualty);queue.push(casualty);result=health===0?'fatal':'injured';
-   if(!dispatch)caption('Soccorsi in arrivo.',2.5);
+   admit('investimento:'+(++impactSerial),p,{cause:'investimento',health});
+   result=health===0?'fatal':'injured';
   }
   lastHit={severity:result,source:isDriver?'guidatore':'pedone'};
   return true;
@@ -236,20 +254,82 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  const listObstacles=()=>typeof obstacles==='function'?obstacles():[];
  const liveFor=car=>typeof canMoveAmbulance==='function'?(x,z,yaw)=>canMoveAmbulance(x,z,yaw,car):null;
  const permitted=result=>result===true||result?.blocked===false;
- function routePickup(car,patient){
+ // The solver can explore thousands of positions and oriented turns.
+ // Keep route calculations off the render thread, or slice them if Worker is unavailable.
+ const planBudget=2.5;
+ let routeJob=null,worker=null,workerDisabled=false,serialRoute=0;
+ function plannerWorker(){
+  if(workerDisabled||typeof Worker==='undefined'||!routeShapes)return null;
+  if(worker)return worker;
+  try{
+   worker=new Worker(new URL('./ambulance-worker-r126.mjs',import.meta.url),{type:'module'});
+   worker.onmessage=({data})=>{
+    const job=routeJob;if(!job||data.id!==job.id)return;
+    if(data.failed){disableWorker();return;}
+    const path=attachRouteMotion(data.path,data.motion);
+    job.response=job.kind==='pickup'?(path&&data.pickup?{...data.pickup,path}:null):path;
+    job.ready=true;
+
+   };
+   worker.onerror=disableWorker;worker.onmessageerror=disableWorker;
+   worker.postMessage({config:{bounds:town.bounds,solids:town.solids,props:town.props}});
+   return worker;
+  }catch{disableWorker();return null;}
+ }
+ function disableWorker(){
+  worker?.terminate();worker=null;workerDisabled=true;
+  if(routeJob){routeJob.waiting=false;routeJob.ready=false;}
+ }
+ function cancelRoute(){
+  if(routeJob?.waiting&&!routeJob.ready){worker?.terminate();worker=null;}
+  routeJob=null;
+ }
+ function queueRoute(job,kind,goal){
+  routeJob=job;job.id=++serialRoute;job.kind=kind;
+  const w=plannerWorker();if(!w)return;
+  try{
+   const rear=Math.abs(amb.rearAccess?.z??3.05);
+   const payload={id:job.id,kind,start:job.start,goal,obstacles:listObstacles(),shapes:routeShapes(job.car),hull:job.car.hull,
+    distances:[rear+.40,rear+.85,rear+1.35,rear+2.0,rear+2.7]};
+   job.waiting=true;w.postMessage(payload);
+  }catch{disableWorker();}
+ }
+
+ const poseOf=car=>({x:car.x,z:car.z,yaw:car.yaw});
+ const sameStart=(car,start)=>dist(car,start)<1e-5&&Math.abs(Math.atan2(Math.sin(car.yaw-start.yaw),Math.cos(car.yaw-start.yaw)))<1e-5;
+ function* routePickup(start,car,patient){
   const rear=Math.abs(amb.rearAccess?.z??3.05),distances=[rear+.40,rear+.85,rear+1.35,rear+2.0,rear+2.7];
   const canPose=liveFor(car);
-  return navigator.findPickup(car,patient.pos,{obstacles:listObstacles(),distances,canPose})??
-         navigator.findPickup(car,patient.pos,{distances,canPose});
+  return (yield* navigator.pickupSteps(start,patient.pos,{obstacles:listObstacles(),distances,canPose}))??
+         (yield* navigator.pickupSteps(start,patient.pos,{distances,canPose}));
+ }
+ function pumpRoute(){
+  const job=routeJob;if(!job)return;
+  if((job.owner&&job.owner!==dispatch)||!sameStart(job.car,job.start)){cancelRoute();return;}
+  if(job.waiting){
+   if(!job.ready)return;
+   routeJob=null;job.apply(job.response);return;
+  }
+  const deadline=performance.now()+planBudget;
+  do{
+   const next=job.steps.next();
+   if(next.done){routeJob=null;job.apply(next.value);return;}
+  }while(performance.now()<deadline);
+ }
+ function skipPickup(){
+  if(queue.length>1)queue.push(queue.shift());
+  nextTry=clock+1.25;
  }
  function kickoff(){
-  if(!queue.length||!amb||!hospital||clock<nextTry)return;
-  const car=getVehicle(amb),patient=queue[0],pickup=routePickup(car,patient);
-  if(!pickup){nextTry=clock+1.25;return}
-  const follow=createRouteFollower(car,{speed:6.9});follow.setPath(pickup.path,pickup.yaw);
-  if(follow.failed){nextTry=clock+1.25;return}
-  queue.shift();amb.locked=true;amb.setEmergency?.(true);
-  dispatch={stage:'responding',t:0,car,pickup,patient,follow,blocked:0,nextReplan:0};
+  if(!queue.length||!amb||!hospital||routeJob||clock<nextTry)return;
+  const car=getVehicle(amb),patient=queue[0],start=poseOf(car);
+  queueRoute({car,start,steps:routePickup(start,car,patient),apply(pickup){
+   if(!pickup){skipPickup();return;}
+   const follow=createRouteFollower(car,{speed:6.9});follow.setPath(pickup.path,pickup.yaw);
+   if(follow.failed){skipPickup();return;}
+   queue.shift();amb.locked=true;amb.setEmergency?.(true);
+   dispatch={stage:'responding',t:0,car,pickup,patient,follow,blocked:0,nextReplan:0};
+  }},'pickup',{...patient.pos});
  }
  function sync(d){d.car.x=d.follow.x;d.car.z=d.follow.z;d.car.yaw=d.follow.yaw;carPose();}
  function stage(d,name){d.stage=name;d.t=0;}
@@ -269,24 +349,32 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   for(const m of params)m.setEnabled(false);
   stretcher.setEnabled(false);stretcher.setPatient(false);
  }
+ function* hospitalPath(start,car,goal){
+  const canPose=liveFor(car);
+  return (yield* navigator.pathSteps(start,goal,{obstacles:listObstacles(),canPose}))??
+         (yield* navigator.pathSteps(start,goal,{canPose}));
+ }
  function routeHospital(d){
-  const goal=hospital.approach??hospital,canPose=liveFor(d.car);
-  const path=navigator.findPath(d.car,goal,{obstacles:listObstacles(),canPose})??
-             navigator.findPath(d.car,goal,{canPose});
-  if(!path)return false;
-  d.follow.setPath(path,goal.yaw);
-  if(d.follow.failed)return false;
-  d.blocked=0;
-  if(d.stage!=='transport')stage(d,'transport');
-  return true;
+  if(routeJob)return;
+  const goal=hospital.approach??hospital,start=poseOf(d.car);
+  queueRoute({car:d.car,start,owner:d,steps:hospitalPath(start,d.car,goal),apply(path){
+   if(!path)return;
+   d.follow.setPath(path,goal.yaw);
+   if(d.follow.failed)return;
+   d.blocked=0;
+   if(d.stage!=='transport')stage(d,'transport');
+  }},'hospital',goal);
  }
  function replan(d){
-  if(d.stage==='transport')return routeHospital(d);
-  const p=routePickup(d.car,d.patient);
-  if(!p)return false;
-  d.follow.setPath(p.path,p.yaw);
-  if(d.follow.failed)return false;
-  d.pickup=p;d.blocked=0;return true;
+  if(d.stage==='transport'){routeHospital(d);return;}
+  if(routeJob)return;
+  const start=poseOf(d.car);
+  queueRoute({car:d.car,start,owner:d,steps:routePickup(start,d.car,d.patient),apply(p){
+   if(!p)return;
+   d.follow.setPath(p.path,p.yaw);
+   if(d.follow.failed)return;
+   d.pickup=p;d.blocked=0;
+  }},'pickup',{...d.patient.pos});
  }
  function advance(dt){
   if(!dispatch){kickoff();return}
@@ -338,7 +426,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
    }
    case 'close':
     amb.setRearDoors?.(1-ease(d.t/.44));
-    if(d.t>.52){routeHospital(d);if(d.stage==='close')stage(d,'wait-route');}break;
+    if(d.t>.52){stage(d,'wait-route');routeHospital(d);}break;
    case 'wait-route':
     if(d.t>=1){d.t=0;routeHospital(d);}break;
    case 'hospital':
@@ -352,20 +440,22 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
      amb.setRearDoors?.(0);amb.locked=false;delivered++;
      const idx=wounded.indexOf(d.patient);
      if(idx>=0)wounded.splice(idx,1);
-     pronePool.push(d.patient.sprite);dispatch=null;nextTry=clock+.9;
+     const p=d.patient;
+     pending.delete(p.id);if(persistentId(p.id))treated.add(p.id);
+     if(p.pooled)pronePool.push(p.sprite);dispatch=null;nextTry=clock+.9;
     }
   }
  }
  function update(dt,car,from,drivers=[],player=null){
   if(!active)return;
-  clock+=dt;updateWalkers(dt,player);tryHit(car,from,drivers);advance(dt);
+  clock+=dt;updateWalkers(dt,player);tryHit(car,from,drivers);advance(dt);pumpRoute();
  }
  function state(){
-  return {stage:dispatch?.stage??'idle',queued:queue.length,delivered,lastHit,
+  return {stage:dispatch?.stage??'idle',queued:queue.length,delivered,lastHit,patient:dispatch?.patient.cause??null,waiting:queue.map(p=>p.cause),
    ambulance:amb?{x:getVehicle(amb).x,z:getVehicle(amb).z,rear:amb.getRearDoors?.()??0}:null,
    encounter:fights.state(),profile:riot?'aftermath':'quiet',aggression:riot?aftermathAggression:.30,pedestrians:walkers.slice(0,spots.length).map(p=>({id:p.id,x:p.pos.x,z:p.pos.z,state:p.state,health:p.combatHP,role:riot?roles[p.id]:null,reaction:fights.mood(p),pose:p.combatPose??'idle'}))};
  }
- return {start,setAftermath,setStreetView(on){overheadRoot.setEnabled(!!on);},reset,update,state,streetAction,saveCombat,restoreCombat,
+ return {start,setAftermath,setStreetView(on){overheadRoot.setEnabled(!!on);},reset,update,state,streetAction,admitAlley,saveCombat,restoreCombat,
   hasNearby:(pos,heading)=>Boolean(fights.find(walkers.slice(0,spots.length),pos,heading,'voice')),
   activeWarnings:()=>walkers.filter(p=>fights.mood(p)==='windup').map(p=>({...p.pos,id:p.id}))};
 }

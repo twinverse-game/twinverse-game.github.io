@@ -1,5 +1,15 @@
 const TAU=Math.PI*2;
 const routeInfo=new WeakMap();
+// Worker plans are plain data. Current vehicles and walls are still checked
+// by the follower's live collision predicate every time the ambulance moves.
+export function exportRouteMotion(path){
+ const q=routeInfo.get(path);
+ return q?.motion?{motion:q.motion,start:q.start,yaw:q.yaw,turnRadius:q.turnRadius}:null;
+}
+export function attachRouteMotion(path,plan){
+ if(!path||!Array.isArray(plan?.motion))return null;
+ routeInfo.set(path,plan);return path;
+}
 const XZ=(x,z)=>({x,z});
 const finite=Number.isFinite;
 const hypot=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -12,6 +22,7 @@ const obstacleValue=(obstacle)=>{
  const p=obstacle?.bounds??obstacle;
  return [p?.minX,p?.maxX,p?.minZ,p?.maxZ].every(finite)&&p.minX<=p.maxX&&p.minZ<=p.maxZ?p:null;
 };
+const finish=steps=>{for(;;){const state=steps.next();if(state.done)return state.value;}};
 class Heap{
  a=[];
  get size(){return this.a.length;}
@@ -65,7 +76,7 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
  const blocked=(p,list,r)=>list.some(o=>p.x>=o.minX-r&&p.x<=o.maxX+r&&p.z>=o.minZ-r&&p.z<=o.maxZ+r);
  const clearWith=(p,more,r)=>valid(p)&&openAt(p,r)&&!blocked(p,base,r)&&!blocked(p,more,r);
  const segmentWith=(a,b,more,r)=>openAt(a,r)&&openAt(b,r)&&!base.some(o=>segmentBox(a,b,o,r))&&!more.some(o=>segmentBox(a,b,o,r));
- function attachMotion(path,start,goal,more,r,opts){
+ function* attachMotion(path,start,goal,more,r,opts){
   const halfWidth=opts.halfWidth??.905,halfLength=opts.halfLength??2.015,turnRadius=opts.turnRadius??1.55;
   const hasYaw=finite(start.yaw)&&finite(goal.yaw);
   const can=(x,z,yaw)=>{
@@ -78,7 +89,7 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
   if(!hasYaw){routeInfo.set(path,{can});return true;}
   const planCan=(x,z,yaw)=>can(x,z,yaw)&&(!opts.canPose||moveAllowed(opts.canPose(x,z,yaw)));
   if(!planCan(goal.x,goal.z,goal.yaw))return false;
-  const motion=buildManeuvers(start,path,goal.yaw,planCan,turnRadius);
+  const motion=yield* buildManeuvers(start,path,goal.yaw,planCan,turnRadius);
   if(!motion)return false;
   routeInfo.set(path,{can,motion,start:{...start},yaw:goal.yaw,turnRadius});
   return true;
@@ -91,7 +102,7 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
   const raw=roadBias?.((a.x+b.x)*.5,(a.z+b.z)*.5);
   return hypot(a,b)*(1+(finite(raw)?clamp(raw,0,20):0));
  };
- function search(start,goal,more,r){
+ function* search(start,goal,more,r){
   if(!clearWith(start,more,r)||!clearWith(goal,more,r))return null;
   if(hypot(start,goal)<1e-8)return [XZ(start.x,start.z)];
   if(!roadBias&&segmentWith(start,goal,more,r))return [XZ(start.x,start.z),XZ(goal.x,goal.z)];
@@ -121,6 +132,7 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
   for(const [i,d] of initial){g[i]=d;open.push({i,g:d,f:d+hypot(world(i),goal)});}
   let best=-1,bestCost=Infinity;
   while(open.size){
+   yield;
    const u=open.pop();
    if(u.g!==g[u.i])continue;
    if(u.f>=bestCost-1e-8)break;
@@ -145,6 +157,7 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
    let j=i+1;
    // Do not smooth away the road preference used by the search.
    for(let k=nodes.length-1;k>i+1;k--){
+    if((k&15)===0)yield;
     if(roadBias&&Math.hypot(nodes[k].x-nodes[i].x,nodes[k].z-nodes[i].z)>2.05*cell)continue;
     if(segmentWith(nodes[i],nodes[k],more,r)){j=k;break;}
    }
@@ -159,19 +172,20 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
  function isSegmentClear(a,b,opts={}){
   return valid(a)&&valid(b)&&segmentWith(a,b,additional(opts),opts.radius??radius);
  }
- function findPath(start,goal,opts={}){
+ function* pathSteps(start,goal,opts={}){
   if(!valid(start)||!valid(goal))return null;
   const more=additional(opts),r=opts.radius??radius;
-  const path=search(start,goal,more,r);
-  return path&&attachMotion(path,start,goal,more,r,opts)?path:null;
+  const path=yield* search(start,goal,more,r);
+  return path&&(yield* attachMotion(path,start,goal,more,r,opts))?path:null;
  }
- function findPickup(start,patient,opts={}){
+ function* pickupSteps(start,patient,opts={}){
   if(!valid(start)||!valid(patient))return null;
   const r=opts.radius??radius,more=additional(opts),halfLength=opts.halfLength??1.65;
   const candidates=[],initial=finite(start.yaw)?start.yaw:0;
   for(const fromPatient of opts.distances??[2.45,3.0,3.55,4.2,5.2,6.0]){
    if(fromPatient<=halfLength+.26)continue;
    for(let i=0;i<16;i++){
+    yield;
     const yaw=wrap(i*TAU/16),dx=Math.sin(yaw),dz=Math.cos(yaw);
     const p={x:patient.x+dx*fromPatient,z:patient.z+dz*fromPatient,yaw};
     const rear=XZ(p.x-dx*halfLength,p.z-dz*halfLength);
@@ -188,12 +202,12 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
   const pr=opts.patientRadius??.26;
   const avoidPatient=pr>0?[...more,{minX:patient.x-pr,maxX:patient.x+pr,minZ:patient.z-pr,maxZ:patient.z+pr}]:more;
   for(const c of candidates.slice(0,opts.maxCandidates??20)){
-   const path=search(start,c.p,avoidPatient,r);
-   if(path&&attachMotion(path,start,c.p,avoidPatient,r,opts))return {...c.p,path,rear:c.rear};
+   const path=yield* search(start,c.p,avoidPatient,r);
+   if(path&&(yield* attachMotion(path,start,c.p,avoidPatient,r,opts)))return {...c.p,path,rear:c.rear};
   }
   return null;
  }
- return {findPath,findPickup,isClear,isSegmentClear};
+ return {pathSteps,pickupSteps,findPath:(...a)=>finish(pathSteps(...a)),findPickup:(...a)=>finish(pickupSteps(...a)),isClear,isSegmentClear};
 }
 
 function calcPose(a,d,k){
@@ -209,7 +223,7 @@ function traversable(a,b,can){
   if(!can(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,wrap(a.yaw+dy*t)))return false;
  return true;
 }
-function cubicConnector(a,b,can,limit,radius,reverseLimit){
+function* cubicConnector(a,b,can,limit,radius,reverseLimit){
  const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
  if(d<.05)return null;
  const abx=Math.sin(a.yaw),abz=Math.cos(a.yaw),bbx=Math.sin(b.yaw),bbz=Math.cos(b.yaw);
@@ -222,6 +236,7 @@ function cubicConnector(a,b,can,limit,radius,reverseLimit){
    const curve=[],pieces=Math.ceil((d+Math.abs(h)*2)/.21);
    let last=a,run=0,ok=true;
    for(let i=1;i<=pieces;i++){
+    if((i&7)===1)yield;
     const t=i/pieces,u=1-t;
     const px=u*u*u*a.x+3*u*u*t*bx+3*u*t*t*cx+t*t*t*b.x;
     const pz=u*u*u*a.z+3*u*u*t*bz+3*u*t*t*cz+t*t*t*b.z;
@@ -239,7 +254,7 @@ function cubicConnector(a,b,can,limit,radius,reverseLimit){
  }
  return best;
 }
-function buildManeuvers(start,guide,goalYaw,can,radius){
+function* buildManeuvers(start,guide,goalYaw,can,radius){
  const last=guide.at(-1);
  const goal={...last,yaw:finite(goalYaw)?goalYaw:Math.atan2(last.x-(guide.at(-2)??start).x,last.z-(guide.at(-2)??start).z)};
  if(hypot(start,goal)<=1e-6&&Math.abs(wrap(start.yaw-goal.yaw))<.035)return [];
@@ -262,16 +277,17 @@ function buildManeuvers(start,guide,goalYaw,can,radius){
   return Math.max(raw,(best*.93+rest)*.95)+.34*Math.abs(wrap(goal.yaw-p.yaw));
  };
  // First pass absolutely prefers forward turns; reverse is a bounded low-speed fallback.
- const search=reverseMax=>{
+ function* search(reverseMax){
  const heap=new Heap(),seen=new Map();
  const key=(p,gear)=>[Math.round(p.x/.48),Math.round(p.z/.48),Math.round(p.yaw*22/Math.PI),gear,p.backRun??0].join(',');
  const initial={...start,yaw:start.yaw??0,g:0,f:1.55*heuristic(start),last:null,gear:0,backRun:0,backTotal:0};
  heap.push(initial);seen.set(key(initial,initial.gear),0);
  for(let iterations=0;heap.size&&iterations<(reverseMax?20000:5500);iterations++){
+  yield;
   const p=heap.pop();
   if(p.g!==seen.get(key(p,p.gear)))continue;
   if(hypot(p,goal)<7.8){
-   const join=cubicConnector(p,goal,can,curv*1.1,radius,Math.max(0,Math.min(reverseMax-p.backRun*move,reverseMax*2.6-p.backTotal*move)));
+   const join=yield* cubicConnector(p,goal,can,curv*1.1,radius,Math.max(0,Math.min(reverseMax-p.backRun*move,reverseMax*2.6-p.backTotal*move)));
    if(join){
     const chain=[];
     for(let n=p;n.last;n=n.last)chain.push(n);
@@ -300,7 +316,7 @@ function buildManeuvers(start,guide,goalYaw,can,radius){
  }
  return null;
  };
- return search(0)??search(2.25)??search(3.75);
+ return (yield* search(0))??(yield* search(2.25))??(yield* search(3.75));
 }
 
 /** Kinematic forward/reverse arcs: orientation changes travel with the chassis. */
@@ -320,7 +336,7 @@ export function createRouteFollower(start,{speed=5.1,reverseSpeed=3.0,radius=1.5
    collision=plan?.can;
    motion=plan?.motion&&plan.turnRadius===radius&&hypot(from,plan.start)<1e-5&&
      Math.abs(wrap(from.yaw-plan.start.yaw))<1e-5&&Math.abs(wrap(goalHeading-plan.yaw))<1e-5?
-     plan.motion:buildManeuvers(from,points,goalHeading,collision??(()=>true),radius);
+     plan.motion:finish(buildManeuvers(from,points,goalHeading,collision??(()=>true),radius));
    this.failed=!motion;
    this.done=!!motion&&!motion.length;
    return this;

@@ -1,6 +1,9 @@
+import {advanceFlightGem,GEM_LIFETIME,GEM_FALL_SPEED} from './flight-standard-r125.mjs?v=r125';
 export const FW=320,FH=416,MAX_POWER=5;
 export const flightPressure=t=>Math.max(0,Math.min(1,(t-4)/49));
 const bound=(n,a,b)=>Math.max(a,Math.min(b,n));
+// The same drift/pull ratio as the later battles, tuned for the short opening field.
+const gemMotionScale=.29,gemRangeScale=.40;
 const SCHEDULE=[
  [2.4,'needle',-1,4],[5.3,'needle',1,4],[8.0,'sentry',-1,1],[9.4,'sentry',1,1],
  [11.0,'wing',1,3],[14.5,'rocks',-1,5],[17.7,'needle',-1,4],[20.7,'carrier',1,1],
@@ -173,16 +176,16 @@ export function stepFlight(s,dt,a,{cue,hit,done}){
  for(const e of s.enemiesAir){if(e.hp>0&&!p.ko&&Math.hypot(e.x-p.x,e.y-p.y)<e.r*.53+5)damage(e.kind==='rocks'?18:28);}
  s.enemiesAir=s.enemiesAir.filter(e=>e.hp>0&&e.y<FH+40&&e.x>-96&&e.x<416);
  for(const q of s.pickups){
-  q.age+=dt;q.y+=dt*34;
-  const x=p.x-q.x,y=p.y-q.y,d=Math.hypot(x,y);
-  if(!p.ko&&d<44&&d>0){q.x+=x/d*64*dt;q.y+=y/d*64*dt;}
-  if(!p.ko&&Math.hypot(q.x-p.x,q.y-p.y)<15){
+  q.age+=dt;
+  const scale=FW/360,floor=FH-42*scale;
+  if(p.ko)q.y=Math.min(floor,q.y+dt*GEM_FALL_SPEED*gemMotionScale);
+  if(!p.ko&&advanceFlightGem(q,p,dt,{scale,motionScale:gemMotionScale,rangeScale:gemRangeScale,floor})){
    if(f.power<MAX_POWER){f.power++;toast(s,'POTENZA DI FUOCO '+f.power,1.45);}
    else{f.boost=Math.min(12,f.boost+4.5);toast(s,'SOVRACCARICA',1.45);}
    q.y=FH+50;s.score+=75;cue('clear');
   }
  }
- s.pickups=s.pickups.filter(q=>q.y<FH+18);
+ s.pickups=s.pickups.filter(q=>q.y<FH+18&&q.age<=GEM_LIFETIME);
  s.effects.forEach(x=>x.t+=dt);s.effects=s.effects.filter(x=>x.t<x.life);
  if(s.stage==='flight'&&f.bossDown&&t-f.bossDown>2.9)done();
 }

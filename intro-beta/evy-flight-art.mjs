@@ -1,21 +1,20 @@
-import {FW as W,FH as H,MAX_POWER} from './evy-flight.mjs?v=r48';
+import {FLIGHT_ATLAS,paintFlightSky,paintFlightStar,paintFlightGem,paintFlightHull,flightThrustUnderlay,flightThrustFlame} from './flight-standard-r125.mjs?v=r125';
+import {FW as W,FH as H,MAX_POWER} from './evy-flight.mjs?v=r125';
 const fleet=typeof Image==='undefined'?null:new Image();if(fleet)fleet.src=new URL('./evy-hostile-fleet.webp?v=r47',import.meta.url);
+const vessel=typeof Image==='undefined'?null:new Image();if(vessel)vessel.src=new URL(FLIGHT_ATLAS,import.meta.url);
+const scale=W/360;
 const fleetKinds={needle:[0,31],wing:[1,36],sentry:[2,36],carrier:[3,48]};
 const frac=x=>x-Math.floor(x), rand=k=>frac(Math.sin(37.728*k+71.318)*12783.73812);
-const stars=Array.from({length:155},(_,i)=>({x:rand(i)*W,y:rand(i+155)*H,z:rand(i+310),h:rand(i+500)}));
-const limit=(a,l,h)=>Math.max(l,Math.min(h,a));
-export function drawFlight(g,s,{rect,poly,oval,label,bar,art,ship}){
+const stars=Array.from({length:100},(_,i)=>({x:rand(i)*W,y:rand(i+155)*H,r:.25+rand(i+310)*1.3,s:14+rand(i+500)*100,a:.25+rand(i+780)*.75}));
+export function drawFlight(g,s,{rect,poly,oval,label,bar,art}){
  const f=s.flight,p=s.p,t=f.elapsed;
- const sky=g.createLinearGradient(0,0,W,H);sky.addColorStop(0,'#1b1641');sky.addColorStop(.52,'#131936');sky.addColorStop(1,'#0c1024');rect(sky,0,0,W,H);
- const cloud=g.createRadialGradient(57,185,10,57,185,235);cloud.addColorStop(0,'#71335a80');cloud.addColorStop(.36,'#472e6066');cloud.addColorStop(1,'#321b4400');rect(cloud,0,0,W,H);
- if(t>28){
-  const cloud=g.createRadialGradient(319,129,9,319,129,290);cloud.addColorStop(0,'#80224a94');cloud.addColorStop(.5,'#43356e3c');cloud.addColorStop(1,'#2f1e4100');rect(cloud,0,0,W,H);
-  for(let j=0;j<20;j++){const y=(j*31+t*26)%540-53;poly(null,[[169+rand(j)*132,y-48],[195+rand(j)*85,y-15],[168+rand(j)*135,y+3],[221+rand(j)*81,y+19]],j%6===0?'#ab61ae45':'#6d4d8c39',j%3===0?2:1);}
+ paintFlightSky(g,W,H,true);
+ g.save();
+ for(const star of stars){
+  g.globalAlpha=star.a;
+  paintFlightStar(g,{...star,y:(star.y+t*star.s)%H});
  }
- for(const {x,y,z,h} of stars){const yy=(y+t*(22+88*z))%H;
-  rect(z>.92?(h>.5?'#eadae7':'#9de2d8'):z>.55?'#7b84a2':'#4e4c78',x,yy,1+(z>.97),z>.85?3:1);
-  if(z>.98)rect('#867a9b50',x,yy-5,1,6);
- }
+ g.restore();
  const px=t<20?-58:348,py=(t*8)%650-153;
  if(t<18)art.ringWreck(181-2.7*t,105+t*3.4,1.08-t*.041,t);
  if(t>26&&t<43){
@@ -74,12 +73,7 @@ export function drawFlight(g,s,{rect,poly,oval,label,bar,art,ship}){
  }
  for(const b of s.bolts)art.projectile(b);
  for(const b of s.shots)art.projectile(b,true);
- for(const q of s.pickups){
-  const c=Math.floor(q.age*5)%2?'#8cf8ea':'#f98fd0',r=6+Math.sin(q.age*12)*1.5;
-  oval('#332456cc',q.x,q.y,r+2,r+2);
-  poly('#633c9e',[[q.x,q.y-r],[q.x+r,q.y],[q.x,q.y+r],[q.x-r,q.y]],c,1.5);
-  poly('#a7f9ed',[[q.x,q.y-r+1],[q.x+2,q.y],[q.x,q.y+r-1],[q.x-4,q.y-1]]);rect('#fff4e1',q.x-1,q.y-2,2,3);
- }
+ for(const q of s.pickups)paintFlightGem(g,q.x,q.y,scale);
  for(const q of f.parts){
   g.save();g.globalAlpha=1-q.age/.94;
   art.shard(q.x,q.y,9,q.age*q.spin,'#af9ab4');
@@ -97,7 +91,7 @@ export function drawFlight(g,s,{rect,poly,oval,label,bar,art,ship}){
  }
  if(!p.ko){
   if(p.hit>0&&Math.floor(p.hit*22)%2)g.globalAlpha=.35;
-  g.save();g.translate(p.x,p.y);g.rotate(p.bank*.16);ship(0,0,.82,t,1);if(f.muzzle>0){g.globalAlpha=Math.min(1,f.muzzle*12);for(const d of f.power>1?[-10,0,10]:[0])art.flash(d,-21,.24,4.4);g.globalAlpha=1;}g.restore();g.globalAlpha=1;
+  g.save();g.translate(p.x,p.y);g.rotate(p.bank*.16);g.scale(scale,scale);const flame=flightThrustUnderlay(g,t);paintFlightHull(g,vessel);flightThrustFlame(g,flame);if(f.muzzle>0){g.globalAlpha=Math.min(1,f.muzzle*12);for(const d of f.power>1?[-10,0,10]:[0])art.flash(d,-21,.24,4.4);g.globalAlpha=1;}g.restore();g.globalAlpha=1;
  }
  const current=s.enemiesAir.find(x=>x.kind==='warden');
  if(current){label('AMMIRAGLIA ALIENA',W/2,36,7,'#f1c0cf','center');bar(90,41,140,current.hp/current.max,'#e795a8');}
