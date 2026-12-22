@@ -49,12 +49,15 @@ export function createCombat({
     s.items.push({type,x,y,h:flying?32:0,vh:flying?75:0,vx:flying?dir*112:0,pickable:canPick,ammo:({blade:4,club:5,blaster:5,rifle:8,alien:6})[type]??0})
   };
   const targetBoss=()=>s.enemies.find(e=>e.hp>0&&e.type==='boss');
+  const twpEnabled=phase==='guardiano'||phase==='assault'||isDuel;
+  const canCombo=()=>twpEnabled&&s.charge>=99.99&&s.cast<=0&&!s.portal&&!s.ally?.writing&&!s.done&&!s.finish&&!s.defeat;
   function reset(){
     const attempts=(s?.attempts??0)+1;
     s={t:0,serial:0,attempts,camera:0,clear:0,done:false,outcome:'',finish:0,gesture:0,cast:0,charge:phase==='guardiano'||isDuel?100:phase==='assault'?65:0,castMode:'boost',
       p:{id:c.player,x:phase==='road'?116:147,y:bass,hp:c.maxHP,dir:1,cd:0,protect:0,hit:0,pose:'idle',poseTime:0,arm:null,moving:false},enemies:[], items:[], pulses:[], shots:[], traffic:[], bursts:[], floats:[], spoken:new Set(),
       nextWave:0, gate:0, intro:0, defeat:0, pending:null, echo:null, log:[], bossStarted:false, bossSpoke:false, petOut:false, petDefeat:false, go:false, portal:null, targetMode:profile.twpMode??'boost'};
     acc=0;previous={};pendingEdge={};
+    if(['road','aurora','false-climax','guardiano','assault'].includes(phase)){const id=phase==='road'?'evy':'ignazio';s.ally={id,x:s.p.x-62,y:clamp(bass+30,c.min,c.max),dir:1,cd:.5,hit:0,pose:'idle',poseTime:0,moving:false,attacks:0,support:['guardiano','assault'].includes(phase),hidden:false,fade:1,writing:false,rift:null};}
     if(phase==='road'){
       const road=[245,318,402,495,588,656,721,802,875,1007];
       road.forEach((x,i)=>enemy(ids[i],x,c.min+21+((i*33)%70),{hp:i===9?131:i===8?82:59+i%3*7,style:loadouts[i],hood:i===9,type:i===9?'rombo':'regular',range:i===5||i===9?320:0,cd:i===9?1.8:0.1+i*.12}));
@@ -136,7 +139,7 @@ export function createCombat({
     }
   }
   function activate(input){
-    if(s.charge<99.99||s.cast>0||s.finish||s.defeat)return false;
+    if(!canCombo())return false;
     s.charge=0;s.castMode=input.portalMode&&isDuel?'portal':(input.portalMode===false?'boost':s.targetMode);
     if(!isDuel)s.castMode='boost';
     s.cast=s.castMode==='portal'?0:5.4;s.gesture=.22;s.p.protect=Math.max(s.p.protect,.27);
@@ -146,6 +149,13 @@ export function createCombat({
       emit('twp-portal');
     }else{
       emit('twp-boost');
+      if(s.ally?.support){
+        const a=s.ally;
+        // The support character opens a visual-only passage and crosses it to write.
+        // This is distinct from Pascalz's defensive gameplay portal.
+        const dir=a.x>s.p.x?1:-1,x=clamp(a.x+dir*56,Math.max(58,s.camera+35),Math.min(c.width-58,s.camera+W-35));
+        a.rift={x,y:a.y,mode:'leave',t:.60,total:.60};a.writing=true;a.dir=dir;
+      }
       if(phase==='guardiano')sayOnce('twp1',[['Ignazio','Non so veramente cosa fare.'],['Evy','Se stai facendo qualcosa, lo stai facendo malissimo. Fallo meglio.'],['Evy','Okay. Lo stai facendo decisamente meglio.']]);
     }
     return true;
@@ -184,8 +194,17 @@ export function createCombat({
     emit(grab?'grab':ranged?'projectile':'swing');
   }
 
+  function hitAlly(e){
+    const a=s.ally;if(!a||a.hit>0||a.support||a.hidden)return;
+    a.hit=.26;a.cd=Math.max(.56,a.cd);a.poseTime=.20;a.x=clamp(a.x+(a.x<e.x?-9:9),35,c.width-35);
+    burst(a.x,a.y-27,'#f5967a',4);
+  }
   function regular(e,dt){
-    const p=s.p,dx=p.x-e.x,dy=p.y-e.y,d=Math.abs(dx), lane=Math.abs(dy);
+    const hero=s.p, ally=s.ally;
+    // Some grunts switch onto the closest fighter, so the partner visibly draws their attention
+    // rather than being ignored completely during its independent attacks.
+    const distance=a=>Math.hypot(a.x-e.x,(a.y-e.y)*1.5);
+    const p=ally&&!ally.support&&!ally.hidden&&!e.hood&&e.serial%3===0&&distance(ally)+18<distance(hero)?ally:hero,dx=p.x-e.x,dy=p.y-e.y,d=Math.abs(dx), lane=Math.abs(dy);
     if(!e.wind&&Math.abs(dx)>9)e.dir=dx>0?1:-1;
     if(e.wind>0){
       if((e.wind-=dt)>0)return;
@@ -194,7 +213,7 @@ export function createCombat({
         shoot(e.x+e.dir*25,e.y,vel*e.dir,e.style,{h:e.hood?54:31,damage:e.type==='rombo'?10:11});
         if(e.type==='rombo'&&e.attacks%2===0)shoot(e.x+e.dir*13,e.y+22,vel*e.dir,e.style,{h:40,damage:9});
       }else if(d<(e.type==='heavy'?90:78)&&lane<32){
-        damageP(e.type==='captain'?19:e.type==='heavy'?13:e.type==='zealot'?7:9,e);
+        if(p===hero)damageP(e.type==='captain'?19:e.type==='heavy'?13:e.type==='zealot'?7:9,e);else hitAlly(e);
         if(e.type==='captain'&&s.cast<=0&&s.charge<50)s.charge=Math.min(100,s.charge+12);
       }
       e.cd=e.type==='rombo'?1.5:e.type==='captain'?1.15:1.08+e.serial%4*.16;
@@ -311,12 +330,12 @@ export function createCombat({
           sayOnce('custode',[['Evy','Non è un cane.'],['Ignazio','Grazie, l’avevo capito.']]);
           enemy('handler',x,bass-4,{type:'boss',hp:337,cd:1.15,speed:75,range:0,style:null});
           enemy(ids[0],x-123,c.min+24,{hp:42});enemy(ids[3],Math.min(c.width-40,x+96),c.max-20,{hp:52});
-          drop('food',x-115,c.max-28);s.bossStarted=true;s.charge=Math.max(s.charge,65);
+          drop('food',x-115,c.max-28);s.bossStarted=true;s.charge=Math.max(s.charge,100);
         }else{
           const a=enemy(ids[(i+2)%10],x-130,bass+32,{hp:37+i*3});
           const b=enemy(ids[(i+5)%10],x,bass-23,{hp:34+i*3,range:i===3||i===5?170:0});
           const d=(captain||i===1||i===5)?enemy(ids[(i+7)%10],Math.min(c.width-48,x+93),bass+1,{hp:captain?119:62,type:captain?'captain':'regular',speed:captain?82:59}):null;
-          if(captain){s.charge=Math.max(82,s.charge);drop('food',x-75,c.max-27);}
+          if(captain){s.charge=Math.max(100,s.charge);drop('food',x-75,c.max-27);}
           if(i===1||i===3||i===5){
             const bike=i===3,riders=(bike?[b]:[b,d]).filter(Boolean);
             for(const e of riders)e.entering=true;
@@ -360,6 +379,57 @@ export function createCombat({
     if(hx){p.x=clamp(p.x+hx*speed*dt*n,35,wall);p.moving=true;}
     if(vy&&!isDuel){p.y=clamp(p.y+vy*speed*.67*dt*n,c.min,c.max);p.moving=true;}
   }
+  // The partner has independent coordinates, goals, attack timing and animation. 
+  // Its attack cadence is intentionally slower than the player's; it cannot clear distant waves alone.
+  function supportStep(a,p,dt){
+    if(a.rift){
+      const r=a.rift;r.t=Math.max(0,r.t-dt);
+      if(r.mode==='leave'){
+        const remain=Math.max(dt,r.t+dt);
+        a.x+=(r.x-a.x)*Math.min(1,dt/remain);a.y=r.y;a.moving=true;
+        a.fade=clamp(r.t/.26,0,1);
+        if(r.t<=0){a.hidden=true;a.rift=null;a.fade=0;a.moving=false;}
+      }else{
+        a.fade=clamp(1-r.t/.45,0,1);a.hidden=false;
+        if(r.t<=0){a.rift=null;a.fade=1;a.writing=false;a.moving=false;}
+      }
+      return;
+    }
+    const min=Math.max(35,s.camera+35),max=Math.min(c.width-35,s.camera+W-35);
+    const x=clamp(p.x-p.dir*90,min,max),y=clamp(p.y+26,c.min,c.max);
+    if(a.hidden){
+      if(s.cast<=0){a.x=x;a.y=y;a.rift={x,y,mode:'return',t:.46,total:.46};a.hidden=false;}
+      return;
+    }
+    // A separate reserved place behind and to the side, not a glued sprite.
+    // The writer is deliberately noncombatant and never affects enemy HP.
+    const dx=x-a.x,dy=y-a.y,dir=Math.sign(dx);
+    if(Math.abs(dx)>23){a.x+=dir*Math.min(Math.abs(dx),128*dt);a.dir=dir;a.moving=true;}
+    if(Math.abs(dy)>12){a.y+=Math.sign(dy)*Math.min(Math.abs(dy),76*dt);a.moving=true;}
+  }
+  function allyStep(dt){
+    const a=s.ally;if(!a)return;
+    const p=s.p;
+    a.cd=Math.max(0,a.cd-dt);a.poseTime=Math.max(0,a.poseTime-dt);a.hit=Math.max(0,a.hit-dt);a.moving=false;
+    if(a.support){supportStep(a,p,dt);return;}
+    const candidates=s.enemies.filter(e=>e.hp>0&&!e.entering&&Math.abs(e.x-p.x)<350);
+    const dist=e=>Math.hypot(e.x-a.x,(e.y-a.y)*1.5);
+    const e=candidates.sort((x,y)=>dist(x)-dist(y))[0];
+    const targetX=e?clamp(e.x-(e.x>a.x?54:-54),35,c.width-35):clamp(p.x-p.dir*90,35,c.width-35);
+    const targetY=e?clamp(e.y+((e.serial%2)?8:-8),c.min,c.max):clamp(p.y+26,c.min,c.max);
+    if(a.hit>0)return;
+    if(a.poseTime<=.08){
+      const dx=targetX-a.x,dy=targetY-a.y;
+      if(Math.abs(dx)>9){a.x+=Math.sign(dx)*Math.min(Math.abs(dx),145*dt);a.moving=true;}
+      if(Math.abs(dy)>5){a.y+=Math.sign(dy)*Math.min(Math.abs(dy),108*dt);a.moving=true;}
+      if(e)a.dir=e.x>=a.x?1:-1;else if(Math.abs(dx)>9)a.dir=Math.sign(dx);
+    }
+    if(e&&a.cd<=0&&Math.abs(e.x-a.x)<84&&Math.abs(e.y-a.y)<32&&(!e.hood||e.cd<=.35||Math.abs(e.x-a.x)<=58)){
+      a.cd=.84+(a.attacks%3)*.10;a.attacks++;setPose(a,a.attacks%3===0?'heavy':'light',.32);a.moving=false;
+      damageE(e,a.id==='evy'?14:10,{knock:a.attacks%3===0});
+    }
+    a.x=clamp(a.x,Math.max(35,s.camera+28),Math.min(c.width-35,s.camera+W-28));a.y=clamp(a.y,c.min,c.max);
+  }
   function fixed(dt,input,edge){
     s.t+=dt;
     for(const f of s.floats){f.t-=dt;f.y-=25*dt;}
@@ -391,6 +461,7 @@ export function createCombat({
     if(s.portal&&(s.portal.t-=dt)<=0)s.portal=null;
     s.cast=Math.max(0,s.cast-dt);
     inputStep(dt,input,edge);
+    allyStep(dt);
     const p=s.p;
     for(const e of s.enemies){
       if(!e.hp||e.entering)continue;
@@ -414,7 +485,7 @@ export function createCombat({
       if(b.player){
         const hit=s.enemies.find(e=>e.hp>0&&!e.entering&&Math.abs(e.x-b.x)<22&&Math.abs(e.y-b.y)<23);
         if(hit){damageE(hit,b.damage,{knock:false});b.life=0;}
-      }else if(Math.abs(p.x-b.x)<17&&Math.abs(p.y-b.y)<18){damageP(b.damage,b);b.life=0;}
+      }else if(Math.abs(p.x-b.x)<17&&Math.abs(p.y-b.y)<18){damageP(b.damage,b);b.life=0;}else if(s.ally&&!s.ally.support&&!s.ally.hidden&&Math.abs(s.ally.x-b.x)<17&&Math.abs(s.ally.y-b.y)<18){hitAlly(b);b.life=0;}
     }
     s.shots=s.shots.filter(q=>q.life>0&&q.x>0&&q.x<c.width);
     script();
@@ -425,7 +496,7 @@ export function createCombat({
     if(s.done)return;
     const inp={...input};
     const edge={a:!!(input.aPressed||input.a&&!previous.a),b:!!(input.bPressed||input.b&&!previous.b),twp:!!(input.twpPressed&&!previous.twpPressed),
-      grab:!!(input.a&&input.b&&!(previous.a&&previous.b))};
+      grab:!!(input.grabPressed||input.a&&input.b&&!(previous.a&&previous.b))};
     previous=inp;dt=clamp(Number(dt)||0,0,.065);acc+=dt;
     for(const k of Object.keys(edge))if(edge[k])pendingEdge[k]=true;
     while(acc>=STEP){
@@ -437,7 +508,7 @@ export function createCombat({
     if(a.hit>.04)return a.hit>.115?15:16;
     if(player){
       if(a.pose==='ko'&&s.defeat>0)return Math.min(20,17+Math.floor((1.05-s.defeat)*11));
-      if(s.gesture>0||a.pose==='guard'&&a.poseTime>0)return 23;
+      if(a===s.p&&s.gesture>0||a.pose==='guard'&&a.poseTime>0)return 23;
       if(a.pose==='heavy'&&a.poseTime>0)return [11,12,13,14][clamp(Math.floor((1-a.poseTime/Math.max(.4,a.cd))*4),0,3)]??13;
       if(a.pose==='light'&&a.poseTime>0)return a.poseTime>.16?8:a.poseTime>.08?9:10;
       if(a.moving)return 2+Math.floor(s.t*14)%6;
@@ -493,6 +564,7 @@ export function createCombat({
     if(s.echo){
       ctx.save();ctx.globalAlpha=Math.min(.32,s.echo.t*.2);optionalActor(ctx,'pascalz',s.echo.x,c.min-35,{facing:-1,frame:0,scale:.69,opacity:.32});ctx.restore();
     }
+    if(s.ally?.rift){const r=s.ally.rift;portalDraw(ctx,r.x,r.y,Math.min(.5,r.t+.14),105,true);}
     if(s.portal)portalDraw(ctx,s.portal.x,s.portal.y,s.portal.t,s.portal.h,!s.portal.spent);
     for(const b of s.pulses)if(b.type==='gate')portalDraw(ctx,b.x,b.y,b.t);
     if(phase==='road'){
@@ -504,7 +576,7 @@ export function createCombat({
       if(i.pickable&&i.type!=='crate'){ctx.globalAlpha=.27+Math.sin(s.t*4)*.1;box(ctx,i.x-12,i.y-8,24,13,'#6c7395');ctx.globalAlpha=1;}
       drawSymbol(ctx,i.type,i.x,i.y-i.h,1);
     }
-    const p=s.p, team=[...s.enemies.filter(e=>!e.entering&&e.dead<.83&&(e.hp>0||e.dead)).map(e=>[e,false]),[p,true]].sort((a,b)=>a[0].y-b[0].y);
+    const p=s.p, team=[...s.enemies.filter(e=>!e.entering&&e.dead<.83&&(e.hp>0||e.dead)).map(e=>[e,false]),[p,true],...(s.ally&&!s.ally.hidden?[[s.ally,true]]:[])].sort((a,b)=>a[0].y-b[0].y);
     for(const [a,player] of team){
       const x=a.x,y=a.y, up=a.hood?29:0,fr=frame(a,player), boss=['guardiano','pascalz','handler'].includes(a.id);
       if(a.dead&&a.id==='guardiano'){
@@ -519,17 +591,18 @@ export function createCombat({
         const bx=x-64, by=y+10;
         optionalActor(ctx,'bestia',bx,by,{facing:-1,frame:0,scale:.78});line(ctx,x-24,y-49,bx+19,by-26,'#a6a7ba',3);
       }
-      if(player&&s.cast>0){const r=33+Math.sin(s.t*18)*5;ctx.beginPath();ctx.strokeStyle='#c285ff';ctx.ellipse(x,y-9,r,8,0,0,2*Math.PI);ctx.stroke();}
-      if(!a.dead){
+      if(a===p&&s.cast>0){const r=33+Math.sin(s.t*18)*5;ctx.beginPath();ctx.strokeStyle='#c285ff';ctx.ellipse(x,y-9,r,8,0,0,2*Math.PI);ctx.stroke();}
+      if(!a.dead&&(!a.support||a.fade>.2)){
         ctx.beginPath();ctx.fillStyle='#0c0f1b85';ctx.ellipse(x,y+3,boss?38:30,boss?8:6,0,0,Math.PI*2);ctx.fill();
       }
       ctx.save();
+      if(a.support)ctx.globalAlpha=a.fade;
       if(a.dead)ctx.globalAlpha=clamp(1.21-a.dead,.09,1);
       if(player&&a.protect>0&&a.hit<=0&&!s.finish&&Math.floor(s.t*25)%2===0)ctx.globalAlpha=.72;
       optionalActor(ctx,a.id,x,y-up,{facing:a.dir,frame:fr,scale:a.id==='pascalz'?1.22:a.id==='bestia'?1.04:a.id==='handler'?1.25:a.id==='guardiano'?1.16:1});
       ctx.restore();
       if(!player&&!a.dead&&a.range&&(a.style==='blaster'||a.style==='rifle'||a.style==='alien'))drawSymbol(ctx,a.style,x+a.dir*25,y-up-59,.57);
-      if(player&&p.arm)drawSymbol(ctx,p.arm.type,x+a.dir*25,y-36,.77);
+      if(a===p&&p.arm)drawSymbol(ctx,p.arm.type,x+a.dir*25,y-36,.77);
       if(!player&&!a.dead&&!boss&&((a.hp<a.maxHP)||a.type==='rombo'||a.type==='captain')){
         progress(ctx,a.hp/a.maxHP,x-25,y-up-96,50,5,a.type==='captain'?COBALT:'#e96f77');
         if(a.type==='rombo')label(ctx,'ROMBO',x,y-up-101,WHITE,'center',11);
@@ -566,12 +639,15 @@ export function createCombat({
     const boss=targetBoss(),showTwp=phase==='guardiano'||phase==='assault'||isDuel;
     label(ctx,c.player==='evy'?'EVY':'IGNAZIO',24,35,YELLOW,'left',15);progress(ctx,p.hp/c.maxHP,24,42,184,12,'#e56b79');
     if(boss){label(ctx,boss.name.toUpperCase(),W-24,35,'#e7ddff','right',15);progress(ctx,boss.hp/boss.maxHP,W-272,42,248,12,boss.id==='pascalz'?'#9b69f7':'#6a8fff');}
+    if(s.ally&&!s.ally.support){label(ctx,s.ally.id.toUpperCase()+' · ALLEATO',24,73,'#b3eaf7','left',13);}
     if(showTwp){
       const active=s.cast>0||!!s.portal;
       label(ctx,active?(s.cast>0?'TWP  ·  EVY':'TWP  ·  VARCO'):(s.charge>=99.99?'TWP  ·  PRONTA':'TWP'),24,77,active?'#ecc4ff':'#d0bee9','left',13);
       progress(ctx,s.cast>0?s.cast/5.4:s.portal?s.portal.t/4.9:s.charge/100,24,83,133,8,active?'#d993ff':'#9561ff');
+      if(s.ally?.writing)label(ctx,'IGNAZIO · SCRIVE',24,102,'#b3eaf7','left',14);
+      else if(canCombo())label(ctx,s.gesture>0?'A, RILASCIA, POI B':'GIRO COMPLETO · A POI B',24,102,'#e4cbff','left',14);
     }
-    if(p.arm)label(ctx,descriptions[p.arm.type]+'  ×'+p.arm.ammo,24,showTwp?109:77,'#fff2c1','left',14);
+    if(p.arm)label(ctx,descriptions[p.arm.type]+'  ×'+p.arm.ammo,24,showTwp?126:s.ally?96:77,'#fff2c1','left',14);
     if(s.defeat>.0){
       box(ctx,0,0,W,H,'#08091494');label(ctx,'EVY E IGNAZIO',W/2,H/2-19,WHITE,'center',26);
       label(ctx,'A  ·  Riprova il riquadro',W/2,H/2+20,YELLOW,'center',18);
@@ -580,8 +656,8 @@ export function createCombat({
   }
   function snapshot(){
     return{phase,time:s.t,camera:s.camera,hp:s.p.hp,p:{...s.p,arm:s.p.arm?{...s.p.arm}:null},charge:s.charge,cast:s.cast,castMode:s.castMode,portal:s.portal?{...s.portal}:null,attempts:s.attempts,
-      enemies:s.enemies.map(e=>({id:e.id,name:e.name,x:e.x,y:e.y,hp:e.hp,maxHP:e.maxHP,wind:e.wind,plan:e.plan??null,type:e.type,style:e.style,slow:e.slow,attacks:e.attacks,entering:!!e.entering})),
+      ally:s.ally?{...s.ally,rift:s.ally.rift?{...s.ally.rift}:null}:null,twpAvailable:canCombo(),enemies:s.enemies.map(e=>({id:e.id,name:e.name,x:e.x,y:e.y,hp:e.hp,maxHP:e.maxHP,wind:e.wind,plan:e.plan??null,type:e.type,style:e.style,slow:e.slow,attacks:e.attacks,entering:!!e.entering})),
       items:s.items.map(i=>({...i})),pulseTypes:s.pulses.map(p=>p.type),nextWave:s.nextWave,bossStarted:s.bossStarted,go:s.go,defeated:s.defeat>0,done:s.done,outcome:s.outcome};
   }
-  reset();return{update,draw,snapshot,reset};
+  reset();return{update,draw,snapshot,reset,canCombo};
 }
