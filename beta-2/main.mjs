@@ -1,8 +1,8 @@
-import {createInput} from './input.mjs';
+import {createInput} from './input.mjs?v=2.0.2';
 import {asset,clamp,rect,line,gradient,polygon,room,drawActor,drawBackdrop,drawFragment,interactRing,fullPaper,cover} from './art.mjs';
 import {BEATS,paragraphStarts,folio1,folio2,fragments,beatsDialog as D} from './story.mjs';
 import {createCombat} from './combat.mjs';
-import {createCity} from './city.mjs';
+import {createCity} from './city.mjs?v=2.0.2';
 
 const $=s=>document.querySelector(s), W=960,H=540, cv=$('#view'), g=cv.getContext('2d',{alpha:false});
 const saveKey='twinverse.beta2.chapter2.checkpoint.v1';
@@ -18,9 +18,10 @@ function save(){
 }
 function readSave(){try{const z=JSON.parse(localStorage.getItem(saveKey));if(z&&paragraphStarts.includes(z.cp))return z;}catch{}return null;}
 function showMenu(open){
- paused=open;$('#paper').hidden=!open;$('#return').hidden=!active||done;$('#continue').hidden=!readSave()||active&&!done;
+ paused=open;$('#paper').hidden=!open;$('#top-tools').hidden=open;$('#return').hidden=!active||done;$('#continue').hidden=!readSave()||active&&!done;
  $('#paper-note').textContent=done?'Fine del Libro Uno. I quattro riquadri restano disponibili in Dev.':active?'Partita in pausa. L’avanzamento si salva a inizio riquadro.':'Una partita separata dall’introduzione.';
- $('#keys').textContent='Frecce / WASD · Z / X';
+ $('#keys').textContent='Frecce / WASD · E o Spazio · X';
+ $('#start').setAttribute('aria-expanded',String(open));$('#save').hidden=!active||done||modeDev;
  if(open){input.clear();$('#dev-list').hidden=true;}
 }
 function setNote(text){
@@ -149,7 +150,7 @@ function walk(i,limits=468,top=396,bottom=509){
 function drawWalk(g,x=stage.x,y=stage.y,id='ignazio',scale=1){drawActor(g,id,x,y,{facing:stage.face,frame:stage.walk?2+Math.floor(stage.walk*11)%6:0,scale});}
 function updatePlay(i){
  if(stage.timer>0){stage.timer-=dt;if(stage.timer<=0&&phase==='pascalz')note(null);}
- if(scene){scene.update(dt,i);if(phase==='chase'){const q=scene.snapshot();$('#labelA').textContent=q.mode==='car'?'Esci':'Sali';$('#labelB').textContent=q.stage==='pursuit'||q.stage==='fast'?'Spara':'Frena';}return;}
+ if(scene){scene.update(dt,i);const q=scene.snapshot();$('#labelA').textContent=q.mode==='car'?(phase==='plaza'?'Esci':'—'):(phase==='escape'?'Interagisci':'Sali');$('#labelB').textContent=q.mode==='car'?(q.stage==='pursuit'||q.stage==='fast'?'Spara':'Frena'):'—';return;}
  if(combat){combat.update(dt,{...i,portalMode:portalMode==='portal'});return;}
  if(phase==='room'||phase==='rewrite')return roomUpdate(i);
  if(phase==='road'){walk(i,895,439,501);if(stage.x>795&&i.aPressed)goto('plaza');return;}
@@ -270,7 +271,8 @@ function tick(now){
  if(!active){room(g,W,H);return;}
  if(paused)return;
  t+=dt;if(fxTimer>0)fxTimer=dec(fxTimer-dt);if(loading>0&&!transitioning)loading=dec(loading-dt);
- const i=input.read();$('#keys').textContent=i.guardReady?'GUARDIA · A POI B':'Frecce / WASD · Z / X';
+ const i=input.read();$('#keys').textContent=i.guardReady?'GUARDIA · A POI B':'Frecce / WASD · E o Spazio · X';
+ if(voice.length&&!passiveVoice){$('#labelA').textContent='Continua';$('#labelB').textContent='—';}else if(combat){$('#labelA').textContent='Pugno';$('#labelB').textContent='Calcio';}else if(!scene){$('#labelA').textContent='Interagisci';$('#labelB').textContent='—';}
  if(voice.length){if(passiveVoice){voiceTime-=dt;if(voiceTime<=0)advance();if(!transitioning)updatePlay(i);}else if(i.aPressed)advance();}
  else if(!transitioning)updatePlay(i);
  drawScene();
@@ -278,8 +280,12 @@ function tick(now){
 const pickVisible=()=>{const l=$('#dev-list');l.hidden=!l.hidden;if(!l.hidden)l.querySelector('button')?.focus();};
 $('#new').addEventListener('click',()=>startAt('room',false));
 $('#continue').addEventListener('click',()=>{const z=readSave();if(z)startAt(z.cp,false,true)});
+$('#save').addEventListener('click',()=>{save();$('#paper-note').textContent='Partita salvata al checkpoint del riquadro.';});
+$('#install').addEventListener('click',()=>{const el=$('#install-guide');el.hidden=!el.hidden;$('#install').setAttribute('aria-expanded',String(!el.hidden));if(!el.hidden)el.scrollIntoView({block:'nearest'});});
+const fitPaper=()=>$('#paper').style.setProperty('--paper-height',$('#glass').clientHeight+'px');new ResizeObserver(fitPaper).observe($('#glass'));fitPaper();
 $('#return').addEventListener('click',()=>showMenu(false));$('#dev').addEventListener('click',pickVisible);
-$('#audio').addEventListener('click',()=>{audioOn=!audioOn;$('#audio').textContent='Audio: '+(audioOn?'sì':'no');$('#audio').setAttribute('aria-pressed',String(audioOn));tone('tick')});
+function toggleAudio(){audioOn=!audioOn;for(const id of ['#audio','#sound']){$(id).textContent='Audio: '+(audioOn?'sì':'no');$(id).setAttribute('aria-pressed',String(audioOn));}tone('tick');}
+$('#audio').addEventListener('click',toggleAudio);$('#sound').addEventListener('click',toggleAudio);
 $('#dialog').addEventListener('pointerdown',e=>{e.preventDefault();advance()});
 for(const p of paragraphStarts){const b=document.createElement('button');const n=BEATS.find(x=>x[0]===p);b.textContent=n[1];b.addEventListener('click',()=>startAt(p,true));$('#dev-list').append(b);}
 if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&new URLSearchParams(location.search).has('qa')){

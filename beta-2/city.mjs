@@ -212,7 +212,7 @@ export function createCity({phase='chase',onDone=()=>{},say=()=>{}}={}){
    if(Math.abs(da)>.45&&s.v>132&&steer){s.v=Math.max(112,s.v-(88+70*Math.min(2,Math.abs(da)))*dt);if(Math.abs(da)>.9&&s.t%0.10<dt)dust(s.x-Math.cos(s.a)*15,s.y-Math.sin(s.a)*15,'#a09a81',1);}
    else if(steer)s.v=Math.min(max,s.v+accel*dt);
    else s.v=Math.max(0,s.v-440*dt);
-   if(phase==='plaza'&&input.b)s.v=Math.max(0,s.v-550*dt);
+   if((phase==='plaza'||phase==='chase'&&!['pursuit','fast'].includes(s.stage))&&input.b)s.v=Math.max(0,s.v-550*dt);
    const oldV=s.v;
    let nx=s.x+Math.cos(s.a)*s.v*dt,ny=s.y+Math.sin(s.a)*s.v*dt;
    if(!roadAt(nx,ny))s.v=Math.min(s.v,128);
