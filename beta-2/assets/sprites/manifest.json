@@ -1,0 +1,89 @@
+{
+  "cellWidth": 192,
+  "cellHeight": 192,
+  "columns": 6,
+  "rows": 4,
+  "anchor": [
+    96,
+    166
+  ],
+  "facing": "right",
+  "poses": [
+    "idle",
+    "idle-breathe",
+    "walk-a-contact",
+    "walk-a-pass",
+    "walk-a-lift",
+    "walk-b-contact",
+    "walk-b-pass",
+    "walk-b-lift",
+    "light-windup",
+    "light-strike",
+    "light-recover",
+    "heavy-windup",
+    "heavy-release",
+    "heavy-strike",
+    "heavy-recover",
+    "hit",
+    "stagger",
+    "fall",
+    "land",
+    "knockdown",
+    "roll",
+    "rise-low",
+    "rise-high",
+    "guard"
+  ],
+  "fighters": {
+    "penna-01": {
+      "name": "Dario",
+      "file": "penna-01.webp",
+      "standHeight": 134
+    },
+    "penna-02": {
+      "name": "Malik",
+      "file": "penna-02.webp",
+      "standHeight": 141
+    },
+    "penna-03": {
+      "name": "Kenji",
+      "file": "penna-03.webp",
+      "standHeight": 126
+    },
+    "penna-04": {
+      "name": "Arjun",
+      "file": "penna-04.webp",
+      "standHeight": 133
+    },
+    "penna-05": {
+      "name": "Idris",
+      "file": "penna-05.webp",
+      "standHeight": 142
+    },
+    "penna-06": {
+      "name": "Sofia",
+      "file": "penna-06.webp",
+      "standHeight": 135
+    },
+    "penna-07": {
+      "name": "Ines",
+      "file": "penna-07.webp",
+      "standHeight": 123
+    },
+    "penna-08": {
+      "name": "Nadia",
+      "file": "penna-08.webp",
+      "standHeight": 141
+    },
+    "penna-09": {
+      "name": "Miro",
+      "file": "penna-09.webp",
+      "standHeight": 127
+    },
+    "penna-10": {
+      "name": "Rombo",
+      "file": "penna-10.webp",
+      "standHeight": 142
+    }
+  }
+}

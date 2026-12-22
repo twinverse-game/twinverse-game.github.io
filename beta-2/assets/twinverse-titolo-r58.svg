@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 803 143" role="img" aria-labelledby="name">
+<title id="name">TwinVerse</title><defs><linearGradient id="metal" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f2f4f4"/><stop offset=".18" stop-color="#abb4ba"/><stop offset=".48" stop-color="#636c75"/><stop offset=".51" stop-color="#a7aeb1"/><stop offset="1" stop-color="#3d434e"/></linearGradient><linearGradient id="neon" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#bffbff"/><stop offset=".27" stop-color="#39e5ff"/><stop offset=".49" stop-color="#683cff"/><stop offset=".73" stop-color="#ff3ec6"/><stop offset="1" stop-color="#ffb787"/></linearGradient><linearGradient id="core" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#113f68"/><stop offset=".37" stop-color="#162345"/><stop offset=".67" stop-color="#422059"/><stop offset="1" stop-color="#963069"/></linearGradient>
+<g id="twin" fill-rule="evenodd"><path d="M18 37H138L120 58H87L79 112L48 132L58 58H37Z"/><path d="M133 39H156L162 79L182 41H203L209 79L230 39H256L218 107H194L187 74L167 107H143L126 47Z"/><path d="M266 39H288L277 107H255Z"/><path d="M299 39H321L345 76L351 39H375L363 107H340L316 72L310 107H287Z"/></g><g id="verse" fill-rule="evenodd"><path d="M370 39H400L419 83L446 30L479 12L429 129H407Z"/><path d="M474 39H545L533 58H498L495 66H531L527 82H492L490 90H531L527 107H456Z"/><path d="M551 39H599Q624 39 620 60L618 69Q616 80 604 83L622 112L596 107L578 83H566L562 107H537Z M570 56L568 68H589Q595 68 596 62Q597 56 591 56Z"/><path d="M642 39H705L692 58H651Q647 58 646 62Q645 66 650 66H676Q700 66 696 84L694 91Q691 107 671 107H616L627 90H669Q674 90 675 85Q676 81 672 81H645Q621 81 625 62L627 56Q631 39 642 39Z"/><path d="M716 39H784L773 58H737L734 66H770L766 82H731L729 90H774L763 107H700Z"/></g>
+<clipPath id="cut"><path d="M18 37H138L120 58H87L79 112L48 132L58 58H37Z"/><path d="M133 39H156L162 79L182 41H203L209 79L230 39H256L218 107H194L187 74L167 107H143L126 47Z"/><path d="M266 39H288L277 107H255Z"/><path d="M299 39H321L345 76L351 39H375L363 107H340L316 72L310 107H287Z"/></clipPath>
+</defs>
+<g stroke-linejoin="round">
+<use href="#twin" xlink:href="#twin" fill="#1b1b25" stroke="#1b1b25" stroke-width="14" transform="translate(0 4)"/>
+<use href="#verse" xlink:href="#verse" fill="#1d142a" stroke="#29163d" stroke-width="14" transform="translate(0 4)"/>
+<use href="#twin" xlink:href="#twin" fill="url(#metal)" stroke="#d8dde3" stroke-width="7"/>
+<use href="#twin" xlink:href="#twin" fill="url(#metal)" stroke="#1d222d" stroke-width="3.5"/>
+<use href="#verse" xlink:href="#verse" fill="url(#core)" stroke="#311653" stroke-width="10"/>
+<use href="#verse" xlink:href="#verse" fill="url(#core)" stroke="url(#neon)" stroke-width="5.6"/>
+<use href="#verse" xlink:href="#verse" fill="none" stroke="#f4cbfa" stroke-width="1.25" opacity=".8"/>
+</g>
+<g clip-path="url(#cut)" stroke="#1e222b" stroke-width="2" fill="none" opacity=".64"><path d="M67 43l9 8-7 11 8 8-5 14"/><path d="M58 91l7-6 10 5 5-6"/><path d="M184 49l3 9-6 7 3 6"/><path d="M207 92l6-8 9 2"/><path d="M271 51l4 4-5 10 5 5"/><path d="M318 54l-9 10 6 8-6 10"/><path d="M343 88l8 3 8-10"/></g>
+<path d="M383 22l-5 14 8 6-5 16 10 10-5 13" fill="none" stroke="#eec6ff" stroke-width="2.1" stroke-linejoin="round" opacity=".85"/>
+</svg>

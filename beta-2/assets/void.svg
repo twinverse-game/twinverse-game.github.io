@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+<defs>
+ <radialGradient id="depth" cx=".49" cy=".49" r=".66"><stop stop-color="#1b202c"/><stop offset=".48" stop-color="#10121b"/><stop offset="1" stop-color="#06070a"/></radialGradient>
+ <radialGradient id="mist" cx=".52" cy=".48" r=".5"><stop stop-color="#c5cee5" stop-opacity=".14"/><stop offset="1" stop-color="#a0a9c5" stop-opacity="0"/></radialGradient>
+ <linearGradient id="f" x2="0" y2="1"><stop stop-color="#8294aa" stop-opacity="0"/><stop offset="1" stop-color="#8294aa" stop-opacity=".12"/></linearGradient>
+ <pattern id="stars" width="242" height="197" patternUnits="userSpaceOnUse"><g fill="#cfd8ed"><circle cx="7" cy="93" r=".6" opacity=".23"/><circle cx="21" cy="177" r=".9" opacity=".18"/><circle cx="78" cy="34" r=".65" opacity=".29"/><circle cx="118" cy="151" r=".48" opacity=".31"/><circle cx="151" cy="44" r=".59" opacity=".15"/><circle cx="187" cy="110" r=".5" opacity=".33"/><circle cx="227" cy="182" r=".62" opacity=".19"/><circle cx="139" cy="84" r=".72" opacity=".22"/><circle cx="213" cy="60" r=".6" opacity=".41"/></g></pattern>
+</defs>
+<path fill="url(#depth)" d="M0 0h960v540H0z"/>
+<ellipse cx="433" cy="357" rx="519" ry="139" fill="url(#mist)" opacity=".40" transform="rotate(-7,433,357)"/>
+<path fill="url(#stars)" opacity=".63" d="M0 0h960v540H0z"/>
+<g fill="#161b27" stroke="#262c39" stroke-width="1">
+ <path d="M87 104l12 -8 19 3 35 -5 -18 13 -26 1 -11 8z"/><path d="M663 149l21 -6 22 3 -6 11 -23 2z"/><path d="M808 205l25 6 14 -5 22 19 -33 1 -13 -10z"/><path d="M229 174l16 -4 20 3 -15 7 -14 1z"/><path d="M905 96l18 11 13 -2 14 6 -29 4 -14 -8z"/><path d="M35 282l17 -7 33 -2 -5 12 -22 5z"/>
+</g>
+<g fill="none" stroke="#8794b1" stroke-width="1" opacity=".14"><path d="M38 61l43 5m134 84 19 -2m333 -32 38 -3m184 182 27 3M41 348l34 4m563 -35 19 -4"/><path d="M154 305h21m314 -42 12 -2m102 -54 31 -4m227 -30 11 -2m-30 137h17"/></g>
+<path fill="url(#f)" opacity=".26" d="M0 412q276 -40 497 -13t463 9v142H0z"/>
+</svg>
