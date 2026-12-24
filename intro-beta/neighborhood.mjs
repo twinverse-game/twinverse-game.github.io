@@ -1,3 +1,4 @@
+import {attachFonteviva,fonteParking,fonteTrafficLoops,fonteAmbulanceBase} from './fonteviva-r130.mjs';
 import {createRoundedRoute} from './driving.mjs?v=r15';
 import {attachCarArt,smokeForCar} from './neighborhood-art.mjs?v=r35';
 /** Compact 1990s/2000s Italian district, +Z north; all dimensions in world metres. */
@@ -8,7 +9,7 @@ export function createNeighborhood(B,scene){
  const hospital={x:11,z:25.85,label:'Pronto Soccorso',approach:{x:11,z:24.06,yaw:-Math.PI/2}};
  const foreground=new B.TransformNode("Via Volta · arredi di primo piano",scene);foreground.parent=root;
  const staticBatches=new Map(), TAU=Math.PI*2;
- let seq=0,seed=7871;
+ let seq=0,seed=7871,town;
  const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const C=n=>B.Color3.FromHexString(n);
  const material=(name,base,emission,texture)=>{
@@ -141,29 +142,25 @@ export function createNeighborhood(B,scene){
   {wall:'#a88d78',band:'#6b584e',trim:'#b6a086',shut:'#76665b',glass:'#4a4442'},
   {wall:'#8e8288',band:'#57555d',trim:'#a79a9e',shut:'#525f69',glass:'#3d454c'}
  ];
- const masonry=facadePalette.map(p=>material('Intonaco '+p.wall,'#ffffff',null,texture('Facciata con persiane '+p.wall,512,256,(c,w,h)=>{
-  c.fillStyle=p.wall;c.fillRect(0,0,w,h);
-  for(let f=0;f<3;f++){
-   const y=f*83;
-   c.fillStyle=p.band;c.fillRect(0,y+77,w,5);c.fillStyle=p.trim;c.fillRect(0,y+75,w,2);
-   for(let j=0;j<6;j++){
-    const x=22+84*j, wy=y+14,ww=31,wh=47;
-    c.fillStyle=p.band;c.fillRect(x-4,wy-4,ww+8,wh+7);c.fillStyle=p.trim;c.fillRect(x-2,wy-2,ww+4,wh+3);
-    const lit=f===1&&j===3;
-    c.fillStyle=lit?'#a4936e':p.glass;c.fillRect(x,wy,ww,wh);
-    c.fillStyle='rgba(206,220,217,.21)';c.fillRect(x+4,wy+5,9,wh-11);
-    c.fillStyle=p.band;c.fillRect(x+14,wy,3,wh);c.fillRect(x,wy+21,ww,2);
-    c.fillStyle=p.shut;c.fillRect(x-13,wy+3,10,wh-6);c.fillRect(x+34,wy+3,10,wh-6);
-    c.fillStyle='rgba(24,22,22,.29)';
-    for(let i=0;i<9;i++){
-     c.fillRect(x-12,wy+4+i*4,8,1);c.fillRect(x+35,wy+4+i*4,8,1);
+ const facadeCache=new Map();
+ function facade(style,width,height){
+  const floors=Math.max(1,Math.floor(height/2.65)),bays=Math.max(1,Math.round(width/2.65)),p=facadePalette[style],key=style+'-'+floors+'-'+bays;
+  if(facadeCache.has(key))return facadeCache.get(key);
+  const m=material('Intonaco '+key,'#ffffff',null,texture('Facciata proporzionata '+key,Math.min(1024,bays*96),floors*104,(c,w,h)=>{
+   c.fillStyle=p.wall;c.fillRect(0,0,w,h);const fw=w/bays,fh=h/floors;
+   for(let f=0;f<floors;f++){
+    const y=f*fh;c.fillStyle=p.band;c.fillRect(0,y+fh-6,w,4);c.fillStyle=p.trim;c.fillRect(0,y+fh-8,w,2);
+    for(let j=0;j<bays;j++){const ww=fw*.36,wh=fh*.45,x=(j+.5)*fw-ww/2,wy=y+fh*.21;
+     c.fillStyle=p.band;c.fillRect(x-4,wy-4,ww+8,wh+7);c.fillStyle=p.trim;c.fillRect(x-2,wy-2,ww+4,wh+3);
+     c.fillStyle=(f+j)%9===4?'#a4936e':p.glass;c.fillRect(x,wy,ww,wh);c.fillStyle='rgba(206,220,217,.21)';c.fillRect(x+fw*.045,wy+5,fw*.1,wh-11);
+     c.fillStyle=p.band;c.fillRect(x+ww*.46,wy,3,wh);c.fillRect(x,wy+wh*.46,ww,2);
+     c.fillStyle=p.shut;c.fillRect(x-fw*.13,wy+3,fw*.10,wh-6);c.fillRect(x+ww+fw*.03,wy+3,fw*.10,wh-6);
+     c.fillStyle=p.trim;c.fillRect(x-6,wy+wh,ww+12,3);
     }
-    c.fillStyle=p.trim;c.fillRect(x-6,wy+wh,ww+12,3);
    }
-  }
-  fillNoise(c,w,h,2400,.18);
- })));
- for(const m of masonry)m.backFaceCulling=false;
+   fillNoise(c,w,h,Math.round(w*h*.008),.18);
+  }));m.backFaceCulling=false;facadeCache.set(key,m);return m;
+ }
  const wallShell=facadePalette.map((p,i)=>material('Basamento '+i,p.wall,p.band));
  const roofTiles=[
   material('Coppi bruni','#ffffff',null,texture('Tetto in tegole brune',256,256,(c,w,h)=>{
@@ -186,10 +183,10 @@ export function createNeighborhood(B,scene){
   solids.push({minX:x-w*.5,maxX:x+w*.5,minZ:z-d*.5,maxZ:z+d*.5,label:name});
   flat(x+.67,z+.46,w+1.24,d+.95,shade,.103);
   bx(x,h*.5+.11,z,w,h,d,wallShell[style]);
-  const m=masonry[style],wy=h*.5+.11;
+  const wy=h*.5+.11;
   for(const side of [-1,1]){
-   pane(name+' — fronte',w,h,x,wy,z+side*(d*.5+.012),side>0?Math.PI:0,m);
-   pane(name+' — fianco',d,h,x+side*(w*.5+.012),wy,z,side>0?-Math.PI/2:Math.PI/2,m);
+   pane(name+' — fronte',w,h,x,wy,z+side*(d*.5+.012),side>0?Math.PI:0,facade(style,w,h));
+   pane(name+' — fianco',d,h,x+side*(w*.5+.012),wy,z,side>0?-Math.PI/2:Math.PI/2,facade(style,d,h));
   }
   if(hip){
    // Gabled tile roof with a genuine ridge, shallow cornice and two sloped panels.
@@ -220,7 +217,7 @@ export function createNeighborhood(B,scene){
   }
   for(const side of [-1,1]){
    const dz=z+side*(d*.5+.04);
-   bx(x,.90,dz,1.02,1.58,.079,aperture);
+   bx(x,1.1,dz,1.02,1.98,.079,aperture);
    bx(x,.17,dz,.97,.18,.18,coping);
   }
  }
@@ -292,7 +289,9 @@ export function createNeighborhood(B,scene){
   flat(11,24.06+o*1.06,6.94,.08,amber,.032);
  }
  flat(11,24.06,.24,.68,hospitalStripe,.034);flat(11,24.06,.69,.22,hospitalStripe,.034);
- const lampBase=material('Pali verniciati','#5e6263','#292d30'),lampShade=material('Vetro di lampione','#bdb398','#81755c');
+ const lampBase=material('Pali verniciati','#5e6263','#292d30'),lampShade=material('Vetro di lampione','#f0eadc','#fff7eb');
+ const lampGlow=material('Luce bianca dei lampioni','#faf7e9','#fff9ec');lampGlow.alpha=.045;lampGlow.backFaceCulling=false;lampGlow.transparencyMode=2;
+ const lampPool=material('Luce bianca sul selciato','#f8f6e8','#ecebdc');lampPool.alpha=.115;lampPool.transparencyMode=2;
  const baseBox=bx;
  function lamppost(x,z){
   const brawlForeground=z< -4.90&&z> -6.1&&x> -21&&x< -6;
@@ -301,6 +300,10 @@ export function createNeighborhood(B,scene){
   bx(x,.15,z,.26,.23,.26,drain);bx(x,1.11,z,.075,1.94,.075,lampBase);
   bx(x+.13,2.08,z,.35,.075,.08,lampBase);bx(x+.34,2.04,z,.34,.105,.17,lampBase);
   bx(x+.34,1.978,z,.27,.03,.125,lampShade);
+  const cone=B.MeshBuilder.CreateCylinder('Luce conica',{diameterTop:.05,diameterBottom:4.2,height:1.94,tessellation:16,cap:B.Mesh.NO_CAP},scene);
+  cone.position.set(x+.34,1.0,z);cone.material=lampGlow;cone.isPickable=false;
+  const pool=B.MeshBuilder.CreateDisc('Pozza di luce',{radius:2.08,tessellation:20},scene);pool.rotation.x=Math.PI/2;pool.position.set(x+.34,.06,z);pool.material=lampPool;pool.isPickable=false;
+  const parent=brawlForeground?foreground:root;cone.parent=parent;pool.parent=parent;
  }
  for(const [x,z] of [[-19,-5],[-5.5,-5],[-6.0,5.25],[-19.45,5.28],[5.35,5.05],[19.95,5.03],[5.54,-5.27],[19.93,-5.36],[-5.48,16.3],[6.26,16.43],[-5.3,-16.1],[20.6,16.4]])lamppost(x,z);
  for(const [x,z] of [[-11.65,-15.12],[19.85,-14.55],[-19.93,15.18],[10.75,14.57]]){
@@ -344,12 +347,16 @@ export function createNeighborhood(B,scene){
   group.parent=root;group.position.set(x,.043,z);group.rotation.y=yaw;
   return {mesh:group,x,z,yaw,...attachCarArt(B,scene,group,kind,own,w,d,paintStyle),bounds:{minX:x-(Math.abs(Math.sin(yaw))>.5?d:w)*.5,maxX:x+(Math.abs(Math.sin(yaw))>.5?d:w)*.5,minZ:z-(Math.abs(Math.sin(yaw))>.5?w:d)*.5,maxZ:z+(Math.abs(Math.sin(yaw))>.5?w:d)*.5}};
  }
- const ownCar=carModel('Utilitaria di Ignazio','#33383d',-12,-2.84,Math.PI/2);
+ const ownCar=carModel('Utilitaria di Ignazio','#33383d',-12,-2.84,Math.PI/2),rescueBase=fonteAmbulanceBase();
  for(const [name,color,x,z,yaw,kind,inspect] of [
   ['Berlina del vicino','#675650',-17,2.84,-Math.PI/2,'sedan','Berlina del vicino. Sul lunotto, il tagliando del parcheggio è ancora scritto a mano.'],
   ['Utilitaria del bar','#7b7960',17,2.84,-Math.PI/2,'hatch','Una piccola utilitaria dalle plastiche sbiadite. Dal retrovisore pende una tessera del bar.'],
-  ['Ambulanza','#d3c8ad',2.84,13,0,'van','Un’ambulanza, a sirena spenta. Quel rosso ti riporta a una mattina della tua infanzia.']
+  ['Ambulanza','#d3c8ad',rescueBase.x,rescueBase.z,rescueBase.yaw,'van','Un’ambulanza, a sirena spenta. Quel rosso ti riporta a una mattina della tua infanzia.']
  ])parked.push({...carModel(name,color,x,z,yaw,kind),name,inspect});
+ for(const [i,p] of fonteParking(13).entries()){
+  const name=['Berlina del paese','Utilitaria del paese','Familiare parcheggiata','Compatta del quartiere'][i%4]+' '+(i+1),colors=['#626b60','#77766a','#71645d','#585f69'];
+  parked.push({...carModel(name,colors[i%4],p.p[0],p.p[1],p.yaw,i%2?'hatch':'sedan'),name,inspect:'Una vettura parcheggiata a Fonteviva.'});
+ }
  const ambulance=parked.find(car=>car.name==='Ambulanza');
  // Merge scenery by material, not the movable/interactable cars.
  for(const [m,list] of staticBatches){
@@ -374,15 +381,21 @@ export function createNeighborhood(B,scene){
   const route=routes[ring],routeAt=route.starts[leg]+progress-radii[ring],q=route.point(routeAt);
   return {...carModel(name,color,q.x,q.z,q.yaw,kind,skin),name,kind,ring,routeAt,pace,flow:pace,claimed:false,locked:false};
  });
+ for(const [i,loop] of fonteTrafficLoops.slice(0,4).entries()){
+  try {const ring=routes.length,route=createRoundedRoute(loop,1.8);if(route.length<10)continue;routes.push(route);const routeAt=route.length*(.11+i*.09),q=route.point(routeAt),name='Auto di Fonteviva '+(i+1),pace=3.55+i*.1;
+   traffic.push({...carModel(name,['#5d6760','#756867','#727160','#535d6a'][i],q.x,q.z,q.yaw,i%2?'hatch':'sedan'),name,kind:i%2?'hatch':'sedan',ring,routeAt,pace,flow:pace,claimed:false,locked:false});}catch{}
+ }
  const damageFX=[ownCar,...parked,...traffic].map(car=>smokeForCar(B,scene,root,car));
  function update(dt,player,physics){
   dt=Math.min(.12,Math.max(0,Number(dt)||0));
+  town?.streamFonteviva(player);
   for(const puff of damageFX)puff(dt);
   ambulance.emergencyFrame?.(dt);
   const ahead=traffic.map(car=>car.routeAt);
   for(const [index,car] of traffic.entries()){
    if(car.claimed||car.locked||car.getDamage()>=.99){car.flow=0;continue}
    const route=routes[car.ring],gap=player?Math.hypot(player.x-car.x,player.z-car.z):Infinity;
+   if(player&&gap>110){car.flow=0;continue;}
    const tight=traffic.some((other,i)=>{
     if(i===index||car.ring!==other.ring||other.claimed)return false;
     const distance=(ahead[i]-ahead[index]+route.length)%route.length;
@@ -407,5 +420,5 @@ export function createNeighborhood(B,scene){
    car.mesh.position.x=car.x;car.mesh.position.z=car.z;car.mesh.rotation.y=car.yaw;
   }
  }
- return {root,setForegroundHidden:hidden=>foreground.setEnabled(!hidden),spawn,ownCar,parked,solids,props,bounds,destination,hospital,ambulance,decor,traffic,trafficNow:()=>traffic,update};
+ town=attachFonteviva(B,scene,{root,setForegroundHidden:hidden=>foreground.setEnabled(!hidden),spawn,ownCar,parked,solids,props,bounds,destination,hospital,ambulance,decor,traffic,trafficNow:()=>traffic,update});return town;
 }

@@ -1,5 +1,6 @@
+import {KICK_DURATION,KICK_IMPACT} from '../demo-6/assets/evy-kick-r2.mjs';
 import {BUNKER,bunkerTarget,makeBunker,moveBunker,escapeFire,dealLines} from './evy-bunker.mjs?v=r73';
-import {makeMissionArt} from './evy-mission-art.mjs?v=r125';
+import {makeMissionArt} from './evy-mission-art.mjs?v=r130';
 import {resetFlight,stepFlight,flightAction} from './evy-flight.mjs?v=r125';
 import {alienGear,gearTarget,disarm} from './alien-equipment.mjs?v=r73';
 import {shotFrom,alienMuzzle} from './weapon-cels.mjs?v=r44';
@@ -51,7 +52,7 @@ export function makeMission({cue=()=>{},mode=()=>{},render=()=>{},talk=()=>{},rn
   if(key==='grapple'){p.attack={key,t:0,active:.18,end:.82,done:false};}
   else if(loot?.type==='pickup'){p.face=Math.sign(loot.item.x-p.x)||p.face;p.attack={key:'pickup',t:0,active:.14,end:.32,done:false,item:loot.item};}
   else if(loot?.type==='use'){const cfg=alienGear[loot.item.id];p.attack={key:'gear',t:0,active:cfg.active,end:cfg.end,done:false,item:loot.item};}
-  else if(key==='b'){p.attack={key,t:0,active:.14,end:.38,done:false};p.combo=0;}
+  else if(key==='b'){p.attack={key,t:0,active:KICK_IMPACT,end:KICK_DURATION,done:false};p.combo=0;}
   else{
    p.combo=s.t-(p.lastA??-3)<.66?(p.combo+1)%3:0;p.lastA=s.t;
    const combo=p.combo;

@@ -1,3 +1,4 @@
+import {mirrorProfile,paintMirrorTexture} from './dimensional-mirror-seam.mjs';
 const clamp=v=>Math.max(0,Math.min(1,v));
 const ease=v=>v*v*(3-2*v);
 const cutW=1.48,cutH=2.64,centerY=1.38;
@@ -12,6 +13,12 @@ export function buildDoor(stage,{Mesh:B,Texture:T,Material:Mat,Color:C,Node,Ligh
  // A two-sided plane: zero thickness, no trim, frame mesh, or hinges visible.
  const leaf=B.CreatePlane('DimensionFlatLeaf',{width:cutW,height:cutH},sc);
  leaf.parent=hinge;leaf.position.set(-.018,centerY,-cutW/2);leaf.rotation.y=Math.PI/2;leaf.material=leafMat;leaf.isPickable=false;
+ // The transparent seam sits in the original doorway plane, not on the swinging leaf.
+ const pad=.15,sw=cutW+2*pad,sh=cutH+2*pad;
+ const seamTex=new T('DimensionCanonicalSeam',{width:256,height:424},sc,false);seamTex.hasAlpha=true;seamTex.updateSamplingMode(FILTER);
+ const seamMat=new Mat('DimensionCanonicalSeamMaterial',sc);seamMat.diffuseTexture=seamTex;seamMat.emissiveTexture=seamTex;seamMat.useAlphaFromDiffuseTexture=true;seamMat.diffuseColor=C.Black();seamMat.disableLighting=true;seamMat.backFaceCulling=false;
+ const seam=B.CreatePlane('DimensionCanonicalSeamPlane',{width:sw,height:sh},sc);seam.parent=root;seam.position.set(-.04,centerY,0);seam.rotation.y=Math.PI/2;seam.material=seamMat;seam.isPickable=false;
+ seam.setEnabled(false);
  const anchor=new Node('DimensionPomelloAnchor',sc);anchor.parent=hinge;
  anchor.position.set(-.022,1.32,-cutW+.19);
  const light=new Light('DimensionGreyBounce',new Vec(p.riftX-.35,1.55,p.riftZ),sc);
@@ -27,7 +34,7 @@ export function buildDoor(stage,{Mesh:B,Texture:T,Material:Mat,Color:C,Node,Ligh
   ctx.fillStyle=i%3?'rgba(130,113,143,.09)':'rgba(5,6,12,.14)';
   ctx.fillRect(x,y,2+i%13,1+i%3);
  }
- stage.dimensionDoor={leaf,tex,b,w,h,last:-1};paintLeaf(stage.dimensionDoor,0);
+ stage.dimensionDoor={leaf,tex,b,w,h,last:-1,seam,seamTex,padX:256*pad/sw,padY:424*pad/sh,seamLast:"",progress:null};paintLeaf(stage.dimensionDoor,0);
 }
 function paintLeaf(r,band){
  if(r.last===band)return;r.last=band;
@@ -71,11 +78,27 @@ export function paintRoom(stage,filter){
 export function animateDoor(stage,s,d){
  const e=stage.dimensionDoor,amount=clamp(d);
  stage.riftGroup.setEnabled(s.levelId!==2);
- const incision=(amount<.91)?Math.round(clamp(amount/.19)*16):16;
- paintLeaf(e,incision);
- stage.woodenDoorLeafNode.rotation.y=ease(clamp((amount-.12)/.88))*Math.PI*.49;
- stage.riftSpriteRig.plane.setEnabled(amount>.127);
- stage.riftLight.setEnabled(amount>.127);stage.riftLight.intensity=.32*amount;
+ if(s.returnDoorReveal!==undefined){
+  // The R127 native room renderer overlays the already-approved projected seam itself.
+  e.seam.setEnabled(false);e.progress=null;
+  const incision=(amount<.91)?Math.round(clamp(amount/.19)*16):16;
+  paintLeaf(e,incision);
+  stage.woodenDoorLeafNode.rotation.y=ease(clamp((amount-.12)/.88))*Math.PI*.49;
+  stage.riftSpriteRig.plane.setEnabled(amount>.127);
+  stage.riftLight.setEnabled(amount>.127);stage.riftLight.intensity=.32*amount;
+ }else{
+  const target=s.woodenDoorTargetOpen===undefined?+(amount>.5):+!!s.woodenDoorTargetOpen;
+  if(e.progress===null)e.progress=amount;
+  const dt=Math.max(0,Math.min(.08,(stage.scene.getEngine?.().getDeltaTime?.()??16.67)/1000));
+  e.progress=clamp(e.progress+Math.sign(target-e.progress)*Math.min(Math.abs(target-e.progress),dt/1.65));
+  const {cut,reveal,open}=mirrorProfile(e.progress);
+  const key=Math.round(cut*160)+':'+Math.round(open*80);
+  if(e.seamLast!==key){e.seamLast=key;paintMirrorTexture(e.seamTex,e.padX,e.padY,cut,open);}
+  e.seam.setEnabled(cut>0);paintLeaf(e,0);e.leaf.setEnabled(reveal>0);e.leaf.visibility=reveal;
+  stage.woodenDoorLeafNode.rotation.y=open*Math.PI*.49;
+  stage.riftSpriteRig.plane.setEnabled(open>.05);
+  stage.riftLight.setEnabled(open>.05);stage.riftLight.intensity=.32*open;
+ }
  if(!s.knobDropped){
   stage.woodenDoorLeafNode.computeWorldMatrix(true);
   stage.woodenDoorKnobAnchor.computeWorldMatrix(true);

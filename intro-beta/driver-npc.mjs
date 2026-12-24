@@ -1,4 +1,5 @@
 import {drawNpcBody} from './npc-overhead-r95.mjs?v=r95';
+import {drawResidentAtlasCell,residentAtlasReady} from './npc-overhead-r130.mjs';
 /** Original low-resolution overhead civilian art for weekday traffic. */
 const P=[
  {cloth:'#52635c',light:'#7c8c79',fold:'#374646',pants:'#5c5a51',pantsHi:'#848071',cap:'#46494d',capHi:'#666872',skin:'#bd997d'},
@@ -30,11 +31,12 @@ export function createDriverNpc(B,scene){
   last={x:pos.x,z:pos.z};
   if(heading&&Math.hypot(heading.x,heading.z)>1e-4)dir=(Math.round(Math.atan2(heading.x,heading.z)*4/Math.PI)+8)%8;
   const frame=moving?1+Math.floor(travel*8/1.82)%8:0,index=palette(variant);
-  const next=dir+'|'+frame+'|'+index;
-  if(next!==key){const g=tex.getContext();g.clearRect(0,0,SIZE,SIZE);g.imageSmoothingEnabled=false;drawPose(g,P[index],frame,dir,index);tex.update(true);key=next;}
+  const ready=residentAtlasReady('fonteviva');
+  const next=dir+'|'+frame+'|'+index+'|'+ready;
+  if(next!==key){const g=tex.getContext();g.clearRect(0,0,SIZE,SIZE);g.imageSmoothingEnabled=false;if(!drawResidentAtlasCell(g,'fonteviva',index,dir,frame))drawPose(g,P[index],frame,dir,index);tex.update(true);key=next;}
   const stretch=pose==='strike'?1.13:pose==='windup'?.91:1;
   mesh.scaling.set(1/stretch,stretch,1);
-  mesh.position.set(pos.x,pos.y??.24,pos.z);mesh.metadata={heading:dir,frame,variant:index,pose};
+  mesh.position.set(pos.x,pos.y??.24,pos.z);mesh.metadata={heading:dir,frame,variant:index,pose,art:ready?'residents-r130':'resident-loading-fallback'};
  }
  update({x:0,z:0},{x:0,z:1},false);setEnabled(false);
  return {mesh,update,setEnabled};

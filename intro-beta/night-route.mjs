@@ -1,7 +1,7 @@
 // Post-Demo 6 route. The native director ends on its door close; no
 // standalone beta, iframe, external route, or old second level is opened.
-import {createNightGround} from './night-ground.mjs?v=r127';
-import {createNightFlight,EXPERT_HOME_BLEND,EXPERT_WARP_END} from './night-flight.mjs?v=r125';
+import {createNightGround} from './night-ground.mjs?v=r130';
+import {createNightFlight,EXPERT_HOME_BLEND,EXPERT_WARP_END} from './night-flight.mjs?v=r130';
 
 export const NIGHT_STAGES = Object.freeze([
  {id:'demo6-5',kind:'outbound',label:'Spazioporto',mode:'ground'},

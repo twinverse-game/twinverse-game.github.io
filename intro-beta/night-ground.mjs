@@ -1,3 +1,4 @@
+import {paintMirrorSeam} from '../demo-6/assets/dimensional-mirror-seam.mjs';
 import {CLOSE_START,ENDING_START,ENDING_END,finaleOpen} from './chapter-ending-r127.mjs';
 import {paintFallbackPull} from './lair-portal-r118.mjs';
 import {portalBeat,MUSIC_END} from './return-portal-timing-r118.mjs';
@@ -7,7 +8,7 @@ import {paintDemo6FloorRing} from './demo6-floor-ring.mjs?v=r125';
 import {createStreetBarks} from './ludubo-street-dialogue-r100.mjs';
 import {expertPoseAt,paintExpertMotion,EXPERT_RISE_SECONDS,EXPERT_SIT_SECONDS} from './expert-motion-r101.mjs';
 import {paintExpertHologram} from './expert-hologram-r100.mjs';
-import {allowed,places,paintLudubo,cityPassersAt,camera as luduboCamera} from './ludubo-city-r94.mjs?v=r125';
+import {allowed,places,paintLudubo,cityPassersAt,safeCompanionPoint,camera as luduboCamera} from './ludubo-city-r94.mjs?v=r130';
 import {BOARD,boardTiming,paintBoardShip,paintHatchOccluder} from './night-hatch.mjs?v=r80';
 import {boardingActors,drawEmbarkActor} from './night-board.mjs?v=r82';
 import {rearCockpit} from './night-cockpit-r82.mjs?v=r86';
@@ -327,10 +328,7 @@ function portalRoom(g,t,p,stage,lineNo,homeEvy,localDoor){
   if(open>.12)poly(g,'#312a38',[[247,112],[247+open*39,124],[247+open*39,264],[247,275]]);
  }
  if(cut>0&&(stage!=='pull'||t<CLOSE_START)){
-  const pts=fallbackPortal, pts2=[pts[0]];
-  let left=cut*225;
-  for(let i=0;i<3&&left>0;i++){const [x,y]=pts[i],[xx,yy]=pts[i+1],d=Math.hypot(xx-x,yy-y),p=Math.min(1,left/d);pts2.push([mix(x,xx,p),mix(y,yy,p)]);left-=d;}
-  g.globalAlpha=1-.86*open;line(g,'#9b73e6',pts2,5);line(g,'#ffe7ff',pts2,1.3);g.globalAlpha=1;
+  paintMirrorSeam(g,fallbackPortal,cut,360,open);
  }
  g.save();
  if(p.x<25){g.beginPath();g.rect(4,0,356,H);g.clip();}
@@ -456,7 +454,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
  const hall=(kind==='outbound'||kind==='home')?createStationHall(kind==='home',{reduced,onDialogue}):null;
  let stage=kind==='outbound'||kind==='home'?kind==='outbound'?'hall-entry':'landing':kind==='ludubo'?'landing-city':'lair-entry', age=0,t=0,finished=false,progress=0,face=-1,moving=false,lineNo=0,readyDelay=0,backward=false,event=false,knobGot=false;
  const p={x:kind==='ludubo'?places.port.x:kind==='portal'?-44:101,y:kind==='ludubo'?places.port.y:kind==='portal'?253:296,moving:false};
- const cityFace={x:0,y:-1},cityEvy={x:p.x+18,y:p.y+10,dx:0,dy:-1,moving:false};
+ const cityFace={x:0,y:-1},cityEvy={...(kind==='ludubo'?safeCompanionPoint(p):{x:p.x+18,y:p.y+10}),dx:0,dy:-1,moving:false};
  const trail=[];
  const barks=kind==='ludubo'?createStreetBarks():null;let streetTalk=null;
  const makeStreet=()=>createLuduboStreetAction({allowed,onPlayerHit:points=>onEvent('street-player-hit',{points}),onEvent});
@@ -519,7 +517,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
    if(stage==='town'){
     const speed=street.move?48:86,f=1/Math.max(1,Math.hypot(dx,dy)), nx=p.x+dx*f*speed*dt,ny=p.y+dy*f*speed*dt;
      const px=p.x,py=p.y;
-    if(allowed(nx,p.y))p.x=nx;if(allowed(p.x,ny))p.y=ny;
+    const n=Math.max(1,Math.ceil(Math.hypot(nx-p.x,ny-p.y)/3));const sx=(nx-p.x)/n,sy=(ny-p.y)/n;for(let i=0;i<n;i++){if(allowed(p.x+sx,p.y))p.x+=sx;if(allowed(p.x,p.y+sy))p.y+=sy;}
      const vx=p.x-px,vy=p.y-py;
      p.moving=Math.hypot(vx,vy)>.02;
      if(p.moving){
@@ -531,14 +529,15 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
      while(trail.length>=4&&followStep>0){
       const target=trail[0],u=target.x-cityEvy.x,v=target.y-cityEvy.y,d=Math.hypot(u,v);
       if(d<.1){trail.shift();continue;}
-      const used=Math.min(followStep,d);
-      cityEvy.x+=u*used/d;cityEvy.y+=v*used/d;cityEvy.dx=u/d;cityEvy.dy=v/d;cityEvy.moving=true;
-      followStep-=used;if(used===d)trail.shift();
+      const used=Math.min(followStep,d,3),sx=u*used/d,sy=v*used/d,ox=cityEvy.x,oy=cityEvy.y;
+      if(allowed(ox+sx,oy+sy)){cityEvy.x+=sx;cityEvy.y+=sy;}else{if(allowed(ox+sx,oy))cityEvy.x+=sx;if(allowed(cityEvy.x,oy+sy))cityEvy.y+=sy;}
+      const adv=Math.hypot(cityEvy.x-ox,cityEvy.y-oy);if(adv<.02){if(Math.hypot(p.x-ox,p.y-oy)>220){Object.assign(cityEvy,safeCompanionPoint(p));trail.length=0;}break;}cityEvy.dx=(cityEvy.x-ox)/adv;cityEvy.dy=(cityEvy.y-oy)/adv;cityEvy.moving=true;
+      followStep-=adv;if(Math.hypot(target.x-cityEvy.x,target.y-cityEvy.y)<.2)trail.shift();
      }
     const q=backward?places.port:places.shop, near=Math.hypot(p.x-q.x,p.y-q.y)<(backward?24:32);
     const story=backward&&lineNo<2;
     const strike=story||near&&act?null:input.a&&input.b&&(input.aPressed||input.bPressed)?'trip':input.bPressed?'kick':act?'punch':null;
-    street.tick(dt,{t,player:p,companion:cityEvy,heading:cityFace,passers:cityPassersAt(t),attack:strike});
+    street.tick(dt,{t,player:p,companion:cityEvy,heading:cityFace,passers:cityPassersAt(t,p),attack:strike});
     streetTalk=barks.tick(t,p.x,p.y,street.passers.filter(q=>!q.reacted),!near&&!story&&!street.move);
     if(act&&near)streetTalk=null;
     if(story&&act){lineNo++;readyDelay=.21;}
@@ -574,7 +573,7 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
     const x=p.x,ex=shopEvy.x;
     p.x=mix(shopExitFrom.ix,36,ii);p.y=mix(shopExitFrom.iy,326,ii);p.face=-1;p.dy=0;p.dir=6;p.moving=Math.abs(x-p.x)>.015;
     shopEvy.x=mix(shopExitFrom.ex,28,ei);shopEvy.y=mix(shopExitFrom.ey,314,ei);shopEvy.face=-1;shopEvy.dy=0;shopEvy.moving=Math.abs(ex-shopEvy.x)>.015;
-    if(age>1.7){p.x=places.shop.x;p.y=places.shop.y;cityEvy.x=p.x-16;cityEvy.y=p.y+9;trail.length=0;backward=true;set('town');}
+    if(age>1.7){p.x=places.shop.x;p.y=places.shop.y;Object.assign(cityEvy,safeCompanionPoint(p,-16,9));trail.length=0;backward=true;set('town');}
    }else if(stage==='departure'){
     if(age>.31)signal('ignition');if(age>3.20)done();
    }

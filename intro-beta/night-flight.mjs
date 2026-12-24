@@ -2,7 +2,7 @@ import {advanceFlightGem,GEM_LIFETIME,FLIGHT_ATLAS,paintFlightSky,paintFlightSta
 import {expertPodPose,hitsExpertPod,paintExpertPod,paintExpertPodBlast,POD_EJECT,POD_BLAST} from './expert-pod-r111.mjs';
 import {paintExpertEscort} from './expert-escorts-r108.mjs';
 import {paintLuduboShipBank} from './ludubo-ship-bank-r105.mjs';
-import {paintLuduboApproach,luduboShipApproach,LUDUBO_APPROACH_START,LUDUBO_APPROACH_END} from './ludubo-approach-r95.mjs?v=r107';
+import {paintLuduboApproach,approachHasBakedShip,luduboShipApproach,LUDUBO_APPROACH_START,LUDUBO_APPROACH_END} from './ludubo-approach-r95.mjs?v=r130';
 import {EVY_MAX_HP,healthPercent} from './character-vitals.mjs';
 // P06.05 / ritorno da Lùdubo. World coordinates are independent of display size.
 const W=360,H=528,TAU=Math.PI*2;
@@ -966,7 +966,7 @@ export function createNightFlight(kind,{onFinish=()=>{},onCue=()=>{},onDialogue=
    glow(s.x,s.y,s.r*3,'#85eaff55');
    line([[s.x,s.y-4],[s.x-s.vx*.014,s.y+9]],'#aeedfe',s.r);ell('#fff7ed',s.x,s.y-3,s.r*.47,s.r*.86);
   }
-  if(stage!=='retry'&&((ai&&stage==='warp')||me.iframe<=0||Math.floor(me.iframe*13)%2===0)){
+  if(stage!=='retry'&&!(ai&&stage==='warp'&&t>=LUDUBO_APPROACH_START&&approachHasBakedShip())&&((ai&&stage==='warp')||me.iframe<=0||Math.floor(me.iframe*13)%2===0)){
    const x=me.x,y=me.y,roll=me.roll,d=shake>0&&stage!=='warp'?Math.cos(now*83)*shake*3:0;
    const glide=!ai&&stage==='warp'?ease((t-2.28)/1.19):0;
    const approach=ai&&stage==='warp'?luduboShipApproach(t,x,y):{x:lerp(x,281,glide),y:lerp(y,193,glide),scale:1-.38*glide,angle:.76*glide};

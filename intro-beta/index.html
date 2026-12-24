@@ -166,7 +166,7 @@ function blocked(error){
  note.textContent='Il gioco non è riuscito a caricarsi. Tocca per riprovare.';
  start.addEventListener('click',retry,true);
 }
-const timer=setTimeout(()=>blocked('Tempo di avvio scaduto'),18000);
+const timer=setTimeout(()=>blocked('Tempo di avvio scaduto'),60000);
 addEventListener('twinverse-ready',()=>{
  ready=true;
  clearTimeout(timer);
@@ -174,7 +174,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r127').catch(blocked);
+import('./intro.mjs?v=r130').catch(blocked);
 </script>
 </body>
 </html>

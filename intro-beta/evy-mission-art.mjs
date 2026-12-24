@@ -1,3 +1,4 @@
+import {drawEvyKick,preloadEvyKick,kickFrame,KICK_DURATION} from '../demo-6/assets/evy-kick-r2.mjs';
 import {drawDeckRim} from './station-deck-view.mjs?v=r59';
 import {dimensionalBolt} from './dimensional-bolt.mjs?v=r50';
 import {createBridgeArt} from './twinverse-bridge-art.mjs?v=r56';
@@ -21,6 +22,7 @@ export function makeMissionArt(canvas,reduced,beats){
  canvas.width=W;canvas.height=H;
  const g=canvas.getContext('2d',{alpha:true});
  const sprites=['idle','walk','actions'].map(k=>{const i=new Image();i.src=new URL('../demo-6/assets/evy-arcade-r1-'+k+'.webp',import.meta.url);return i;});
+ preloadEvyKick();
  const enemies=Object.fromEntries(['raptor','shark','squid','intro'].map(k=>{const i=new Image();i.src=new URL('./evy-cels-'+k+'.webp?v=r41',import.meta.url);return [k,i];}));
  const unarmed=Object.fromEntries(['raptor','shark','squid'].map(k=>{const i=new Image();i.src=new URL('./evy-cels-'+k+'-unarmed.webp?v=r42',import.meta.url);return [k,i];}));
  const drawAsset=name=>{const i=new Image();i.src=new URL('./evy-'+name+'-art.webp?v=r42',import.meta.url);return i;};
@@ -193,8 +195,10 @@ export function makeMissionArt(canvas,reduced,beats){
   g.save();g.translate(x,y);
   if((m||special)&&!right)g.scale(-1,1);
   if(p.hit>0&&Math.floor(p.hit*22)%2)g.globalAlpha=.52;
-  if(im.complete&&im.naturalWidth){
-   const celRow=i===2?(p.ko?5:p.guard>0?8:special?4:m?.key==='grapple'?0:m?.key==='pickup'?8:7):(p.moving?row:0);
+  if((m?.key==='b'||m?.key==='kick')&&!special&&drawEvyKick(g,kickFrame(m.t,m.end??KICK_DURATION),73/373*k,1,3)){
+   // Whole-body active cel from the shared atlas; translated/flipped by the mission renderer.
+  }else if(im.complete&&im.naturalWidth){
+   const celRow=i===2?(p.ko?5:p.guard>0?8:special?4:m?.key==='grapple'?0:m?.key==='pickup'||m?.key==='b'||m?.key==='kick'?8:7):(p.moving?row:0);
    const col=m?(m.key==='grapple'?m.t<.18?0:m.t<.34?1:m.t<.49?2:3:Math.min(3,Math.floor(m.t/.073))):special?(p.ko?Math.min(3,Math.floor((.85-p.ko)*6)):p.guard>0?1:2):p.moving?Math.floor(s.t*12)%6:row;
    const width=sw*73/373*k,height=73*k;
    g.drawImage(im,col*sw,celRow*sh,sw,sh,-width/2,-height+3,width,height);
@@ -207,7 +211,7 @@ export function makeMissionArt(canvas,reduced,beats){
    const armed=m?.key==='gear',swing=armed&&kit?.type==='swing';
    equip.item(g,loot.id,sgn*(armed?19:8),armed?-38:-29,.30,sgn,swing?-.8+m.t*3:0);
   }
-  if(m&&m.key==='b'&&m.t>.11&&m.t<.27){poly(null,[[12,-24],[25,-22],[31,-15],[22,-8]],'#7ee5d2',2);}
+  if(m&&m.key==='b'&&m.t>.25&&m.t<.36){poly(null,[[12,-24],[25,-22],[31,-15],[22,-8]],'#7ee5d2',2);}
   g.restore();
  }
  function stationMargins(H0,margin){

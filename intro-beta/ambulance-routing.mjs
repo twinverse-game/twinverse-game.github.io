@@ -66,16 +66,30 @@ function segmentBox(a,b,o,clearance){
  */
 export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],cell=.5,radius=1.05,roadBias}={}){
  if(!bounds||![bounds.minX,bounds.maxX,bounds.minZ,bounds.maxZ].every(finite))throw TypeError('Finite town bounds required');
- cell=clamp(finite(cell)?cell:.5,.25,3);radius=Math.max(0,finite(radius)?radius:1.05);
+ cell=clamp(finite(cell)?cell:.5,.25,15);radius=Math.max(0,finite(radius)?radius:1.05);
  const nx=1+Math.floor((bounds.maxX-bounds.minX)/cell),nz=1+Math.floor((bounds.maxZ-bounds.minZ)/cell);
  if(nx<2||nz<2||nx*nz>160000)throw RangeError('Grid dimensions outside routing limits');
  const base=[...solids,...props,...obstacles].map(obstacleValue).filter(Boolean);
+ // The original compact district could scan every rectangle per A* edge.
+ // On the OSM city that is millions of unnecessary rectangle tests. Bucket
+ // static geometry once for identical exact intersections on local candidates.
+ const bucketSize=8,buckets=new Map();
+ const cellKey=(x,z)=>x+','+z;
+ for(const o of base)for(let z=Math.floor(o.minZ/bucketSize);z<=Math.floor(o.maxZ/bucketSize);z++)for(let x=Math.floor(o.minX/bucketSize);x<=Math.floor(o.maxX/bucketSize);x++){
+  const key=cellKey(x,z),bin=buckets.get(key);if(bin)bin.push(o);else buckets.set(key,[o]);
+ }
+ function nearby(x1,z1,x2,z2){
+  const seen=new Set();for(let z=Math.floor(z1/bucketSize);z<=Math.floor(z2/bucketSize);z++)for(let x=Math.floor(x1/bucketSize);x<=Math.floor(x2/bucketSize);x++)for(const o of buckets.get(cellKey(x,z))??[])seen.add(o);return seen;
+ }
+ const basePoint=(p,r)=>nearby(p.x-r,p.z-r,p.x+r,p.z+r);
+ const baseSegment=(a,b,r)=>nearby(Math.min(a.x,b.x)-r,Math.min(a.z,b.z)-r,Math.max(a.x,b.x)+r,Math.max(a.z,b.z)+r);
+ const any=(list,test)=>{for(const o of list)if(test(o))return true;return false;};
  const baseCache=new Int8Array(nx*nz);
  const openAt=(p,r)=>p.x>=bounds.minX+r&&p.x<=bounds.maxX-r&&p.z>=bounds.minZ+r&&p.z<=bounds.maxZ-r;
  const additional=options=>(options?.obstacles??[]).map(obstacleValue).filter(Boolean);
- const blocked=(p,list,r)=>list.some(o=>p.x>=o.minX-r&&p.x<=o.maxX+r&&p.z>=o.minZ-r&&p.z<=o.maxZ+r);
- const clearWith=(p,more,r)=>valid(p)&&openAt(p,r)&&!blocked(p,base,r)&&!blocked(p,more,r);
- const segmentWith=(a,b,more,r)=>openAt(a,r)&&openAt(b,r)&&!base.some(o=>segmentBox(a,b,o,r))&&!more.some(o=>segmentBox(a,b,o,r));
+ const blocked=(p,list,r)=>any(list,o=>p.x>=o.minX-r&&p.x<=o.maxX+r&&p.z>=o.minZ-r&&p.z<=o.maxZ+r);
+ const clearWith=(p,more,r)=>valid(p)&&openAt(p,r)&&!blocked(p,basePoint(p,r),r)&&!blocked(p,more,r);
+ const segmentWith=(a,b,more,r)=>openAt(a,r)&&openAt(b,r)&&!any(baseSegment(a,b,r),o=>segmentBox(a,b,o,r))&&!more.some(o=>segmentBox(a,b,o,r));
  function* attachMotion(path,start,goal,more,r,opts){
   const halfWidth=opts.halfWidth??.905,halfLength=opts.halfLength??2.015,turnRadius=opts.turnRadius??1.55;
   const hasYaw=finite(start.yaw)&&finite(goal.yaw);
@@ -84,7 +98,7 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
    if(!finite(yaw))return true;
    const s=Math.sin(yaw),c=Math.cos(yaw),rx=halfWidth*Math.abs(c)+halfLength*Math.abs(s),rz=halfWidth*Math.abs(s)+halfLength*Math.abs(c);
    if(x-rx<bounds.minX||x+rx>bounds.maxX||z-rz<bounds.minZ||z+rz>bounds.maxZ)return false;
-   return !base.some(o=>overlapsPose(x,z,s,c,halfWidth,halfLength,o))&&!more.some(o=>overlapsPose(x,z,s,c,halfWidth,halfLength,o));
+   return !any(nearby(x-rx,z-rz,x+rx,z+rz),o=>overlapsPose(x,z,s,c,halfWidth,halfLength,o))&&!more.some(o=>overlapsPose(x,z,s,c,halfWidth,halfLength,o));
   };
   if(!hasYaw){routeInfo.set(path,{can});return true;}
   const planCan=(x,z,yaw)=>can(x,z,yaw)&&(!opts.canPose||moveAllowed(opts.canPose(x,z,yaw)));
@@ -113,7 +127,7 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
    let staticOK;
    if(r===radius&&baseCache[i])staticOK=baseCache[i]===1;
    else{
-    staticOK=openAt(p,r)&&!blocked(p,base,r);
+    staticOK=openAt(p,r)&&!blocked(p,basePoint(p,r),r);
     if(r===radius)baseCache[i]=staticOK?1:-1;
    }
    const ok=staticOK&&!blocked(p,more,r);occupied[i]=ok?1:-1;return ok;

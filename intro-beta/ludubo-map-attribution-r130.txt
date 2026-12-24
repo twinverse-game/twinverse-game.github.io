@@ -1,0 +1,6 @@
+Lùdubo R130 map: OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+Open Database License (ODbL) v1.0: https://opendatacommons.org/licenses/odbl/1-0/
+Derived fictional diorama based on the approved geographic extract; fictional names,
+parking craft, lighting, docks, energy core, signs and building height interpretation.
+The source geographic data are available here as ludubo-map-data-r130.mjs.

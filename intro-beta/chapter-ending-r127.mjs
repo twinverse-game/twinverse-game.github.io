@@ -1,3 +1,4 @@
+import {paintMirrorSeam} from '../demo-6/assets/dimensional-mirror-seam.mjs';
 // The sole retained artwork is the actual in-game opening path. The door
 // shuts inside the scene and the browser erases the projected trace.
 const clamp=t=>Math.max(0,Math.min(1,t));
@@ -70,21 +71,7 @@ export function projectIncision(stage,B,sx,sy){return incisionPoints(riftProject
 export function drawIncision(g,stage,B,sx,sy,t,w,h,opening=0,pulling=0){
  if(t<=0&&!pulling)return;
  const v=riftProjection(stage,B,sx,sy),path=incisionPoints(v);
- const traces=[];
- for(let i=0;i<3;i++){const a=path[i],b=path[i+1];traces.push({a,b,len:Math.hypot(b[0]-a[0],b[1]-a[1])});}
- let remaining=clamp(t)*traces.reduce((n,a)=>n+a.len,0),tip=path[0];
- g.save();g.lineJoin=g.lineCap='round';g.beginPath();g.moveTo(...tip);
- for(const {a,b,len} of traces){if(remaining<=0)break;const u=clamp(remaining/Math.max(.1,len));tip=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];g.lineTo(...tip);remaining-=len;}
- const f=1-.92*opening;
- for(const [color,width] of [['#6b44d452',11],['#7768fb92',6],['#f076ebd5',2.8],['#fff4ff',1]]){
-  g.globalAlpha=f;g.strokeStyle=color;g.lineWidth=Math.max(.65,w/700*width);g.stroke();
- }
- if(t<1||opening<.4){
-  const k=w/550;g.translate(...tip);g.scale(k,k);g.globalAlpha=f;
-  for(let i=0;i<14;i++){const a=i*2.39+t*33,r=(i%7)*2+t% .07*70;g.fillStyle=i%2?'#e79bf9':'#99b6f9';g.fillRect(Math.cos(a)*r,Math.sin(a)*r,1.9,1.9)}
-  g.fillStyle='#ffedfd';g.fillRect(-2,-2,4,4);
- }
- g.restore();
+ paintMirrorSeam(g,path,t,w,opening);
  if(pulling>0){
   const c=v(-.05,1.3);
   g.save();g.lineCap='round';

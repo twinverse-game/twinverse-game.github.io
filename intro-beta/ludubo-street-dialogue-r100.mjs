@@ -25,12 +25,12 @@ export function createStreetBarks(){
    let selected=null,dmin=31;
    for(const q of passers){
     const d=Math.hypot(x-q.x,y-q.y);
-    if(barks[q.id]&&!heard.has(q.id)&&d<dmin){
+    if((barks[q.id]||(q.id%5===0))&&!heard.has(q.id)&&d<dmin){
      dmin=d;selected=q;
     }
    }
    if(!selected)return null;
-   const line=barks[selected.id],len=line.glyphs?3.2:Math.min(5.2,2.1+line.text.length*.045);
+   const line=barks[selected.id]??(selected.kind==='pilot'?{text:'Il porto è sempre più affollato.'}:selected.kind==='drone'?{glyphs:[3,0,4,2,6]}:{glyphs:[2,4,1,6,3]}),len=line.glyphs?3.2:Math.min(5.2,2.1+line.text.length*.045);
    heard.add(selected.id);freeAt=t+len+1.05;
    active={key:selected.id,actor:{id:'ludubo-'+selected.kind,...portraits[selected.kind]},...line,until:t+len};
    return active;

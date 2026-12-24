@@ -67,12 +67,12 @@ export function createLuduboStreetAction({allowed=()=>true,onPlayerHit=()=>{},on
      impact(x,y,'laser-start');onEvent('shot',{x,y,kind:'street-laser'});
     }
    }
-   q.walk=false;q.dx=Math.abs(dx)<.1?q.dx:Math.sign(dx);return;
+   q.walk=false;q.dx=dx;q.dy=dy;return;
   }
   if(q.mode==='cooldown'){
    if(now>=q.until){
     if(q.kind==='drone'&&d<132){q.mode='aim';q.aimAt=now+.4;}
-    else q.mode='idle';
+    else q.mode='return';
    }
    return;
   }
@@ -82,7 +82,7 @@ export function createLuduboStreetAction({allowed=()=>true,onPlayerHit=()=>{},on
    return;
   }
   if(q.mode==='counter'){
-   q.dx=Math.abs(dx)<.1?q.dx:Math.sign(dx);
+   q.dx=dx;q.dy=dy;
    if(now>=q.until){
     if(d<31)damagePlayer(11,player.x,player.y);
     q.mode='retreat';q.until=now+1.5;impact(q.x,q.y,'counter');
@@ -90,16 +90,17 @@ export function createLuduboStreetAction({allowed=()=>true,onPlayerHit=()=>{},on
    return;
   }
   if(q.mode==='flee'||q.mode==='retreat'){
-   if(now>=q.until){q.mode='idle';q.walk=false;return;}
+   if(now>=q.until){q.mode='return';q.walk=false;return;}
    const speed=q.mode==='flee'?108:62;
    q.walk=step(q,-dx*dt*speed,-dy*dt*speed);
    if(!q.walk){
     const sign=q.id%2===0?1:-1;
     q.walk=step(q,dy*dt*speed*sign,-dx*dt*speed*sign)||step(q,-dy*dt*speed*sign,dx*dt*speed*sign);
    }
-   if(Math.abs(dx)>.1)q.dx=-Math.sign(dx);
+   q.dx=-dx;q.dy=-dy;
    return;
   }
+  if(q.mode==='return'){const x=q.homeX-q.x,y=q.homeY-q.y,d=Math.hypot(x,y); if(d<5){q.reacted=false;q.mode='idle';q.walk=false;return;}const [a,b]=dir(x,y);q.walk=step(q,a*Math.min(d,35*dt),b*Math.min(d,35*dt));q.dx=a;q.dy=b;return;}
   if(q.reacted){q.walk=false;}
  }
  function tick(dt,{t,player,companion,heading,passers:base=[],attack:request=null}={}){
@@ -109,6 +110,7 @@ export function createLuduboStreetAction({allowed=()=>true,onPlayerHit=()=>{},on
    let a=states.get(p.id);
    if(!a){a={...p,mode:'idle',hp:p.kind==='drone'?52:null,dead:false,reacted:false};states.set(p.id,a);}
    else if(!a.reacted)Object.assign(a,p);
+   a.homeX=p.x;a.homeY=p.y;
   }
   actors=base.map(p=>states.get(p.id));
   if(!attack&&MOVES[request]){
@@ -125,8 +127,8 @@ export function createLuduboStreetAction({allowed=()=>true,onPlayerHit=()=>{},on
   // Evy reacts on her own only if a hostile civilian comes within reach.
   // The drone remains the player's encounter, so Evy won't steal the KO.
   if(companion&&!assist&&now>=assistAt){
-   const q=actors.find(a=>!a.dead&&a.mode==='counter'&&Math.hypot(a.x-companion.x,a.y-companion.y)<24);
-   if(q){const [dx,dy]=dir(q.x-companion.x,q.y-companion.y);assist={kind:'punch',rules:MOVES.punch,age:0,dx,dy,x:companion.x,y:companion.y,hit:false};assistAt=now+1.7;}
+   const q=actors.find(a=>!a.dead&&a.mode==='counter'&&Math.hypot(a.x-companion.x,a.y-companion.y)<34);
+   if(q){const [dx,dy]=dir(q.x-companion.x,q.y-companion.y);const kind=Math.hypot(q.x-companion.x,q.y-companion.y)>17?'kick':'punch';assist={kind,rules:MOVES[kind],age:0,dx,dy,x:companion.x,y:companion.y,hit:false};assistAt=now+1.7;}
   }
   if(assist){
    assist.age+=dt;

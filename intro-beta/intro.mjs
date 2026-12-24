@@ -6,7 +6,7 @@ import {voltaFrame,auroraGroupFrame,sideEdges} from './volta-camera.mjs?v=r68';
 import {createStoryIndex,storyEntry} from './story-index.mjs?v=r78-ay';
 import {dealLines} from './evy-bunker.mjs?v=r73';
 import {portalPose,drawPortalCel} from './ignazio-portal-pose.mjs?v=r56';
-import {makeBridgePortal,doorAnchor} from './twinverse-bridge-portal.mjs?v=r47';
+import {makeBridgePortal,doorAnchor} from './twinverse-bridge-portal.mjs?v=r130';
 import {createNarrativeVoice} from './narrative-voices.mjs?v=r66';
 import {BUNKER} from './evy-bunker.mjs?v=r73';
 import {attachEnemyLife} from './enemy-life.mjs?v=r43';
@@ -18,7 +18,7 @@ import {createOffice,createOfficeProgress} from './office.mjs?v=r34';
 import {workDoor,afterAuroraSpawn,streetDamage,approachGuide,createAfterAurora} from './after-aurora.mjs?v=r36';
 import {createConsolePaper} from './console-paper.mjs?v=r77';
 import {alienGear} from './alien-equipment.mjs?v=r73';
-import {attachMission,PORT_DOOR,CLIENT_DESK,LETTER_BEATS,letterRoomLive} from './evy-mission.mjs?v=r125';
+import {attachMission,PORT_DOOR,CLIENT_DESK,LETTER_BEATS,letterRoomLive} from './evy-mission.mjs?v=r130';
 import {drawLetterCel} from './ignazio-letter-cels.mjs?v=r48';
 import {streetAction} from './street-encounters.mjs?v=r31';
 import {createArcadeHud,createRunVitals} from './arcade-hud.mjs?v=r92';
@@ -28,19 +28,19 @@ import {createAurora} from './aurora.mjs?v=r73';
 import {validateAuroraAtlas,validateAuroraPoses} from './aurora-sprite.mjs?v=r26';
 import {laneAction,laneActionTiming} from './arcade-scroll.mjs?v=r36';
 import {createAuroraCliff} from './aurora-cliff.mjs?v=r22';
-import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r127';
-import {createDriverNpc} from './driver-npc.mjs?v=r95';
+import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r130';
+import {createDriverNpc} from './driver-npc.mjs?v=r130';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r96';
 import {loadEngine} from './engine.mjs?v=r118';
 import {attachOriginalLair} from './return-room-native-r115.mjs?v=r127';
-import {createNightRoute,nightById} from './night-route.mjs?v=r127';
+import {createNightRoute,nightById} from './night-route.mjs?v=r130';
 import {INDOOR_EXPLORE,INDOOR_WALK_SPEED} from './indoor-explore.mjs';
 import {createDemo6Continuation} from './demo6-continuation.mjs?v=r92';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
-import {createApartment} from './apartment.mjs?v=r52';
+import {createApartment} from './apartment.mjs?v=r130';
 import {paintNovelPage} from './letter-page.mjs?v=r55';
-import {createNeighborhood} from './neighborhood.mjs?v=r35';
+import {createNeighborhood} from './neighborhood.mjs?v=r130';
 import {createDriveFleet,vehicleHull,vehicleFootprint,footprintContact,obstacleFootprint,pointInFootprint,footprintInside,applyCollisionImpact,impactApproach} from './driving.mjs?v=r71';
 
 const $=id=>document.getElementById(id);
@@ -206,6 +206,7 @@ function setPhase(next){
  if(next!=='evy'){continuation?.leave();$('continuation-opponent').hidden=true;$('continuation-status').hidden=true;$('restart').textContent='Rigioca l’introduzione';}
  if(next!=='night')for(const attr of ['data-night-caption-lane','data-night-flight','data-ludubo-dialogue','data-lair-dialogue','data-chapter-finale'])$('game-window').removeAttribute(attr);
  voice.stop();bridgePortal?.hide();
+ if(next!=='evy')room?.setChairFall?.(0);
  if(insideAvatar?.plane){insideAvatar.plane.rotation.z=0;insideAvatar.plane.scaling.y=1;}
  enemyLife.hide();
  brawlBuffered=null;
@@ -420,12 +421,12 @@ async function run(){
  streetRescue=createPedestrianRescue(B,scene,town,{
   getVehicle:entry=>fleet.get(entry),
   canMoveAmbulance:canCar,
-  routeShapes:car=>[
+  routeShapes:(car,bounds)=>[
    ...fleet.entries.filter(e=>fleet.get(e)!==car).map(e=>vehicleFootprint(vehiclePosition(e),fleet.get(e).hull)),
-   ...collisionWalls(town).map(h=>h.shape),
+   ...collisionWalls(town,bounds).map(h=>h.shape),
    ...(postAurora?afterSolids.map(h=>h.shape):[])
   ],
-  walkable:p=>canStand(p.x,p.z,town)&&!(town.props??[]).some(o=>overlap(p.x,p.z,o,.10)),
+  walkable:p=>canStand(p.x,p.z,town)&&!localProps(town,p.x,p.z).some(o=>overlap(p.x,p.z,o,.10)),
   caption:say,carPose,onCounter:()=>{
    if(phase==='street'&&!crossing&&hurt(8)==='hit'){fxCafe('impact');say('Il passante contrattacca!',1.45);}
   },onStreetFeedback:(event)=>{
@@ -819,7 +820,7 @@ function captureSafe(){
   const inside=scene.meshes.filter(m=>m.metadata?.art&&m.isEnabled());
   return {streetVisible:outside.filter(m=>m.isEnabled()).length,streetTotal:outside.length,cafe:inside.map(m=>({name:m.name,...m.metadata}))};
  },
- get config(){return {cafe:aurora?{spawn:aurora.spawn,register:aurora.register,exit:aurora.exit,bounds:aurora.bounds,solids:aurora.solids}:null,room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},homeDoor:goHomePoint,alley,office:{spawn:office.spawn,bounds:office.bounds,solids:office.solids,targets:office.targets},aftermath:{office:workDoor,spawn:afterAuroraSpawn,blocks:streetDamage},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds}}}
+ get config(){return {cafe:aurora?{spawn:aurora.spawn,register:aurora.register,exit:aurora.exit,bounds:aurora.bounds,solids:aurora.solids}:null,room:{spawn:room.spawn,door:room.door.x===undefined?null:{x:room.door.x,z:room.door.z},typewriter:{x:room.letter.x,z:room.letter.z},solids:room.solids,bounds:room.bounds},homeDoor:goHomePoint,alley,office:{spawn:office.spawn,bounds:office.bounds,solids:office.solids,targets:office.targets},aftermath:{office:workDoor,spawn:afterAuroraSpawn,blocks:streetDamage},town:{spawn:town.spawn,ownCar:{x:town.ownCar.x,z:town.ownCar.z,yaw:town.ownCar.yaw},park:parkTarget(),traffic:(town.traffic??[]).map(e=>({name:e.name??e.mesh.name,x:vehiclePosition(e).x,z:vehiclePosition(e).z,yaw:vehiclePosition(e).yaw,claimed:!!e.claimed})),solids:town.solids,bounds:town.bounds,fonteviva:town.fonteviva,stats:town.fontevivaStats?.()}}}
  };
 }
 function loop(){
@@ -874,6 +875,7 @@ function loop(){
    }
    if(ms.stage==='reprise'){
     const t=ms.stageTime,u=portalPose(t).pull,turn=ease((t-4.87)/.7);
+    room.setChairFall?.(minimal?t>=6.12?7:0:t);
     pos={x:lerp(homeSeat.x,doorAnchor.x,u),z:lerp(homeSeat.z,doorAnchor.z+.51,u)};
     const look=ease((t-2.85)/.44);heading={x:lerp(lerp(.49,-.28,look),.70,turn),z:lerp(lerp(-.872,-.96,look),.72,turn)};
     shadow.position.set(pos.x,.02,pos.z);
@@ -985,9 +987,12 @@ function resetFleet(){
 function parkedBoxes(){
  return fleet.entries.map(e=>vehicleFootprint(vehiclePosition(e),fleet.get(e).hull));
 }
+function localRect(x,z,r=1){return {minX:x-r,maxX:x+r,minZ:z-r,maxZ:z+r};}
+function localSolids(area,x,z){return area.nearSolids?.(localRect(x,z))??area.solids??[];}
+function localProps(area,x,z){return area.nearProps?.(localRect(x,z))??area.props??[];}
 function canStand(x,z,area){
  const b=area.bounds;if(x<b.minX+.16||x>b.maxX-.16||z<b.minZ+.16||z>b.maxZ-.16)return false;
- return !(area.solids??[]).some(o=>overlap(x,z,o,.15))&&
+ return !localSolids(area,x,z).some(o=>overlap(x,z,o,.15))&&
   !(area===town&&(parkedBoxes().some(o=>pointInFootprint(x,z,o,.15))||postAurora&&streetDamage.some(o=>overlap(x,z,o,.21))));
 }
 function walkStep(dt){
@@ -1076,11 +1081,13 @@ function carPose(){
  }
 }
 const wallCache=new WeakMap();
-function collisionWalls(area){
- let list=wallCache.get(area);if(list)return list;
- list=[...(area.solids??[]).map((a,i)=>({kind:a.kind??'wall',id:a.id??'solido-'+i,shape:obstacleFootprint(a)})),
-       ...(area.props??[]).map((a,i)=>({kind:'object',id:a.id??'oggetto-'+i,shape:obstacleFootprint(a)}))];
- wallCache.set(area,list);return list;
+const footprintCache=new WeakMap();
+function collisionWalls(area,rect){
+ if(!rect){let list=wallCache.get(area);if(list)return list;}
+ const solids=rect&&area.nearSolids?area.nearSolids(rect):area.solids??[],props=rect&&area.nearProps?area.nearProps(rect):area.props??[];
+ const entry=(a,i,kind)=>{let o=footprintCache.get(a);if(!o){o={kind:a.kind??kind,id:a.id??kind+'-'+i,shape:obstacleFootprint(a)};footprintCache.set(a,o);}return o;};
+ const list=[...solids.map((a,i)=>entry(a,i,'wall')),...props.map((a,i)=>entry(a,i,'object'))];
+ if(!rect)wallCache.set(area,list);return list;
 }
 function canCar(x,z,yaw,car){
  const p=vehicleFootprint({x,z,yaw},car.hull),b=town.bounds;
@@ -1094,7 +1101,7 @@ function canCar(x,z,yaw,car){
   const speed=vehicleControlled(entry)?vehicle.speed:entry.flow??0;
   return {kind:'car',id:entry.mesh.name,entry,vehicle,vx:Math.sin(d.yaw)*speed,vz:Math.cos(d.yaw)*speed,...touch};
  }
- for(const h of (postAurora?[...collisionWalls(town),...afterSolids]:collisionWalls(town))){
+ for(const h of (postAurora?[...collisionWalls(town,p),...afterSolids]:collisionWalls(town,p))){
   const touch=footprintContact(p,h.shape);if(touch)return {...touch,kind:h.kind,id:h.id};
  }
  return true;
@@ -1124,7 +1131,7 @@ function parkTarget(){
 function shotContact(x,z,source,dir){
  const b=town.bounds;
  if(x<b.minX||x>b.maxX||z<b.minZ||z>b.maxZ)return 'limite';
- for(const h of (postAurora?[...collisionWalls(town),...afterSolids]:collisionWalls(town)))if(pointInFootprint(x,z,h.shape))return h.kind;
+ for(const h of (postAurora?[...collisionWalls(town,localRect(x,z)),...afterSolids]:collisionWalls(town,localRect(x,z))))if(pointInFootprint(x,z,h.shape))return h.kind;
  for(const entry of fleet.entries){
   const v=fleet.get(entry);if(entry===activeCar||entry===town.ambulance)continue;
   if(!pointInFootprint(x,z,vehicleFootprint(vehiclePosition(entry),v.hull)))continue;
@@ -1168,26 +1175,26 @@ function setContext(label,t,title=''){
  prompt(t,title);
 }
 function miniFrame(){
- const g=mapCtx,w=map.width,h=map.height,bb=town.bounds;
+ const g=mapCtx,w=map.width,h=map.height,q=phase==='drive'?driver:pos, core=town.coreBounds, inCore=core&&q.x>=core.minX&&q.x<=core.maxX&&q.z>=core.minZ&&q.z<=core.maxZ, bb=inCore?core:localRect(q.x,q.z,36);
  const cx=x=>(x-bb.minX)/(bb.maxX-bb.minX)*(w-10)+5,cz=z=>h-5-(z-bb.minZ)/(bb.maxZ-bb.minZ)*(h-10);
  g.fillStyle='#211f1a';g.fillRect(0,0,w,h);g.fillStyle='#565243';
- for(const s of (town.solids??[])){
+ for(const s of (town.nearSolids?.(bb)??town.solids??[])){
   g.fillRect(cx(s.minX),cz(s.maxZ),Math.max(1,cx(s.maxX)-cx(s.minX)),Math.max(1,cz(s.minZ)-cz(s.maxZ)));
  }
  if(postAurora){
   g.fillStyle='#774a50';for(const s of streetDamage){g.fillRect(cx(s.minX),cz(s.maxZ),Math.max(1,cx(s.maxX)-cx(s.minX)),Math.max(1,cz(s.minZ)-cz(s.maxZ)));}
  }
- const q=phase==='drive'?driver:pos,t=phase==='drive'?parkTarget():officeReturn?goHomePoint:postAurora?workDoor:phase==='street'&&cafeVisited?town.destination:fleet.get(town.ownCar);
+ const t=phase==='drive'?parkTarget():officeReturn?goHomePoint:postAurora?workDoor:phase==='street'&&cafeVisited?town.destination:fleet.get(town.ownCar);
  g.strokeStyle='#c4aa6d';g.lineWidth=1.2;g.setLineDash([3.2,2.2]);
  g.beginPath();g.moveTo(cx(q.x),cz(q.z));
  const direct=Math.abs(q.z-t.z)<11;
- if(postAurora&&!officeReturn){const next=approachGuide(q);if(next!==workDoor)g.lineTo(cx(next.x),cz(next.z));}
- else if(!direct){
+ if(inCore&&postAurora&&!officeReturn){const next=approachGuide(q);if(next!==workDoor)g.lineTo(cx(next.x),cz(next.z));}
+ else if(inCore&&!direct){
   g.lineTo(cx(q.x),cz(0));g.lineTo(cx(t.x),cz(0));
  }
  g.lineTo(cx(t.x),cz(t.z));g.stroke();g.setLineDash([]);
  for(const [o,c,r] of [[t,'#d7b972',4.2],[q,'#f1e8cc',2.7]]){
-  g.fillStyle=c;g.beginPath();g.arc(cx(o.x),cz(o.z),r,0,6.284);g.fill();
+  g.fillStyle=c;g.beginPath();g.arc(Math.max(5,Math.min(w-5,cx(o.x))),Math.max(5,Math.min(h-5,cz(o.z))),r,0,6.284);g.fill();
  }
  const emergency=streetRescue?.state();
  if(emergency?.ambulance&&emergency.stage!=='idle'){
@@ -1655,9 +1662,9 @@ function canBrawlStand(x,z,spawn=false,carObstacles){
   .map(e=>vehicleFootprint(vehiclePosition(e),fleet.get(e).hull));
  return (!voltaLimits||phase!=='brawl'||x>=voltaLimits.minX&&x<=voltaLimits.maxX)
   &&x>alley.minX+.19&&x<alley.maxX-.19&&z>alley.minZ+.19&&z<alley.maxZ-.19
-  &&!(town.solids??[]).some(o=>overlap(x,z,o,.10))
+  &&!localSolids(town,x,z).some(o=>overlap(x,z,o,.10))
   &&!streetDamage.some(o=>overlap(x,z,o,.12))
-  &&!(town.props??[]).some(o=>!o.brawlForeground&&overlap(x,z,o,.15))
+  &&!localProps(town,x,z).some(o=>!o.brawlForeground&&overlap(x,z,o,.15))
   &&!ob.some(o=>pointInFootprint(x,z,o,spawn?.26:.15));
 }
 // The map and arrow still point home: the ambush is a proximity event,
@@ -1800,6 +1807,7 @@ function eveningFrame(preview=false){
 }
 function beginEvyScene(stage='writing',seated=false,{fromEvyIntro=false,demo6Phase=1}={}){
  if(!mission)return;
+ room?.setChairFall?.(0);
  if(continuation?.active)continuation.leave();
  crossing=false;paused=false;walking=false;officeReturn=2;eveningHome=true;officeWorkDone=true;wakeSound();
  town.root.setEnabled(false);aurora.root.setEnabled(false);office.hide();room.root.setEnabled(true);room.ceiling?.(false);

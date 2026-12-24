@@ -1,3 +1,4 @@
+import {renderMap,cityPlaces,METRE} from './ludubo-map-scene-r130.mjs';
 // Fixed world coordinates match the existing 360×528 flight composition.
 const W=360,H=528,TAU=Math.PI*2;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -160,34 +161,59 @@ export function cityCameraAt(elapsed){
  const near=clamp((elapsed-5.73)/1.53,0,1),flight=near*near*(1.15-.15*near);
  return {far, flight, opacity:ease(near/.21)*(1-ease((near-.56)/.44))};
 }
+let approachCanvas=null;
 function paintCityDepth(g,city,elapsed,street){
- const {far,flight,opacity}=cityCameraAt(elapsed);
- const scale=Math.max(W/city.naturalWidth,H/city.naturalHeight)*mix(1.02,1.34,far);
- const w=city.naturalWidth*scale,h=city.naturalHeight*scale;
- const x=W*.51-w*mix(.505,.545,far),y=-Math.max(0,h-H)*mix(.40,.66,far);
- // This is a true late dissolve at the scale of the streets already in
- // view. Every frame of the artwork covers the camera, with no inset or edge.
- g.save();g.globalAlpha=street;g.imageSmoothingEnabled=true;
- g.drawImage(city,x,y,w,h);
- // The near arcade advances much faster than the horizon. Distinct in depth
- // and drift, it clears the right/bottom frame before the ship touches down.
- if(opacity>.002){
-  const k=mix(1.13,1.88,flight),nw=w*k,nh=h*k;
-  const nx=x-(nw-w)*.48+34+flight*180,ny=y-(nh-h)*.68+18+flight*244;
-  g.save();g.globalAlpha=street*opacity;
-  g.beginPath();for(const [i,[u,v]] of foregroundArcade.entries()){
-   const px=nx+u*nw,py=ny+v*nh;if(i)g.lineTo(px,py);else g.moveTo(px,py);
-  }
-  g.closePath();g.clip();g.drawImage(city,nx,ny,nw,nh);
-  g.fillStyle='#160f2d13';g.fillRect(0,0,W,H);g.restore();
- }
- const f=g.createLinearGradient(0,0,0,H);
- f.addColorStop(0,'#20153515');f.addColorStop(.70,'#17102a00');f.addColorStop(1,'#150c4094');
- g.fillStyle=f;g.fillRect(0,0,W,H);g.restore();
+ if(typeof document==='undefined')return;
+ if(!approachCanvas){approachCanvas=document.createElement('canvas');approachCanvas.width=W;approachCanvas.height=H;}
+ const c=approachCanvas.getContext('2d'),far=ease((elapsed-LUDUBO_CITY_REVEAL)/2.12);
+ // The near pass follows the true approved coast to the exact Porto 07 coordinates.
+ const scale=mix(.17,.62,far),vx=W/scale,vy=H/scale,port=cityPlaces.port,view={scale,vx,vy,x:port.x-vx*.5+mix(260,0,far),y:port.y-vy*.60+mix(-140,0,far)};
+ c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);renderMap(c,W,H,view,{ambient:false,showAttribution:false});
+ g.save();g.globalAlpha=street;g.drawImage(approachCanvas,0,0);g.restore();
 }
+const orbitalFallback=typeof Image==='function'?new Image():null;if(orbitalFallback)orbitalFallback.src=new URL('./ludubo-orbita-fallback-r130.webp',import.meta.url).href;
+const fallbackHQ=typeof Image==='function'?Array.from({length:3},(_,i)=>{const a=new Image();a.src=new URL('./ludubo-orbita-fallback-r130-'+i+'.webp',import.meta.url).href;return a;}):[];
+function orbitalStill(g,elapsed){
+ if(elapsed>=6.10)return false;
+ const k=clamp(Math.round(elapsed*12.5/6.1*6),0,74),n=k%25,im=fallbackHQ[Math.floor(k/25)],hq=im?.complete&&im.naturalWidth;
+ const low=clamp(Math.round(elapsed*12.5/6.1*2),0,24),img=hq?im:orbitalFallback,i=hq?n:low;
+ if(!img?.complete||!img.naturalWidth)return false;
+ const fade=ease(elapsed/.25),town=ease((elapsed-5.22)/.87);
+ g.save();g.globalAlpha=fade;g.drawImage(img,i%5*240,Math.floor(i/5)*352,240,352,0,0,W,H);g.restore();if(town>0)paintCityDepth(g,null,elapsed,town);return true;
+}
+let orbitVideo=null,videoFrame=false,requestedAt=-1,lastElapsed=-1,failed=false,decodedAt=-1;
+function prepareOrbitalClip(){
+ if(typeof document==='undefined'||failed)return;
+ if(!orbitVideo){orbitVideo=document.createElement('video');orbitVideo.src=new URL('./ludubo-orbita-r130.mp4',import.meta.url).href;orbitVideo.muted=true;orbitVideo.defaultMuted=true;orbitVideo.playsInline=true;orbitVideo.preload='auto';orbitVideo.setAttribute('playsinline','');orbitVideo.addEventListener('error',()=>failed=true);orbitVideo.load();if(orbitVideo.requestVideoFrameCallback){const observe=(_,meta)=>{decodedAt=meta.mediaTime;orbitVideo.requestVideoFrameCallback(observe);};orbitVideo.requestVideoFrameCallback(observe);}}
+}
+if(typeof document!=='undefined')prepareOrbitalClip();
+function orbitalFrame(g,elapsed){
+ prepareOrbitalClip();if(!orbitVideo||failed)return false;
+ const end=6.10;
+ if(elapsed>=end){orbitVideo.pause();return false;}
+ if(orbitVideo.readyState<2||!orbitVideo.videoWidth)return false;
+ const wanted=Math.min(12.45,elapsed*12.5/end);
+ const resumed=elapsed<lastElapsed||orbitVideo.paused;
+ if(resumed||Math.abs(orbitVideo.currentTime-wanted)>.8&&Math.abs(requestedAt-wanted)>.65){
+  try{orbitVideo.currentTime=wanted;requestedAt=wanted;}catch{}
+ }
+ if(orbitVideo.paused){try{orbitVideo.playbackRate=12.5/end;orbitVideo.play().catch(()=>{failed=true;});}catch{failed=true;}}
+ lastElapsed=elapsed;
+ if(orbitVideo.seeking||Math.abs(orbitVideo.currentTime-wanted)>.75||(decodedAt>=0&&Math.abs(decodedAt-wanted)>.65))return false;
+ const v=orbitVideo,vw=v.videoWidth,vh=v.videoHeight,ratio=W/H;
+ const opening=ease(wanted/3.2),sourceW=vh*ratio,sourceX=clamp(vw*.5-sourceW*.5-mix(vw*.105,0,opening),0,vw-sourceW);
+ const displayH=Math.min(H,W*vh/sourceW),dy=(H-displayH)*.5;
+ const fade=ease(elapsed/.25),town=ease((elapsed-5.22)/.87);
+ g.save();g.globalAlpha=fade;g.fillStyle='#100c16';g.fillRect(0,0,W,H);g.drawImage(v,sourceX,0,sourceW,vh,0,dy,W,displayH);g.restore();
+ if(town>0)paintCityDepth(g,null,elapsed,town);
+ return true;
+}
+export function approachHasBakedShip(){return videoFrame;}
 export function paintLuduboApproach(g,t,{city=null}={}){
- const elapsed=t-LUDUBO_APPROACH_START;if(elapsed<0)return;
- const {q,r,x,y,sy,spin}=orbitPose(elapsed),show=ease(elapsed/.59),street=city?.naturalWidth?ease((elapsed-LUDUBO_CITY_REVEAL)/1.50):0;
+ const elapsed=t-LUDUBO_APPROACH_START;videoFrame=false;if(elapsed<0)return;
+ if(orbitalFrame(g,elapsed)||orbitalStill(g,elapsed)){videoFrame=true;return;}
+ if(elapsed>=6.10){paintCityDepth(g,null,elapsed,1);return;}
+ const {q,r,x,y,sy,spin}=orbitPose(elapsed),show=ease(elapsed/.59),street=ease((elapsed-LUDUBO_CITY_REVEAL)/1.50);
  const runIn=ease((elapsed-2.65)/1.86);
  const ax=x-r,ay=y-r*sy;
  // Atmospheric glow and an actual convex limb, not a pan across a flat matte.

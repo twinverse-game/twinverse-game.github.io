@@ -99,6 +99,13 @@ const materials=(B,scene)=>{
  };
  return {solid,texture};
 };
+// Chair topples backward before Ignazio crosses the old seat footprint.
+export function chairFallPose(t){
+ const clamp01=v=>Math.max(0,Math.min(1,v));
+ const u=clamp01((t-5.67)/.55),fall=u*u*(3-2*u);
+ const settle=t<6.22?0:Math.sin(clamp01((t-6.22)/.20)*Math.PI)*.035;
+ return {x:.02-.42*fall,z:1.67+.12*fall,y:0,tilt:1.43*fall-settle};
+}
 export function createApartment(B,scene){
  const root=new B.TransformNode('IgnazioApartment',scene);
  const {solid,texture}=materials(B,scene), {MeshBuilder:MB}=B;
@@ -206,11 +213,16 @@ export function createApartment(B,scene){
  box('DeskDrawerHandle',.97,.612,.449,.16,.035,.035,pale);
  trap(tx,tz,1.68,.82);
  // A modest chair tucked to the far side, leaving the interaction side open.
- const cx=.02,cz=1.47;
- box('ChairSeat',cx,.425,cz,.47,.08,.48,wood);
- for(const x of [-.16,.19])for(const z of [1.31,1.65])box('ChairLeg',x,.196,z,.055,.4,.055,iron);
- box('ChairBack',cx,.757,1.705,.46,.43,.045,wood);
+ const cx=.02,cz=1.47,chair=node('ChairFallPivot',cx,0,1.67);
+ box('ChairSeat',0,.425,cz-1.67,.47,.08,.48,wood,chair);
+ for(const x of [-.16,.19])for(const z of [1.31,1.65])box('ChairLeg',x-cx,.196,z-1.67,.055,.4,.055,iron,chair);
+ box('ChairBack',0,.757,1.705-1.67,.46,.43,.045,wood,chair);
  trap(cx,cz,.48,.50);
+ function setChairFall(t=0){
+  const p=chairFallPose(t);
+  chair.position.set(p.x,p.y,p.z);chair.rotation.x=p.tilt;
+ }
+
  // Typewriter Olivetti Lettera 22: shell, black keys, folded page. No emissive properties.
  const writer=node('OlivettiLettera22',.24,.782,.92);writer.rotation.y=Math.PI-.12;
  const shell=solid('OlivettiShell','#a9aca1',.025), keys=solid('Keys','#292929',.02);
@@ -353,6 +365,6 @@ export function createApartment(B,scene){
  const openDoor=(open)=>{doorHinge.rotation.y=-clamp(typeof open==='number'?open:+!!open,0,1)*1.48;};
  const ceiling=(on)=>white.setEnabled(!!on);
  return {root,spawn:{x:-2.08,z:.88},letter:{x:.24,y:.79,z:.92,mesh:writer,sheet:page,pageTexture},door:opening,
-  bounds:{minX:-4.62,maxX:4.62,minZ:-3.20,maxZ:3.54},solids,setDoor:openDoor,ceiling,lights:[light],
+  bounds:{minX:-4.62,maxX:4.62,minZ:-3.20,maxZ:3.54},solids,setDoor:openDoor,ceiling,setChairFall,chair,lights:[light],
   anchors:{eye:{x:-3.24,y:.92,z:2.55},overview:{x:.15,y:7.05,z:-8.15},target:{x:0,y:.85,z:.9},ceilingTarget:{x:-3.20,y:3.04,z:2.55}}};
 }

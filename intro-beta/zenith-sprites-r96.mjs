@@ -1,3 +1,4 @@
+import {drawLuduboResidentArt,preloadResidents} from './npc-overhead-r130.mjs';
 /** Author-drawn zenith cels; orientation maps to the existing TwinVerse
  * eight-way heading key. Body art is kept intact for every frame. */
 const size=72,frames=8;
@@ -11,7 +12,7 @@ if(typeof Image==='function')for(const [kind] of Object.entries(plans)){
 }
 export function readyZenith(kind){return assets[kind]?.every(x=>x.complete&&x.naturalWidth===72&&x.naturalHeight===72);}
 export async function preloadZenith(){
- await Promise.all(['ignazio','evy'].flatMap(id=>(assets[id]??[]).map(async i=>{try{await i.decode();}catch{}})));
+ await Promise.all([preloadResidents(),...['ignazio','evy'].flatMap(id=>(assets[id]??[]).map(async i=>{try{await i.decode();}catch{}}))]);
 }
 const offsets=[0,-.8,-1.2,-.55,0,.4,.7,.25];
 const pattern=[1,1,2,2,3,3,2,2];
@@ -33,7 +34,8 @@ export function makeZenithAtlas(kind){
  }
  return a;
 }
-export function drawZenithResident(g,kind,x,y,t,f,moving,dx=0,dy=-1){
+export function drawZenithResident(g,kind,x,y,t,f,moving,dx=0,dy=-1,id=0,size=null){
+ if(kind!=='drone'&&drawLuduboResidentArt(g,kind,x,y,t,f,moving,dx,dy,id,size))return true;
  if(!readyZenith(kind)||!['pilot','visitor','drone'].includes(kind))return false;
  const a=kind==='visitor'?42:kind==='drone'?32:39;
  const float=kind==='drone'?Math.sin(t*5)*1.3:0;
