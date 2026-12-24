@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="./twinverse-logo-r58.svg">
 <link rel="manifest" href="./twinverse.webmanifest?v=r127">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r127">
+<link rel="stylesheet" href="./intro.css?v=r134">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -66,7 +66,7 @@
        </header>
        <div class="index-actions">
         <button id="index-back" type="button" hidden>Torna al gioco</button>
-        <button id="startButton" type="button" disabled>Caricamento…</button>
+        <button id="startButton" type="button" disabled data-loading="true" style="--load-progress:0%" aria-label="Caricamento 0%">Caricamento 0%</button>
         <button id="resume-saved" type="button" hidden>Continua la partita salvata</button>
        </div>
        <p id="index-load-info" role="status"></p>
@@ -150,7 +150,17 @@ for(const event of ['gesturestart','gesturechange']) {
 }
 const start=document.getElementById('startButton');
 const note=document.getElementById('index-load-info');
-let ready=false;
+let ready=false,failed=false,graphFinished=false,shown=0;
+const completed=new Map(),moduleAssets=new Set();
+function paintProgress(){
+ if(ready||failed)return;
+ const modulePart=graphFinished?20:Math.min(19,Math.floor(moduleAssets.size*20/128));
+ const progress=Math.min(99,Math.floor(modulePart+[...completed.values()].reduce((a,b)=>a+b,0)));
+ shown=Math.max(shown,progress);start.style.setProperty('--load-progress',shown+'%');start.textContent='Caricamento '+shown+'%';start.setAttribute('aria-label',start.textContent);
+}
+function resources(entries){if(graphFinished)return;for(const entry of entries){try{const u=new URL(entry.name);if(u.origin===location.origin&&/\.(?:mjs|js)$/.test(u.pathname))moduleAssets.add(u.pathname+u.search);}catch{}}paintProgress();}
+let observer;try{resources(performance.getEntriesByType('resource'));observer=new PerformanceObserver(list=>resources(list.getEntries()));observer.observe({type:'resource',buffered:true});}catch{}
+addEventListener('twinverse-boot-progress',event=>{const {key,weight}=event.detail??{};if(key==='module-graph'){graphFinished=true;observer?.disconnect();}else if(typeof key==='string'&&Number.isFinite(weight))completed.set(key,weight);paintProgress();});
 function retry(event){
  event.stopImmediatePropagation();
  const fresh=new URL(location.href);
@@ -158,23 +168,25 @@ function retry(event){
  location.replace(fresh);
 }
 function blocked(error){
- if(ready)return;
- clearTimeout(timer);
+ if(ready||failed)return;
+ failed=true;observer?.disconnect();clearTimeout(timer);
  console.error('Avvio TwinVerse:',error);
- start.disabled=false;
+ start.disabled=false;start.removeAttribute('data-loading');start.removeAttribute('aria-label');
  start.textContent='Riprova il caricamento';
  note.textContent='Il gioco non è riuscito a caricarsi. Tocca per riprovare.';
  start.addEventListener('click',retry,true);
 }
-const timer=setTimeout(()=>blocked('Tempo di avvio scaduto'),60000);
+let timer=setTimeout(()=>blocked('Tempo di avvio scaduto'),90000);
+addEventListener('twinverse-boot-progress',()=>{if(!ready&&!failed){clearTimeout(timer);timer=setTimeout(()=>blocked('Tempo di avvio scaduto'),90000);}});
 addEventListener('twinverse-ready',()=>{
- ready=true;
+ ready=true;observer?.disconnect();start.style.setProperty('--load-progress','100%');start.textContent='Caricamento 100%';start.setAttribute('aria-label',start.textContent);start.disabled=true;
+ setTimeout(()=>{start.removeAttribute('data-loading');start.removeAttribute('aria-label');start.textContent='Inizia';start.disabled=false;},180);
  clearTimeout(timer);
  start.removeEventListener('click',retry,true);
  note.textContent='';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r132').catch(blocked);
+import('./intro.mjs?v=r134').catch(blocked);
 </script>
 </body>
 </html>

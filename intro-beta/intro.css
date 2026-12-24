@@ -430,3 +430,6 @@ body[data-intro-state=night] #view{visibility:hidden}
 .hotspot:is(.floor-action,.vehicle-action) b{background:transparent;color:#fff2ba;padding:0;font:900 11px/1 ui-monospace,monospace;text-shadow:-1px 0 #211817,1px 0 #211817,0 -1px #211817,0 1px #211817}
 .hotspot.own-car-beacon{width:8px;height:8px;background:#fad114;transform:translate(-50%,-50%) rotate(45deg);border:1px solid #634a00;box-shadow:0 0 7px #fad1148c}
 #game-window:has(> #hint:not([hidden])) > #caption{bottom:59px}
+
+/* R134: the same index button is a genuine boot-progress bar, then the original Inizia button. */
+#index-contents #startButton[data-loading="true"]{opacity:1;cursor:progress;background:linear-gradient(to right,#4b2943 0%,#4b2943 var(--load-progress,0%),#a99a9d var(--load-progress,0%),#a99a9d 100%);border-color:#765b69;color:#fff4ea;text-shadow:0 1px 2px #382837;transition:background .16s linear}

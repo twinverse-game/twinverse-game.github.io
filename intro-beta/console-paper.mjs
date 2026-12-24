@@ -12,7 +12,7 @@ export function mapping(phase,aLabel,driveMode='direction',armed=false){
  if(phase==='evy-boarding')return [row('Croce','Raggiungi la navicella'),row('A','Raccogli il frammento o sali a bordo · E / Spazio')];
  if(phase==='evy-retry'||phase==='evy-safe')return [row('A',aLabel+' · E / Spazio')];
  if(phase==='street')return [row('Croce','Muoviti · frecce o WASD'),row('A',aLabel==='Pugno'?'Pugno · E / Spazio':aLabel==='Spara'?'Sparo · E / Spazio':aLabel+' · E / Spazio'),row('B','Provoca a voce · X'),row('A+B','Sgambetto vicino a un passante · E + X oppure G')];
- if(phase==='drive'&&driveMode==='direction')return [row('Croce / frecce','Guida verso la direzione indicata. Rilascia per rallentare.'),row('A / E','Scendi solo da fermo'),row('B / X',armed?'Spara':'Frena rapidamente')];
+ if(phase==='drive'&&driveMode==='direction')return [row('Croce / frecce','Guida verso la direzione indicata. Più il dito è lontano dal centro, più acceleri; rilascia per fermarti.'),row('A / E','Scendi solo da fermo'),row('B / X',armed?'Spara':'Frena rapidamente')];
  if(phase==='drive')return [row('← / →','Sterza'),row('↓','Frena; da fermo rilascia e ripremi per la retro'),row('↑','Scendi da fermo · ↑ / E'),row('A','Accelera · Spazio'),row('B / X',armed?'Spara':'Frena rapidamente')];
  if(phase==='cafe'||phase==='brawl')return [row('Croce','Muoviti e cambia corsia'),row('A',aLabel==='Pugno'?'Pugno · E':aLabel+' · E'),row('B','Calcio · X'),row('A + B','Sgambetto · E + X oppure G')];
  if(phase==='room'||phase==='office')return [row('Croce','Muoviti · frecce o WASD'),row('A',(aLabel||'Interagisci')+' · E / Spazio'),row('B','Pausa · P / Esc')];

@@ -1,3 +1,7 @@
+import {PARKING_STALLS,PARKING_AUDIT} from './fonteviva-parking-r134.mjs';
+import {vehicleFootprint,footprintContact,obstacleFootprint} from './driving.mjs?v=r15';
+import {LAYOUT} from './fonteviva-layout-r134.mjs';
+import {ACCESS} from './fonteviva-access-r133.mjs';
 import {FONTEVIVA as geo} from './fonteviva-map-r130.mjs';
 import {HOME,AURORA,OFFICE,ALLEY,STORY_TRAFFIC_LOOPS} from './fonte-viva-story-r132.mjs';
 /** Fonteviva: approved diorama topology, 1 unit=1m, native streamed Babylon mesh.
@@ -59,7 +63,7 @@ function nearestOn(a,b,p){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?clip
 function splitSegment(a,b){const l=dist(a,b),n=Math.max(1,Math.ceil(l/18)),out=[];for(let i=0;i<n;i++)out.push([[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n],[a[0]+(b[0]-a[0])*(i+1)/n,a[1]+(b[1]-a[1])*(i+1)/n]]);return out;}
 function outsideSegments(a,b){return [[a,b]];}
 const sourceBuildings=geo.buildings.map(([id,name,kind,h,roof,p])=>({id,name,kind,h,roof,p:ring(p),b:boxOf(p)}));
-const sourceAreas=geo.areas.map(([k,name,p,holes])=>({k,name,p,holes,b:boxOf(p)}));
+const sourceAreas=geo.areas.map(([k,name,p,holes],i)=>({k,name,p,holes,b:boxOf(p),i}));
 const roads=[];
 for(const [id,name,k,w,p,lit,bridge,service] of geo.roads)for(let i=1;i<p.length;i++){
  for(const [a,b] of outsideSegments(p[i-1],p[i]))for(const [c,d] of splitSegment(a,b)){
@@ -115,7 +119,111 @@ for(const o of drawPoiIndex.query(geo.bounds)){
  if(r&&!(o.k==='street_lamp'&&buildingsAt(o.p)))mappedProps.push({...around(o.p,r),label:o.name||o.k,id:o.id,kind:o.k==='tree'?'tree':o.k==='street_lamp'?'lamp':o.k==='waste_basket'?'bin':'object'});
 }
 const mappedPropIndex=gridIndex(24,mappedProps);
+// Preserve the actual public street network and story doors. Real OSM gates and
+// private barriers were omitted from R132, so the city looked open everywhere.
+const parkingAreas=ACCESS.parking.filter(([, ,access,type])=>!['private','no','permit'].includes(access)&&!['underground','multi-storey','rooftop','garage_boxes'].includes(type)).map(([id,name,access,type,p,holes])=>({id,name,access,type,p,holes,b:boxOf(p)}));
+const parkingIndex=gridIndex(32,parkingAreas,o=>o.b);
+const inArea=(p,a)=>inside(p,a.p)&&!(a.holes??[]).some(h=>inside(p,h));
+const protection=[... [HOME,AURORA,OFFICE].flatMap(o=>[[o.x,o.z],[o.door.x,o.door.z],[o.park.x,o.park.z]]),geo.rescueBase];
+const privateLand=new Set(['garden','industrial','farmyard','allotments','cemetery','orchard','farmland']);
+const privateAreas=sourceAreas.filter(a=>privateLand.has(a.k));
+const privateIndex=gridIndex(64,privateAreas,a=>a.b);
+const publicParkIndex=gridIndex(32,sourceAreas.filter(a=>['park','recreation_ground','village_green','playground'].includes(a.k)),a=>a.b);
+const protectedPoint=(p,r=0)=>protection.some(q=>dist(p,q)<4+r)||pointIn(p[0],p[1],ALLEY,2+r);
+function roadClearance(p,margin=0,gate=false){return roadIndex.query(around(p,12+margin)).every(r=>{
+ if(gate&&r.service==='driveway')return true;
+ return dist(p,nearestOn(r.a,r.b,p))>=r.w/2+margin;
+});}
+const barriers=[],barrierIndex=gridIndex(24,[],o=>o.bb);
+function addBarrier(a,b,k,id,natural=false){
+ // Short collision pieces follow real diagonal walls, while openings remain at
+ // every mapped road/path or parking access. No enclosing story area.
+ const l=dist(a,b);if(l<.18)return;const n=Math.ceil(l/(Math.min(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))/l<.12?3.5:1.55));
+ for(let i=0;i<n;i++){
+  const u=[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n],v=[a[0]+(b[0]-a[0])*(i+1)/n,a[1]+(b[1]-a[1])*(i+1)/n],p=midpoint(u,v);
+  const margin=natural?1.40:.55;
+  if(protectedPoint(p,.75)||!roadClearance(p,margin,k==='gate')||parkingIndex.query(around(p,.45)).some(o=>inArea(p,o)))continue;
+  if(buildingsAt(p)||natural&&barrierIndex.query(around(p,.5)).some(o=>dist(p,nearestOn(o.a,o.b,p))<.55))continue;
+  registerBarrier(u,v,k,id+':'+i);
+ }
+}
+function registerBarrier(a,b,k,id){
+ const p=midpoint(a,b);
+ // Keep actual public green spaces open, including mapped park entrances.
+ if(publicParkIndex.query(around(p,.85)).some(o=>inArea(p,o)||o.p.some((q,i)=>dist(p,nearestOn(q,o.p[(i+1)%o.p.length],p))<.8)))return;
+ const thickness=k==='hedge'?.28:k==='fence'||k==='gate'?.16:.23;
+ const bb=boxOf([a,b]);bb.minX-=thickness;bb.maxX+=thickness;bb.minZ-=thickness;bb.maxZ+=thickness;
+ const o={a,b,k,id,bb};barriers.push(o);barrierIndex.add(o);
+ mappedSolids.push({...bb,id:o.id,label:k==='gate'?'Cancello chiuso':k==='fence'?'Recinzione':'Muro',kind:'wall'});
+}
+const BARRIER_KINDS=['fence','wall','hedge','retaining_wall','city_wall','gate','chain','guard_rail'];
+if(LAYOUT){
+ const data=Uint8Array.from(atob(LAYOUT.barriers),c=>c.charCodeAt(0)),v=new DataView(data.buffer);
+ for(let i=0;i<data.length;i+=13){const ax=v.getInt32(i,true),az=v.getInt32(i+4,true);registerBarrier([ax/100,az/100],[(ax+v.getInt16(i+8,true))/100,(az+v.getInt16(i+10,true))/100],BARRIER_KINDS[v.getUint8(i+12)],'boundary-'+i/13);}
+}else{
+for(const [id,k,points] of ACCESS.lines)for(let i=1;i<points.length;i++)addBarrier(points[i-1],points[i],k,id+':'+i);
+for(const [id,k,p] of ACCESS.gates){
+ if(k==='bollard'||k==='jersey_barrier')continue;
+ const r=nearestRoad(p,25);if(!r||protectedPoint(p,1))continue;
+ const driveways=roadIndex.query(around(p,4)).filter(q=>q.service==='driveway').sort((a,b)=>dist(p,nearestOn(a.a,a.b,p))-dist(p,nearestOn(b.a,b.b,p)));const access=driveways[0];
+ // A property gate is crosswise to the driveway, not across the public street.
+ const q=access??r.o,dx=q.b[0]-q.a[0],dz=q.b[1]-q.a[1],l=Math.hypot(dx,dz),w=1.45,ux=access?-dz/l:dx/l,uz=access?dx/l:dz/l;
+ addBarrier([p[0]-ux*w,p[1]-uz*w],[p[0]+ux*w,p[1]+uz*w],'gate',id);
+}
+// Close mapped private parcel edges where no original boundary was mapped;
+// public parks, paths and road/parking entrances stay permeable.
+for(const a of privateAreas)for(let i=0;i<a.p.length;i++)addBarrier(a.p[i],a.p[(i+1)%a.p.length],a.k==='garden'?'fence':'wall','parcel-'+a.i+':'+i,true);
+}
+// Water is scenery, not traversable ground. Low visible masonry borders follow
+// actual fontanili, mapped ponds and canals, leaving genuine bridges open.
+const WATERWAYS=new Set(['stream','river','canal','ditch','drain']);
+const waterWidth=k=>k==='river'?5:k==='canal'?3:k==='stream'?1.9:1.15;
+const waterWalls=[],waterWallIndex=gridIndex(CELL,[],o=>o.bb),waterPaintIndex=gridIndex(CELL,[],o=>o.bb);
+function bridgeAt(p,a=null,b=null){
+ return roadIndex.query(around(p,10)).some(r=>{if(!DRIVE.has(r.k)&&!r.bridge)return false;const d=dist(p,nearestOn(r.a,r.b,p));if(d>r.w/2+.55)return false;if(r.bridge)return true;if(!a||!b)return false;const l=dist(a,b),m=dist(r.a,r.b);return l>.05&&m>.05&&Math.abs((b[0]-a[0])*(r.b[1]-r.a[1])-(b[1]-a[1])*(r.b[0]-r.a[0]))/(l*m)>.52;});
+}
+function nearUrbanWater(p){return publicParkIndex.query(around(p,12)).length>0||roadIndex.query(around(p,19)).some(r=>DRIVE.has(r.k)&&r.k!=='track'&&r.service!=='driveway'&&dist(p,nearestOn(r.a,r.b,p))<19);}
+function coveredDitch(p,k){return ['ditch','drain'].includes(k)&&roadIndex.query(around(p,9)).some(r=>DRIVE.has(r.k)&&dist(p,nearestOn(r.a,r.b,p))<r.w/2+.7);}
+function waterWall(a,b,id,physical=true){const bb=boxOf([a,b]);bb.minX-=.16;bb.maxX+=.16;bb.minZ-=.16;bb.maxZ+=.16;const o={a,b,bb,id};waterWalls.push(o);waterWallIndex.add(o);if(physical)mappedSolids.push({...bb,id,kind:'wall',label:'Muretto del fontanile'});}
+for(const o of mappedPOIs.filter(q=>q.k==='spring')){
+ const p=Array.from({length:24},(_,i)=>[o.p[0]+1.99*Math.cos(i*2*Math.PI/24),o.p[1]+1.99*Math.sin(i*2*Math.PI/24)]);
+ const source={id:'water-spring-'+o.id,name:'Acqua del fontanile',p,b:boxOf(p)};mappedSolids.push(...collisionStrips(source).map(v=>({...v,kind:'wall'})));
+ // The physical spring rim is drawn by furniture(), at the same radius.
+}
+for(const a of sourceAreas.filter(o=>o.k==='water'||o.k==='basin')){
+ // Decompose water as tight colliders; the bridge crossing remains legal.
+ for(const q of collisionStrips({id:'water-area-'+a.i,name:'Acqua',p:a.p,b:a.b})){if(!bridgeAt(center(q)))mappedSolids.push({...q,kind:'wall'});}
+ const p=ring(a.p);for(let i=0;i<p.length;i++){const u=p[i],v=p[(i+1)%p.length],l=dist(u,v),n=Math.max(1,Math.ceil(l/1.35));for(let j=0;j<n;j++){const x=[u[0]+(v[0]-u[0])*j/n,u[1]+(v[1]-u[1])*j/n],z=[u[0]+(v[0]-u[0])*(j+1)/n,u[1]+(v[1]-u[1])*(j+1)/n];if(!bridgeAt(midpoint(x,z),x,z))waterWall(x,z,'water-edge-'+a.i+'-'+i+'-'+j);}}
+}
+for(const o of lineSegments.filter(o=>WATERWAYS.has(o.k))){const l=dist(o.a,o.b);if(l<.10)continue;const n=Math.max(1,Math.ceil(l/(Math.min(Math.abs(o.b[0]-o.a[0]),Math.abs(o.b[1]-o.a[1]))/l<.12?3.5:2.0))),r=waterWidth(o.k)/2,dx=(o.b[0]-o.a[0])/l,dz=(o.b[1]-o.a[1])/l;
+ for(let i=0;i<n;i++){const a=[o.a[0]+dx*l*i/n,o.a[1]+dz*l*i/n],b=[o.a[0]+dx*l*(i+1)/n,o.a[1]+dz*l*(i+1)/n],mid=midpoint(a,b);if(bridgeAt(mid,a,b)||[a,mid,b].some(p=>coveredDitch(p,o.k)))continue;const paintBB=boxOf([a,b]);paintBB.minX-=r+.3;paintBB.maxX+=r+.3;paintBB.minZ-=r+.3;paintBB.maxZ+=r+.3;waterPaintIndex.add({a,b,k:o.k,bb:paintBB});const bb=boxOf([a,b]);bb.minX-=Math.abs(dz)*r+.16;bb.maxX+=Math.abs(dz)*r+.16;bb.minZ-=Math.abs(dx)*r+.16;bb.maxZ+=Math.abs(dx)*r+.16;mappedSolids.push({...bb,id:'watercourse-'+mid.join(','),label:'Acqua',kind:'wall'});
+  if(nearUrbanWater(mid))for(const sign of [-1,1]){const u=[a[0]-dz*r*sign,a[1]+dx*r*sign],v=[b[0]-dz*r*sign,b[1]+dx*r*sign];waterWall(u,v,'watercourse-wall-'+mid.join(',')+':'+sign,false);}
+ }
+}
+function drawWaterWall(d,o){d.strip(o.a,o.b,.32,.43,col('#87897d'));d.face(o.a,o.b,0,.43,col('#676b62'));d.face(o.b,o.a,0,.43,col('#676b62'));}
+// Green public spaces remain walkable, but a vehicle cannot drive across the
+// grass. Existing street/parking approaches stay open; low kerbs and bollards
+// communicate the distinction visually, rather than invisible blanket walls.
+const parkKerbs=[],kerbIndex=gridIndex(CELL,[],o=>o.bb),vehicleOnly=[];
+const parkAreaKinds=new Set(['park','recreation_ground','village_green','playground']);
+for(const o of sourceAreas.filter(a=>parkAreaKinds.has(a.k))){const p=ring(o.p);for(let i=0;i<p.length;i++){const u=p[i],v=p[(i+1)%p.length],l=dist(u,v),n=Math.max(1,Math.ceil(l/1.4));if(l<.1)continue;
+ for(let j=0;j<n;j++){const a=[u[0]+(v[0]-u[0])*j/n,u[1]+(v[1]-u[1])*j/n],b=[u[0]+(v[0]-u[0])*(j+1)/n,u[1]+(v[1]-u[1])*(j+1)/n],mid=midpoint(a,b);if(protectedPoint(mid,.5)||parkingIndex.query(around(mid,.6)).some(q=>inArea(mid,q))||roadIndex.query(around(mid,9)).some(r=>DRIVE.has(r.k)&&dist(mid,nearestOn(r.a,r.b,mid))<r.w/2+.75))continue;
+  const bb=boxOf([a,b]);bb.minX-=.14;bb.maxX+=.14;bb.minZ-=.14;bb.maxZ+=.14;const path=roadIndex.query(around(mid,4)).some(r=>!DRIVE.has(r.k)&&dist(mid,nearestOn(r.a,r.b,mid))<r.w/2+.3),k={a,b,bb,path};parkKerbs.push(k);kerbIndex.add(k);vehicleOnly.push({...bb,kind:'wall',label:path?'Dissuasore':'Bordo area verde',id:'park-kerb-'+o.i+'-'+i+'-'+j});
+ }
+}}
+const mappedBollards=[];for(const [id,k,p] of ACCESS.gates){if(k!=='bollard'||protectedPoint(p,.35)||buildingsAt(p))continue;const q={id,p,b:around(p,.25)};mappedBollards.push(q);const prop={...q.b,id,kind:'object',label:'Dissuasore'};mappedProps.push(prop);mappedPropIndex.add(prop);}
+const bollardIndex=gridIndex(CELL,mappedBollards,o=>o.b);
+function drawParkKerb(d,o){if(o.path){const p=midpoint(o.a,o.b);d.cube(p[0],.37,p[1],.17,.74,.17,col('#777c78'));return;}d.strip(o.a,o.b,.28,.20,col('#8e9082'));d.face(o.a,o.b,0,.20,col('#77796b'));d.face(o.b,o.a,0,.20,col('#77796b'));}
 const mappedSolidIndex=gridIndex(24,mappedSolids);
+function drawBarrier(d,o){
+ const {a,b,k}=o,h=k==='hedge'?1.03:k==='wall'||k==='city_wall'||k==='retaining_wall'?1.32:1.55,w=k==='hedge'?.50:k==='wall'||k==='city_wall'||k==='retaining_wall'?.38:.22;
+ const l=dist(a,b),dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l,ox=-dz*w/2,oz=dx*w/2;
+ const c=col(k==='hedge'?'#56654c':k==='gate'?'#454e50':k==='fence'?'#59605a':'#77786d');
+ d.quad([a[0]-ox,h,a[1]-oz],[b[0]-ox,h,b[1]-oz],[b[0]+ox,h,b[1]+oz],[a[0]+ox,h,a[1]+oz],c);
+ d.face([a[0]-ox,a[1]-oz],[b[0]-ox,b[1]-oz],k==='fence'||k==='gate'?h-.10:0,h,c);d.face([b[0]+ox,b[1]+oz],[a[0]+ox,a[1]+oz],k==='fence'||k==='gate'?h-.10:0,h,c);
+ if(k==='fence'||k==='gate'){d.strip(a,b,w+.03,.22,col('#96958a'));const n=Math.max(1,Math.ceil(l/.42));for(let i=0;i<n;i++){const t=i/n;d.cube(a[0]+(b[0]-a[0])*t,h/2,a[1]+(b[1]-a[1])*t,.10,h,.10,c);}}
+}
+
 const landColors={grass:palettes.grass,meadow:'#7f8571',forest:palettes.forest,wood:palettes.forest,park:palettes.green,garden:'#7b826d',pitch:'#6c7864',playground:'#948776',water:palettes.water,parking:palettes.parking,industrial:palettes.industrial,commercial:palettes.retail,residential:'#89877c',retail:palettes.retail,orchard:'#7b816a',farmyard:'#827b6b',recreation_ground:'#71806b',village_green:'#77816b',grassland:'#777f6a',scrub:'#727c66',allotments:'#807b65',cemetery:'#828477',basin:palettes.water,farmland:'#84826e'};
 const bboxOfChunk=(x,z)=>({minX:x*CELL,maxX:(x+1)*CELL,minZ:z*CELL,maxZ:(z+1)*CELL});
 class MeshData{
@@ -180,26 +288,47 @@ function storyDoor(mesh,o){
 }
 function midpoint(p,q){return [(p[0]+q[0])/2,(p[1]+q[1])/2]}
 function owned(x,z,p){return Math.floor(p[0]/CELL)===x&&Math.floor(p[1]/CELL)===z;}
-function drawRoad(d,r){
- const drive=DRIVE.has(r.k);if(drive){d.strip(r.a,r.b,r.w,.025,col(palettes.asphalt));}else d.strip(r.a,r.b,r.w,.018,col(palettes.pave));
- const l=dist(r.a,r.b);if(drive&&r.w>=5.6&&l>1){for(let t=1;t<l-.75;t+=3.8){const k=t/l,u=Math.min(1,(t+1.6)/l);const q=[r.a[0]+(r.b[0]-r.a[0])*k,r.a[1]+(r.b[1]-r.a[1])*k],p=[r.a[0]+(r.b[0]-r.a[0])*u,r.a[1]+(r.b[1]-r.a[1])*u];d.strip(q,p,.073,.035,col(palettes.paint));}}
+// A single opaque texture per 64m ground tile. All land, asphalt, water and
+// paint are composed *before* upload to the GPU: exactly one physical surface,
+// no stacked transparent color projections or coplanar pavement triangles.
+function groundTile(B,scene,holder,b,key){
+ const size=512,scale=size/CELL,texture=new B.DynamicTexture('Fonteviva suolo unico '+key,{width:size,height:size},scene,true,B.Texture.TRILINEAR_SAMPLINGMODE),c=texture.getContext();
+ c.save();c.setTransform(scale,0,0,-scale,-b.minX*scale,b.maxZ*scale);c.globalAlpha=1;c.globalCompositeOperation='source-over';
+ const rect=(x,z,w,d,color)=>{c.fillStyle=color;c.fillRect(x-w/2,z-d/2,w,d);};
+ const disc=(p,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(p[0],p[1],r,0,Math.PI*2);c.fill();};
+ const stroke=(a,z,w,color,cap='butt')=>{c.strokeStyle=color;c.lineWidth=w;c.lineCap=cap;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(z[0],z[1]);c.stroke();};
+ const polygon=(a,color)=>{c.fillStyle=color;c.beginPath();for(const ring of [a.p,...(a.holes??[])]){if(!ring.length)continue;c.moveTo(...ring[0]);for(let i=1;i<ring.length;i++)c.lineTo(...ring[i]);c.closePath();}c.fill('evenodd');};
+ rect((b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2,CELL,CELL,palettes.ground);
+ const priority={residential:1,farmland:1,industrial:1,retail:1,commercial:1,farmyard:1,forest:2,wood:2,grass:2,meadow:2,park:3,garden:3,parking:4,water:5,basin:5,pitch:4,playground:4};
+ const areas=areaIndex.query(b).sort((a,z)=>(priority[a.k]??2)-(priority[z.k]??2)||a.i-z.i);
+ for(const a of areas)polygon(a,landColors[a.k]??palettes.ground);
+ const wide={minX:b.minX-9,maxX:b.maxX+9,minZ:b.minZ-9,maxZ:b.maxZ+9};
+ for(const o of waterPaintIndex.query(wide)){const w=waterWidth(o.k);stroke(o.a,o.b,w+.45,'#606f65','round');stroke(o.a,o.b,w,palettes.water,'round');}
+ for(const o of lineIndex.query(wide)){
+  if(['rail','light_rail','disused'].includes(o.k)){stroke(o.a,o.b,3,'#746f62','round');stroke(o.a,o.b,1.4,'#444746','round');}
+  else if(o.k==='hedge'||o.k==='tree_row')stroke(o.a,o.b,.72,'#627155','round');
+ }
+ const roadsHere=roadIndex.query(wide);
+ for(const q of roadsHere)if(DRIVE.has(q.k))stroke(q.a,q.b,q.w+2.35,palettes.paveEdge,'round');
+ for(const q of roadsHere)if(DRIVE.has(q.k))stroke(q.a,q.b,q.w+1.8,palettes.pave,'round');
+ for(const q of roadsHere)if(!DRIVE.has(q.k))stroke(q.a,q.b,q.w,palettes.pave,'round');
+ for(const q of roadsHere)if(DRIVE.has(q.k))stroke(q.a,q.b,q.w,palettes.asphalt,'round');
+ // Paint marks into the same opaque pixel buffer, never on a second plane.
+ for(const q of roadsHere){if(!DRIVE.has(q.k)||q.w<5.6)continue;const l=dist(q.a,q.b);for(let t=1;t<l-.75;t+=3.8){const k=t/l,u=Math.min(1,(t+1.6)/l),a=[q.a[0]+(q.b[0]-q.a[0])*k,q.a[1]+(q.b[1]-q.a[1])*k],z=[q.a[0]+(q.b[0]-q.a[0])*u,q.a[1]+(q.b[1]-q.a[1])*u];stroke(a,z,.09,palettes.paint);}}
+ for(const o of drawPoiIndex.query(wide)){
+  const [x,z]=o.p;if(o.k==='spring'){disc(o.p,2.2,'#73816b');disc(o.p,1.85,palettes.water);}
+  if(o.k==='crossing'){const q=nearestRoad(o.p,13);if(!q||q.d>4)continue;const l=dist(q.o.a,q.o.b),dx=(q.o.b[0]-q.o.a[0])/l,dz=(q.o.b[1]-q.o.a[1])/l;for(let i=-Math.floor(q.o.w*.66);i<=Math.floor(q.o.w*.66);i++){const p=[x-dz*i*.7,z+dx*i*.7];stroke([p[0]-dx*.48,p[1]-dz*.48],[p[0]+dx*.48,p[1]+dz*.48],.33,palettes.paint);}}
+ }
+ for(const o of stallIndex.query(wide)){const {p,along,side}=o,at=(u,v)=>[p[0]+along[0]*u+side[0]*v,p[1]+along[1]*u+side[1]*v];const hl=o.halfLength,hw=o.halfWidth;for(const v of [-hw,hw])stroke(at(-hl,v),at(hl,v),.10,palettes.paint);if(o.mode==='parallel'){stroke(at(-hl,-hw),at(-hl,hw),.10,palettes.paint);stroke(at(hl,-hw),at(hl,hw),.10,palettes.paint);}else stroke(at(-hl,-hw),at(-hl,hw),.10,palettes.paint);}
+ if(pointIn(geo.rescueBase[0],geo.rescueBase[1],wide)){const p=geo.rescueBase;rect(p[0],p[1],7,5,'#5b605e');rect(p[0],p[1],.38,1.7,'#b4c6bc');rect(p[0],p[1],1.7,.38,'#b4c6bc');}
+ c.restore();texture.update();texture.hasAlpha=false;texture.wrapU=texture.wrapV=B.Texture.CLAMP_ADDRESSMODE;texture.anisotropicFilteringLevel=4;
+ const mat=makeMat(B,scene,'Fonteviva suolo opaco '+key,0);mat.disableLighting=true;mat.emissiveColor=B.Color3.White();mat.diffuseTexture=texture;mat.diffuseColor=B.Color3.White();mat.specularColor=B.Color3.Black();
+ const mesh=new B.Mesh('Fonteviva unico piano '+key,scene),v=new B.VertexData(),normals=[];v.positions=[b.minX,0,b.minZ,b.maxX,0,b.minZ,b.maxX,0,b.maxZ,b.minX,0,b.maxZ];v.indices=[0,1,2,0,2,3];v.uvs=[0,0,1,0,1,1,0,1];B.VertexData.ComputeNormals(v.positions,v.indices,normals);v.normals=normals;v.applyToMesh(mesh);mesh.parent=holder;mesh.material=mat;mesh.isPickable=false;mesh.freezeWorldMatrix();holder.metadata={...holder.metadata,groundMat:mat};
 }
-function furniture(d,lamp,glow,o){
+function furniture(d,lamp,o){
  const [x,z]=o.p,h=hash(o.id);
  if(o.k==='street_lamp'){
   d.cube(x,1.41,z,.13,2.8,.13,col('#4b5150'));d.cube(x+.24,2.76,z,.50,.08,.095,col('#4e5554'));lamp.cube(x+.49,2.70,z,.33,.13,.21,col('#fffdf0'));
-  // Single soft ground light, with exact clearance from roads/paint. No
-  // overlapping coplanar disks; the transparent cone remains separate.
-  const cx=x+.49,R=2.65,y=.135,N=24,white=a=>[1,1,.95,a];
-  for(let i=0;i<N;i++){
-   const a=i*Math.PI*2/N,b=(i+1)*Math.PI*2/N;
-   const p=(angle,r,h)=>[cx+Math.cos(angle)*r,h,z+Math.sin(angle)*r];
-   const tri=(u,v,w,au,av,aw)=>{glow.t.push(glow.vertex(...u,white(au)),glow.vertex(...v,white(av)),glow.vertex(...w,white(aw)));};
-   tri([cx,y,z],p(a,R*.50,y),p(b,R*.50,y),.16,.085,.085);
-   tri(p(a,R*.50,y),p(a,R,y),p(b,R,y),.085,0,0);
-   tri(p(a,R*.50,y),p(b,R,y),p(b,R*.50,y),.085,0,.085);
-   tri([cx,2.60,z],p(a,R,.18),p(b,R,.18),.022,0,0);
-  }
  }else if(o.k==='tree'){
   d.cube(x,.75,z,.16,1.5,.16,col('#645647'));const r=.65+(h%8)*.10;
   d.disc([x,z],r,1.9,col('#52634f'),9);d.disc([x-.17,z+.20],r*.72,2.02,col('#697b60'),10);d.disc([x+.30,z-.23],r*.62,1.96,col('#5b6d54'),8);
@@ -207,12 +336,12 @@ function furniture(d,lamp,glow,o){
  else if(o.k==='waste_basket'){d.cube(x,.42,z,.46,.84,.42,col('#505a57'));d.rect(x,z,.51,.47,.86,col('#72756b'));}
  else if(o.k==='bus_stop'){d.cube(x,.9,z,.10,1.8,.1,col('#777c78'));d.cube(x,1.85,z,.37,.31,.16,col('#a7ae9a'));}
  else if(o.k==='spring'){
-  d.disc([x,z],2.20,.033,col('#73816b'),18);d.disc([x,z],1.85,.042,col('#495e62'),18);d.disc([x-.18,z+.14],1.43,.049,col('#59737b'),14);
-  for(let i=0;i<3;i++){const a=i*.7+h*.01;d.strip([x+Math.cos(a)*.32,z+Math.sin(a)*.32],[x+Math.cos(a)*1.23,z+Math.sin(a)*1.23],.055,.052,col('#809594'));}
+  // Low masonry rim: visible and physically impassable; the water is part of the ground atlas.
+  const N=20,R=1.98;for(let i=0;i<N;i++){const a=i*2*Math.PI/N,b=(i+1)*2*Math.PI/N;const u=[x+R*Math.cos(a),z+R*Math.sin(a)],v=[x+R*Math.cos(b),z+R*Math.sin(b)];d.strip(u,v,.30,.42,col('#85867a'));d.face(u,v,0,.42,col('#6b6e63'));}
  }
  else if(o.k==='fuel'){
   if(!buildingsAt(o.p)){d.cube(x,2.4,z,6.2,.19,4.0,col('#838178'));for(const [dx,dz] of [[-2.5,-1.3],[2.5,-1.3],[-2.5,1.3],[2.5,1.3]])d.cube(x+dx,1.22,z+dz,.17,2.44,.17,col('#535552'));for(const dx of [-1.4,1.4])d.cube(x+dx,.65,z,.5,1.3,.57,col('#a49d83'));}
- }else if(o.k==='crossing'){const q=nearestRoad(o.p,13);if(!q||q.d>4)return;const l=dist(q.o.a,q.o.b),dx=(q.o.b[0]-q.o.a[0])/l,dz=(q.o.b[1]-q.o.a[1])/l;for(let i=-Math.floor(q.o.w*.66);i<=Math.floor(q.o.w*.66);i++){const p=[x-dz*i*.7,z+dx*i*.7];d.strip([p[0]-dx*.48,p[1]-dz*.48],[p[0]+dx*.48,p[1]+dz*.48],.33,.047,col(palettes.paint));}}
+ }
 }
 const routeCandidates=[];
 for(const r of roads){
@@ -220,8 +349,8 @@ for(const r of roads){
  const l=dist(r.a,r.b),dx=(r.b[0]-r.a[0])/l,dz=(r.b[1]-r.a[1])/l,offset=DRIVE.has(r.k)?r.w/2+.45:0;
  for(const side of (offset?[-1,1]:[0])){
   const a=[r.a[0]+dx*.7-dz*offset*side,r.a[1]+dz*.7+dx*offset*side],b=[r.b[0]-dx*.7-dz*offset*side,r.b[1]-dz*.7+dx*offset*side];
-  if(inCore(a,1)||inCore(b,1)||buildingsAt(a)||buildingsAt(b)||buildingsAt(midpoint(a,b)))continue;
-  const mid=midpoint(a,b);let okay=true;for(const t of [.22,.42,.62,.82]){const p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];if(buildingsAt(p)||mappedPropIndex.query(around(p,.20)).length){okay=false;break;}}
+  if(inCore(a,1)||inCore(b,1)||buildingsAt(a)||buildingsAt(b)||buildingsAt(midpoint(a,b))||[a,b,midpoint(a,b)].some(p=>mappedSolidIndex.query(around(p,.18)).length))continue;
+  const mid=midpoint(a,b);let okay=true;for(const t of [.22,.42,.62,.82]){const p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];if(buildingsAt(p)||mappedSolidIndex.query(around(p,.18)).length||mappedPropIndex.query(around(p,.20)).length){okay=false;break;}}
   if(!okay)continue;
   const k=r.id+':'+a.map(n=>n.toFixed(1)).join(',');
   routeCandidates.push({key:k,a:{x:a[0],z:a[1]},b:{x:b[0],z:b[1]},offset:.2+(hash(k)%61)/100,speed:1.04+(hash(k)%33)/100,variant:hash(k)%12,mid,bbox:boxOf([a,b])});
@@ -240,99 +369,98 @@ function makeMat(B,scene,name,em=.2,alpha=false){
 }
 function tileLabels(B,scene,holder,items){
  if(!items.length)return;
- const rows=items.length,H=Math.min(1024,Math.max(64,2**Math.ceil(Math.log2(rows*48)))),W=512,t=new B.DynamicTexture('Toponimi '+holder.name,{width:W,height:H},scene,false,B.Texture.NEAREST_SAMPLINGMODE),c=t.getContext();
+ const rows=items.length,H=Math.min(1024,Math.max(64,2**Math.ceil(Math.log2(rows*48)))),W=512,t=new B.DynamicTexture('Toponimi '+holder.name,{width:W,height:H},scene,true,B.Texture.TRILINEAR_SAMPLINGMODE),c=t.getContext();
  t.hasAlpha=true;c.clearRect(0,0,W,H);const m=makeMat(B,scene,'Toponimi '+holder.name,.55,true);m.diffuseTexture=t;m.useAlphaFromDiffuseTexture=true;m.emissiveTexture=t;m.alpha=1;const positions=[],uvs=[],colors=[],indices=[];
  for(const [i,o] of items.entries()){
   const y=i*48,sz=o.important?40:32; c.font='bold '+sz+'px sans-serif';c.textAlign='center';c.textBaseline='middle';
   const tw=Math.min(502,c.measureText(o.name).width+18);c.fillStyle=o.important?'rgba(26,36,35,.90)':'rgba(47,48,46,.80)';c.fillRect((W-tw)/2,y+2,tw,43);c.fillStyle=o.important?'#ece3cc':'#d7d4cb';c.fillText(o.name,W/2,y+24,tw-12);
   const len=Math.max(2.4,tw/(o.important?60:68)),half=.56+(o.important?.15:0),cos=Math.cos(o.angle??0),sin=Math.sin(o.angle??0),[x,z]=o.p,start=positions.length/3;
-  for(const [u,v] of [[-len/2,-half],[len/2,-half],[len/2,half],[-len/2,half]]){positions.push(x+u*cos-v*sin,o.height??.074,z+u*sin+v*cos);colors.push(1,1,1,1);}
+  for(const [u,v] of [[-len/2,-half],[len/2,-half],[len/2,half],[-len/2,half]]){positions.push(x+u*cos-v*sin,o.height??.215,z+u*sin+v*cos);colors.push(1,1,1,1);}
   const u0=(W-tw)/2/W,u1=(W+tw)/2/W,v0=1-(y+46)/H,v1=1-y/H;uvs.push(u0,v0,u1,v0,u1,v1,u0,v1);indices.push(start,start+1,start+2,start,start+2,start+3);
  }
- t.update();const mesh=new B.Mesh('Targhe e segnaletica '+holder.name,scene),v=new B.VertexData(),normals=[];v.positions=positions;v.colors=colors;v.uvs=uvs;v.indices=indices;B.VertexData.ComputeNormals(positions,indices,normals);v.normals=normals;v.applyToMesh(mesh);mesh.parent=holder;mesh.material=m;mesh.isPickable=false;holder.metadata={labelMat:m};
+ t.update();const mesh=new B.Mesh('Targhe e segnaletica '+holder.name,scene),v=new B.VertexData(),normals=[];v.positions=positions;v.colors=colors;v.uvs=uvs;v.indices=indices;B.VertexData.ComputeNormals(positions,indices,normals);v.normals=normals;v.applyToMesh(mesh);mesh.parent=holder;mesh.material=m;mesh.isPickable=false;holder.metadata={...holder.metadata,labelMat:m};
 }
 function roofMat(B,scene){
  const m=makeMat(B,scene,'Fonteviva · coppi e materiali bruni',.28);
- const t=new B.DynamicTexture('Coppi Fonteviva · scala in metri',{width:128,height:128},scene,true,B.Texture.NEAREST_NEAREST_MIPNEAREST),g=t.getContext();
+ const t=new B.DynamicTexture('Coppi Fonteviva · scala in metri',{width:128,height:128},scene,true,B.Texture.TRILINEAR_SAMPLINGMODE),g=t.getContext();
  g.fillStyle='#bab4aa';g.fillRect(0,0,128,128);
  for(let z=0;z<16;z++)for(let x=-1;x<16;x++){const k=151+hash(z+':'+x)%42;g.fillStyle='rgb('+k+','+k+','+k+')';g.fillRect(x*8+(z%2)*4,z*8,7.75,7.35);g.fillStyle='rgba(50,45,43,.35)';g.fillRect(x*8+(z%2)*4,z*8+7,8,.75);}
- t.update();t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;m.diffuseTexture=t;return m;
+ t.update();t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;m.diffuseTexture=t;return m;
 }
 export function attachFonteviva(B,scene,town){
  const root=new B.TransformNode('Fonteviva — tessere del diorama',scene);root.parent=town.root;
- const mat=makeMat(B,scene,'Fonteviva · architettura e strade'),roof=roofMat(B,scene),lamp=makeMat(B,scene,'Lampione bianco · vetro',.9),glow=makeMat(B,scene,'Luce conica bianca',.44,true);
- glow.disableDepthWrite=true;glow.alphaMode=B.Engine.ALPHA_ADD;glow.disableLighting=true;
+ const mat=makeMat(B,scene,'Fonteviva · architettura'),roof=roofMat(B,scene),lamp=makeMat(B,scene,'Lampione bianco · vetro',.9);
  // The entire mapped municipality now participates in every story stage.
- town.coreBounds=null;town.bounds={...geo.bounds};town.solids.push(...mappedSolids);town.props.push(...mappedProps);
- const solidsIdx=gridIndex(24,town.solids),propsIdx=gridIndex(24,town.props);
+ town.coreBounds=null;town.bounds={...geo.bounds};for(const o of mappedSolids)town.solids.push(o);for(const o of mappedProps)town.props.push(o);
+ const solidsIdx=gridIndex(24,town.solids),propsIdx=gridIndex(24,town.props),driveOnlyIdx=gridIndex(24,vehicleOnly);town.vehicleOnly=vehicleOnly;town.nearVehicleOnly=b=>driveOnlyIdx.query(b);
  town.nearSolids=b=>solidsIdx.query(b);town.nearProps=b=>propsIdx.query(b);town.nearRoads=b=>roadIndex.query(b).filter(o=>DRIVE.has(o.k));
- town.cityRoutesNear=cityRoutesNear;town.fonteviva={source:geo.source,origin:geo.origin,buildings:sourceBuildings.length,roads:geo.roads.length,lamps:lamps.length,trees:mappedPOIs.filter(o=>o.k==='tree').length,springs:mappedPOIs.filter(o=>o.k==='spring').map(o=>({name:o.name,x:o.p[0],z:o.p[1]})),rescueBase:geo.rescueBase};
+ town.cityRoutesNear=cityRoutesNear;town.fontePrivate=p=>privateIndex.query(around([p.x,p.z],1)).some(a=>inArea([p.x,p.z],a))&&roadClearance([p.x,p.z],1.6)&&!protectedPoint([p.x,p.z])&&!parkingIndex.query(around([p.x,p.z],1)).some(a=>inArea([p.x,p.z],a));town.fonteviva={source:geo.source,origin:geo.origin,buildings:sourceBuildings.length,roads:geo.roads.length,lamps:lamps.length,trees:mappedPOIs.filter(o=>o.k==='tree').length,springs:mappedPOIs.filter(o=>o.k==='spring').map(o=>({name:o.name,x:o.p[0],z:o.p[1]})),rescueBase:geo.rescueBase,parkingAudit:PARKING_AUDIT};
  const tiles=new Map(),wanted=new Set();let foregroundHidden=false;
  town.setForegroundHidden=hidden=>{foregroundHidden=hidden;for(const t of tiles.values())t.metadata?.foreground?.setEnabled(!hidden);};
  let lastKey='',pending=[],built=0;
  function build(x,z){
   const key=x+','+z;if(tiles.has(key))return;
-  const b=bboxOfChunk(x,z),g=new MeshData(),r=new MeshData(),w=new MeshData(),l=new MeshData(),fg=new MeshData(),fr=new MeshData();
-  g.rect((b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2,CELL+.03,CELL+.03,-.034,col(palettes.ground));
-  for(const a of areaIndex.query(b))for(const p of areaParts(a.p,b))g.poly(p,-.021,col(landColors[a.k]??palettes.ground));
-  // Waterways and railroad retain their actual course. Bridged roads remain above water.
-  for(const o of lineIndex.query(b)){if(!owned(x,z,midpoint(o.a,o.b)))continue;const water=['stream','river','canal','ditch','drain'].includes(o.k);
-   if(water){const width=o.k==='river'?5:o.k==='canal'?3:o.k==='stream'?1.9:1.15;g.strip(o.a,o.b,width+.4,-.014,col('#606f65'));g.strip(o.a,o.b,width,-.004,col(palettes.water));g.strip(o.a,o.b,.08,.004,col('#839597'));}
-   else if(['rail','light_rail','disused'].includes(o.k)){g.strip(o.a,o.b,3,.001,col('#746f62'));g.strip(o.a,o.b,1.4,.003,col('#444746'));}
-   else if(o.k==='hedge'||o.k==='tree_row'){g.strip(o.a,o.b,.72,.01,col('#627155'));}
-  }
+  const b=bboxOfChunk(x,z),g=new MeshData(),r=new MeshData(),l=new MeshData(),fg=new MeshData(),fr=new MeshData();
   const roadList=roadIndex.query(b).filter(o=>owned(x,z,midpoint(o.a,o.b)));
-  // Draw broad sidewalks for all roads first; intersections are continuous asphalt.
-  for(const q of roadList)if(DRIVE.has(q.k)){g.strip(q.a,q.b,q.w+2.35,.014,col(palettes.paveEdge));g.strip(q.a,q.b,q.w+1.8,.019,col(palettes.pave));g.disc(q.a,(q.w+1.8)/2,.019,col(palettes.pave),10);}
-  for(const q of roadList){drawRoad(g,q);if(DRIVE.has(q.k))g.disc(q.a,q.w/2,.025,col(palettes.asphalt),10);}
   for(const o of buildingIndex.query(b))if(owned(x,z,center(o.b))){const f=o.b.maxZ<ALLEY.minZ+.5&&o.b.maxZ>ALLEY.minZ-25&&o.b.maxX>ALLEY.minX-12&&o.b.minX<ALLEY.maxX+12;building(f?fg:g,f?fr:r,o);}
-  for(const o of drawPoiIndex.query(b))if(owned(x,z,o.p))furniture(g,l,w,o);
+  for(const o of drawPoiIndex.query(b))if(owned(x,z,o.p))furniture(g,l,o);
+  for(const o of barrierIndex.query(b))if(owned(x,z,midpoint(o.a,o.b)))drawBarrier(g,o);
+  for(const o of waterWallIndex.query(b))if(owned(x,z,midpoint(o.a,o.b)))drawWaterWall(g,o);
+  for(const o of kerbIndex.query(b))if(owned(x,z,midpoint(o.a,o.b)))drawParkKerb(g,o);
+  for(const o of bollardIndex.query(b))if(owned(x,z,o.p))g.cube(o.p[0],.39,o.p[1],.22,.78,.22,col('#777c78'));
   for(const story of [HOME,AURORA,OFFICE])if(owned(x,z,[story.door.x,story.door.z]))storyDoor(g,story);
-  // Paint real parking stalls with 2.3x4.8m dimensions, aligned to the closest actual road.
-  for(const a of areaIndex.query(b))if(a.k==='parking'&&owned(x,z,center(a.b))){
-   const bb=a.b;for(let i=bb.minX+2;i<bb.maxX-1;i+=2.45)for(let j=bb.minZ+2.5;j<bb.maxZ-2.5;j+=5.5){const corners=[[i-1.1,j-2.3],[i-1.1,j+2.3],[i+1.1,j-2.3],[i+1.1,j+2.3],[i,j]];if(!corners.every(p=>inside(p,a.p)&&!buildingsAt(p)))continue;const drives=roadIndex.query(around([i,j],6)).filter(q=>DRIVE.has(q.k)&&q.k!=='service');if(drives.some(q=>corners.some(p=>dist(p,nearestOn(q.a,q.b,p))<q.w/2+.5)))continue;g.strip([i-1.10,j-2.30],[i-1.10,j+2.30],.065,.044,col(palettes.paint));g.strip([i+1.10,j-2.30],[i+1.10,j+2.30],.065,.044,col(palettes.paint));}
-  }
-  const holder=new B.TransformNode('Fonteviva tile '+key,scene);holder.parent=root;
+  const holder=new B.TransformNode('Fonteviva tile '+key,scene);holder.parent=root;groundTile(B,scene,holder,b,key);
   const labels=[],names=new Set();for(const q of roadList.slice().sort((a,b)=>dist(b.a,b.b)-dist(a.a,a.b))){if(!q.name||q.name==='Raccordo San Bartolomeo'||names.has(q.name)||dist(q.a,q.b)<8||!DRIVE.has(q.k))continue;names.add(q.name);let angle=Math.atan2(q.b[1]-q.a[1],q.b[0]-q.a[0]);if(angle>Math.PI/2)angle-=Math.PI;if(angle<-Math.PI/2)angle+=Math.PI;labels.push({name:q.name,p:midpoint(q.a,q.b),angle});if(labels.length===6)break;}
   for(const o of drawPoiIndex.query(b))if(owned(x,z,o.p)&&['spring','fuel','supermarket','mall','station'].includes(o.k)){const height=buildingIndex.query(around(o.p,1)).find(q=>inside(o.p,q.p))?.h??0;labels.unshift({name:o.name||'Fontanile',p:o.p,important:true,height:height?Math.max(3,Math.round(height/2.95)*2.95+1.6):.09});}
-  if(owned(x,z,geo.rescueBase)){const p=geo.rescueBase;g.rect(p[0],p[1],7,5,.045,col('#5b605e'));g.rect(p[0],p[1],.38,1.7,.052,col('#b4c6bc'));g.rect(p[0],p[1],1.7,.38,.052,col('#b4c6bc'));labels.unshift({name:'Base soccorso · Fermi/Galilei',p,important:true,height:.09});}
-  for(const story of [HOME,AURORA,OFFICE])if(owned(x,z,[story.x,story.z]))labels.unshift({name:story.label,p:[story.x,story.z],important:true,height:.09});
+  if(owned(x,z,geo.rescueBase)){const p=geo.rescueBase;labels.unshift({name:'Base soccorso · Fermi/Galilei',p,important:true,height:.245});}
+  for(const story of [HOME,AURORA,OFFICE])if(owned(x,z,[story.x,story.z]))labels.unshift({name:story.label,p:[story.x,story.z],important:true,height:.245});
   tileLabels(B,scene,holder,labels.slice(0,12));
   const foreground=new B.TransformNode('Via Due Giugno · edifici davanti alla regia',scene);foreground.parent=holder;foreground.setEnabled(!foregroundHidden);fg.mesh(B,scene,foreground,mat,'Fonteviva facciate primo piano '+key);fr.mesh(B,scene,foreground,roof,'Fonteviva coppi primo piano '+key);holder.metadata={...holder.metadata,foreground};
   g.mesh(B,scene,holder,mat,'Fonteviva terreno/muri '+key);r.mesh(B,scene,holder,roof,'Fonteviva coppi '+key);
   l.mesh(B,scene,holder,lamp,'Fonteviva lampade '+key);
-  const cone=w.mesh(B,scene,holder,glow,'Fonteviva coni '+key);if(cone){cone.hasVertexAlpha=true;cone.alphaIndex=10;}
   tiles.set(key,holder);built++;
  }
  function updateTileFocus(focus){
   if(!focus)return;const x=Math.floor(focus.x/CELL),z=Math.floor(focus.z/CELL),key=x+','+z;
   if(key!==lastKey){lastKey=key;wanted.clear();pending=[];for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const a=x+dx,b=z+dz,k=a+','+b;wanted.add(k);if(!tiles.has(k))pending.push([a,b,Math.hypot(dx,dz)]);}
-   pending.sort((a,b)=>a[2]-b[2]);for(const [k,t] of tiles)if(!wanted.has(k)){const mat=t.metadata?.labelMat;t.dispose(false,false);mat?.dispose(false,true);tiles.delete(k);}
+   pending.sort((a,b)=>a[2]-b[2]);for(const [k,t] of tiles)if(!wanted.has(k)){const labelMat=t.metadata?.labelMat,groundMat=t.metadata?.groundMat;t.dispose(false,false);labelMat?.dispose(false,true);groundMat?.dispose(false,true);tiles.delete(k);}
   }
   // At most one newly streamed neighborhood tile per rendered frame.
   if(pending.length){const [a,b]=pending.shift();build(a,b);}
  }
  // Preload one tile at the actual house before first street frame.
  updateTileFocus(town.spawn);
- town.streamFonteviva=updateTileFocus;town.fontevivaStats=()=>({loadedTiles:tiles.size,builtTiles:built,queuedTiles:pending.length,totalBuildings:sourceBuildings.length,totalRoads:geo.roads.length,collisionStrips:mappedSolids.length,walkRoutes:routeCandidates.length,anchor:'Via Alessandro Manzoni / Via Vittorio Veneto',legacyPocket:false});
+ town.streamFonteviva=updateTileFocus;town.fontevivaStats=()=>({loadedTiles:tiles.size,builtTiles:built,queuedTiles:pending.length,totalBuildings:sourceBuildings.length,totalRoads:geo.roads.length,collisionStrips:mappedSolids.length,walkRoutes:routeCandidates.length,anchor:'Via Alessandro Manzoni / Via Vittorio Veneto',legacyPocket:false,opaqueGroundSurfaces:tiles.size,overlaidGroundSurfaces:0,waterBarriers:waterWalls.length,parkKerbs:parkKerbs.length,mappedBollards:mappedBollards.length,...fonteAccessStats()});
  town.routeConfig=(start,goal)=>{
   
   const pad=26,b={minX:Math.max(geo.bounds.minX,Math.min(start.x,goal.x)-pad),maxX:Math.min(geo.bounds.maxX,Math.max(start.x,goal.x)+pad),minZ:Math.max(geo.bounds.minZ,Math.min(start.z,goal.z)-pad),maxZ:Math.min(geo.bounds.maxZ,Math.max(start.z,goal.z)+pad)};
   const area=(b.maxX-b.minX)*(b.maxZ-b.minZ),cell=Math.max(.65,Math.sqrt(area/115000));
-  return {bounds:b,solids:town.nearSolids(b),props:town.nearProps(b),cell:Math.min(15,cell),legacyBias:false};
+  return {bounds:b,solids:[...town.nearSolids(b),...town.nearVehicleOnly(b)],props:town.nearProps(b),cell:Math.min(15,cell),legacyBias:false};
  };
  return town;
 }
-export function fonteParking(max=10){
- const nearStory=p=>Math.min(dist(p,[HOME.x,HOME.z]),dist(p,[AURORA.x,AURORA.z]));
- const p=[];for(const a of sourceAreas.filter(o=>o.k==='parking').sort((a,b)=>nearStory(center(a.b))-nearStory(center(b.b)))){
-  const c=center(a.b);if(dist(c,[HOME.park.x,HOME.park.z])<6||dist(c,[AURORA.park.x,AURORA.park.z])<6||Math.hypot(...c)>1300||buildingsAt(c)||p.some(q=>dist(c,q.p)<45))continue;
-  const b=a.b;if(b.maxX-b.minX<4.2||b.maxZ-b.minZ<4.2||!inside(c,a.p))continue;
-  const r=nearestRoad(c,35);if(!r)continue;const dx=r.o.b[0]-r.o.a[0],dz=r.o.b[1]-r.o.a[1],yaw=Math.atan2(dx,dz)+Math.PI/2;
-  if(mappedSolidIndex.query(around(c,2.1)).length||mappedPropIndex.query(around(c,1.8)).length)continue;
-  p.push({p:c,yaw,name:a.name??'Parcheggio'});if(p.length>=max)break;
- }return p;
+// Observed parking rows, not generated rectangles filling the entire OSM lot.
+// The aerial reference was consulted privately; only vector slot geometry is
+// retained. Omit a bay if this revision's new water/curb colliders conflict.
+const stalls=[],stallIndex=gridIndex(24,[],o=>o.bb);
+for(const [x,z,ax,az,id,lot,name,halfLength=2.39,halfWidth=1.17,mode='perpendicular'] of PARKING_STALLS){
+ const p=[x,z],along=[ax,az],side=[az,-ax],yaw=Math.atan2(ax,az),bb=boxOf([-halfLength,halfLength].flatMap(u=>[-halfWidth,halfWidth].map(v=>[x+ax*u+side[0]*v,z+az*u+side[1]*v]))),shape=vehicleFootprint({x,z,yaw},{halfWidth:.775,halfLength:1.88});
+ if([...mappedSolidIndex.query(shape),...mappedPropIndex.query(shape),...kerbIndex.query(shape).map(a=>a.bb)].some(o=>footprintContact(shape,obstacleFootprint(o))))continue;
+ const o={p,yaw,along,side,bb,id,lot,name,halfLength,halfWidth,mode};stalls.push(o);stallIndex.add(o);
 }
+export function fonteParking(max=100){
+ const story=p=>Math.min(dist(p,[HOME.x,HOME.z]),dist(p,[AURORA.x,AURORA.z]));
+ const lists=new Map();for(const o of stalls){if(!lists.has(o.lot))lists.set(o.lot,[]);lists.get(o.lot).push(o);}
+ const lots=[...lists.values()].sort((a,b)=>Math.min(...a.map(o=>story(o.p)))-Math.min(...b.map(o=>story(o.p))));
+ for(const a of lots)a.sort((x,y)=>story(x.p)-story(y.p));
+ // More vehicles around the narrative neighborhoods, then distributed across
+ // Fonteviva. Occupy only a fraction of each real row; preserve the aisles.
+ const selected=[];for(let pass=0;pass<3;pass++)for(const a of lots.slice(0,15)){const j=pass*2;if(a[j]&&selected.length<max)selected.push(a[j]);}
+ for(const a of lots.slice(15))if(a[0]&&selected.length<max)selected.push(a[0]);
+ return selected;
+}
+export function fonteBuildLayout(){return {barriers,stalls,kindOrder:BARRIER_KINDS};}
+export function fonteAccessStats(){return {barriers:barriers.length,mappedBarrierLines:ACCESS.lines.length,parkingLots:parkingAreas.length,verifiedParkingLots:new Set(stalls.map(o=>o.lot)).size,stalls:stalls.length,occupied:fonteParking().length,parkingSourceYear:PARKING_AUDIT.sourceYear};}
 export const fonteTrafficLoops=[...STORY_TRAFFIC_LOOPS,...geo.trafficLoops];
 /** Legal rescue-vehicle starting pose: actual road shoulder adjacent to the
  * approved Fermi/Galilei base, chosen by physical hull clearance. */
