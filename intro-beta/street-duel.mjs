@@ -1,10 +1,11 @@
+import {ALLEY,HOME} from './fonte-viva-story-r132.mjs';
 import {arcadeItems,paintObject} from './street-object-art.mjs?v=r64';
 import {createViaVoltaSprite} from './via-volta-sprites.mjs?v=r76';
 import {createVoltaOverhead} from './via-volta-overhead.mjs?v=r95';
-export const alley=Object.freeze({minX:-17.6,maxX:-9.40,minZ:-5.37,maxZ:-3.48});
-export const goHomePoint=Object.freeze({x:-11.84,z:-5.18,label:'Casa'});
-export const approachRadius=6.7,contactRadius=3.15;
-const starting=[{x:-13.74,z:-4.63},{x:-11.05,z:-4.53}];
+export const alley=ALLEY;
+export const goHomePoint=Object.freeze({x:HOME.x,z:HOME.z,label:'Casa'});
+export const approachRadius=10.4,contactRadius=5.8;
+const starting=[{x:alley.minX+3.1,z:alley.lane},{x:alley.maxX-1.6,z:alley.lane+.10}];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const strip=({x,z})=>({x,z});
 export function nearHome(player,r=contactRadius){return dist(player,goHomePoint)<=r;}
@@ -12,12 +13,12 @@ export function nearHome(player,r=contactRadius){return dist(player,goHomePoint)
 // component are eligible; positions are tested against live car footprints.
 export function planAlleyEntry(player,clear,rng=Math.random,spawnClear=clear,staged=false){
  const points=[];
- for(let ix=0;ix<=30;ix++)for(let iz=0;iz<=6;iz++){
-  const x=-17.30+ix*.25,z=-5.12+iz*.23;
+ for(let ix=0;ix<=36;ix++)for(let iz=0;iz<=14;iz++){
+  const x=alley.minX+.26+ix*.25,z=alley.minZ+.25+iz*.23;
   if(clear(x,z))points.push({x,z,ix,iz});
  }
- const anchors=points.filter(q=>q.z<=-4.39&&(staged?q.x<=-14.65:q.x>=-15.15)&&spawnClear(q.x,q.z))
-  .sort((a,b)=>staged?Math.abs(a.x+16.65)-Math.abs(b.x+16.65)||Math.abs(a.z+4.8)-Math.abs(b.z+4.8):dist(a,player)-dist(b,player));
+ const anchors=points.filter(q=>q.z<=alley.lane+.16&&(staged?q.x<=alley.minX+3.0:q.x>=alley.minX+2.2)&&spawnClear(q.x,q.z))
+  .sort((a,b)=>staged?Math.abs(a.x-(alley.minX+1))-Math.abs(b.x-(alley.minX+1))||Math.abs(a.z-alley.lane)-Math.abs(b.z-alley.lane):dist(a,player)-dist(b,player));
  const cells=new Map(points.map(q=>[q.ix+':'+q.iz,q]));
  const scanned=new Set();
  for(const p of anchors){
@@ -30,7 +31,7 @@ export function planAlleyEntry(player,clear,rng=Math.random,spawnClear=clear,sta
     if(n&&!seen.has(n)&&clear((n.x+q.x)/2,(n.z+q.z)/2)){seen.add(n);queue.push(n);}
    }
   }
-  const eligible=queue.filter(q=>q.z<=-4.39&&(!staged||q.x>p.x+1.30)&&dist(q,p)>1.10&&spawnClear(q.x,q.z));
+  const eligible=queue.filter(q=>q.z<=alley.lane+.16&&(!staged||q.x>p.x+1.30)&&dist(q,p)>1.10&&spawnClear(q.x,q.z));
   const score=q=>Math.abs(dist(q,p)-2.15)+dist(q,goHomePoint)*.22+rng()*.52;
   const ordered=eligible.map(q=>({q,k:score(q)})).sort((a,b)=>a.k-b.k).map(x=>x.q);
   for(const a of ordered){
@@ -288,7 +289,7 @@ export function createAlleyEncounter(B,scene,town,{body,kits,overhead:overheadAt
   root.setEnabled(true);
   for(const [i,a] of logic.actors.entries()){
    const d=dist(a.pos,player),pace=(i===0?1.26:1.16)*dt;
-   const aimZ=Math.max(-5.07,Math.min(-4.46,player.z));
+   const aimZ=Math.max(alley.minZ+.3,Math.min(alley.lane+.15,player.z));
    const dx=player.x-a.pos.x,dz=aimZ-a.pos.z,l=Math.hypot(dx,dz)||1;
    let move=false;
    for(const [x,z] of [[a.pos.x+dx/l*pace,a.pos.z+dz/l*pace],[a.pos.x+Math.sign(dx)*pace,a.pos.z],[a.pos.x,a.pos.z+pace],[a.pos.x,a.pos.z-pace]]){

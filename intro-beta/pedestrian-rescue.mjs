@@ -1,8 +1,9 @@
-import {aftermathPaths,getAftermathRoles,aftermathAggression} from './after-aurora.mjs?v=r31';
+import {HOME,AURORA,OFFICE} from './fonte-viva-story-r132.mjs';
+import {aftermathPaths,getAftermathRoles,aftermathAggression} from './after-aurora.mjs?v=r132';
 import {createStreetEncounters} from './street-encounters.mjs?v=r31';
 import {createDriverNpc} from './driver-npc.mjs?v=r130';
 import {createAmbulanceActors} from './ambulance-actors.mjs?v=r95';
-import {createAmbulanceRouter,createRouteFollower,attachRouteMotion} from './ambulance-routing.mjs?v=r130';
+import {createAmbulanceRouter,createRouteFollower,attachRouteMotion,exportRouteMotion} from './ambulance-routing.mjs?v=r132';
 import {localPoint} from './vehicle-beats.mjs?v=r13';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -62,7 +63,9 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  params.forEach(outdoors);outdoors(stretcher);
  let dispatch=null,nextTry=0,clock=0,active=false,lastHit=null,delivered=0,impactSerial=0;
  const toRoute=([a,b,offset,speed])=>({a:{x:a[0],z:a[1]},b:{x:b[0],z:b[1]},offset,speed});
- const quiet=WALKS.map(toRoute),aftermath=aftermathPaths.map(toRoute);
+ const around=(p,n)=>town.cityRoutesNear?.(p,n)??[];
+ const unique=rows=>rows.filter((r,i,q)=>q.findIndex(o=>o.key===r.key)===i);
+ const quiet=unique([...around(HOME,5),...around(AURORA,5)]).slice(0,7),aftermath=unique([...around(AURORA,9),...around(OFFICE,9),...around(HOME,6)]).slice(0,10);
  let spots=quiet.slice(),riot=false,grace=0,roles=[],nextPopulation=0,nextChatter=0;
  const baseCount=()=>riot?aftermath.length:quiet.length;
  const pronePool=[],pending=new Set(),treated=new Set();
@@ -193,7 +196,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  function syncPopulation(focus){
   if(!focus||clock<nextPopulation||!town.cityRoutesNear)return;
   nextPopulation=clock+.8;const n=baseCount(),routes=town.cityRoutesNear(focus,9);
-  const kept=new Set();
+  const kept=new Set(spots.slice(0,n).map(r=>r.key));
   for(let i=n;i<spots.length;i++){
    const p=walkers[i],r=spots[i];if(!p)continue;
    if(p.state==='down'||p.state==='collapsed'||p.engaged){kept.add(r.key);continue;}
@@ -283,7 +286,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   if(workerDisabled||typeof Worker==='undefined'||!routeShapes)return null;
   if(worker)return worker;
   try{
-   worker=new Worker(new URL('./ambulance-worker-r126.mjs',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./ambulance-worker-r126.mjs?v=r132',import.meta.url),{type:'module'});
    worker.onmessage=({data})=>{
     const job=routeJob;if(!job||data.id!==job.id)return;
     if(data.failed){disableWorker();return;}
@@ -313,7 +316,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
    const config=routeConfig(job.start,goal),bb=config.bounds;
    const within=q=>q.maxX===undefined||q.minX<=bb.maxX&&q.maxX>=bb.minX&&q.minZ<=bb.maxZ&&q.maxZ>=bb.minZ;
    const payload={id:job.id,kind,start:job.start,goal,obstacles:listObstacles().filter(within),shapes:routeShapes(job.car,bb).filter(within),hull:job.car.hull,
-    distances:[rear+.40,rear+.85,rear+1.35,rear+2.0,rear+2.7]};
+    distances:[rear+.40,rear+.85,rear+1.35,rear+2.0,rear+2.7],egress:job.egress??null};
    job.waiting=true;w.postMessage({config});w.postMessage(payload);
   }catch{disableWorker();}
  }
@@ -372,15 +375,16 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   for(const m of params)m.setEnabled(false);
   stretcher.setEnabled(false);stretcher.setPatient(false);
  }
- function* hospitalPath(start,car,goal){
+ function* hospitalPath(start,car,goal,egress){
   const canPose=liveFor(car),navigator=routerFor(start,goal);
-  return (yield* navigator.pathSteps(start,goal,{obstacles:listObstacles(),canPose}))??
-         (yield* navigator.pathSteps(start,goal,{canPose}));
+  return (yield* navigator.pathSteps(start,goal,{obstacles:listObstacles(),canPose,egress}))??
+         (yield* navigator.pathSteps(start,goal,{canPose,egress}));
  }
  function routeHospital(d){
   if(routeJob)return;
   const goal=hospital.approach??hospital,start=poseOf(d.car);
-  queueRoute({car:d.car,start,owner:d,steps:hospitalPath(start,d.car,goal),apply(path){
+  const egress=exportRouteMotion(d.pickup?.path);
+  queueRoute({car:d.car,start,owner:d,egress,steps:hospitalPath(start,d.car,goal,egress),apply(path){
    if(!path)return;
    d.follow.setPath(path,goal.yaw);
    if(d.follow.failed)return;
@@ -421,7 +425,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
     d.blocked=0;
     if(safelyArrived){
      if(d.stage==='responding'){stage(d,'doors');caption('L’ambulanza è arrivata.',2);}
-     else{stage(d,'hospital');caption('Ambulanza al Pronto Soccorso.',2.3);}
+     else{stage(d,'hospital');caption('Ambulanza alla base soccorso.',2.3);}
     }
     break;
    }
@@ -474,7 +478,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   clock+=dt;syncPopulation(player??car);updateWalkers(dt,player);
   // Quiet residents in the extended town pause for small neighborhood chatter.
   // Never interrupt the original authored core or the post-boato story.
-  const bb=town.coreBounds;if(player&&!riot&&bb&&clock>=nextChatter&&(player.x<bb.minX-5||player.x>bb.maxX+5||player.z<bb.minZ-5||player.z>bb.maxZ+5)){
+  if(player&&!riot&&clock>=nextChatter&&dist(player,HOME)>12&&dist(player,AURORA)>12){
    const resident=walkers.slice(baseCount(),spots.length).find(p=>p.state==='walk'&&p.pauseUntil>clock&&!p.engaged&&dist(p.pos,player)<3.2);
    if(resident){const phrases=['«Buongiorno!»','«Ci si vede al caffè.»','«Oggi il fontanile è tranquillo.»','«Passo al negozio e torno.»'];caption(phrases[resident.variant%phrases.length],1.6);nextChatter=clock+16;}
   }

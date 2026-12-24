@@ -1,7 +1,7 @@
 // One reversible, localized reveal. The sequence controller owns the camera and cut.
 export function createAuroraCliff(B,scene,town,{minimal=false}={}){
  const elapsedLimit=3.65, door=town.destination, root=new B.TransformNode('Aurora — esterno dopo colazione',scene);
- root.parent=town.root;root.position.set(door.x,0,door.z);root.setEnabled(false);
+ root.parent=town.root;root.position.set(door.x,0,door.z);root.rotation.y=Math.PI;root.setEnabled(false);
  const M=B.MeshBuilder, color=h=>B.Color3.FromHexString(h);
  const surface=(name,hex)=>{
   const m=new B.StandardMaterial(name,scene);m.diffuseColor=color(hex);m.specularColor=new B.Color3(0,0,0);return m;
@@ -65,7 +65,7 @@ export function createAuroraCliff(B,scene,town,{minimal=false}={}){
  flat('Faccia della targa',.51,.36,wood,.018,.087,.29,pole);
  flat('Segno sbiadito della targa',.26,.048,chalk,.018,.093,.29,pole);
  // A small light pool where the sequence takes place, without touching shared lights.
- const warm=new B.PointLight('Aurora — luce di polvere',new B.Vector3(door.x+.9,3.8,door.z-3.1),scene);
+ const warm=new B.PointLight('Aurora — luce di polvere',new B.Vector3(door.x-.9,3.8,door.z+3.1),scene);
  warm.diffuse=color('#ffb976');warm.specular=color('#ad7361');warm.range=12.4;warm.intensity=0;warm.setEnabled(false);
  const glow=(name,rgb,stops)=>{
   const tex=new B.DynamicTexture(name,{width:96,height:96},scene,false),ctx=tex.getContext();

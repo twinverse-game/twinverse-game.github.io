@@ -190,7 +190,27 @@ export function createAmbulanceRouter({bounds,solids=[],props=[],obstacles=[],ce
   if(!valid(start)||!valid(goal))return null;
   const more=additional(opts),r=opts.radius??radius;
   const path=yield* search(start,goal,more,r);
-  return path&&(yield* attachMotion(path,start,goal,more,r,opts))?path:null;
+  if(path&&(yield* attachMotion(path,start,goal,more,r,opts)))return path;
+  // In a narrow pickup lane the safe entrance may leave no forward exit.
+  // Back out on the already validated arrival trajectory for at most 30 m,
+  // then compute a new forward route. Every reversed pose remains collision checked.
+  const arrival=opts.egress;
+  if(!Array.isArray(arrival?.motion)||!arrival.motion.length||!arrival.start)return null;
+  const outgoing=[arrival.start,...arrival.motion],end=outgoing.at(-1);
+  if(hypot(start,end)>.12||Math.abs(wrap(start.yaw-end.yaw))>.07)return null;
+  const prefix=[],thresholds=[4,8,14,20,30];let length=0,next=0;
+  for(let i=outgoing.length-1;i>0&&next<thresholds.length;i--){
+   yield;const a=outgoing[i],b=outgoing[i-1];length+=hypot(a,b);
+   if(length>31||!segmentWith(a,b,more,r)||opts.canPose&&!moveAllowed(opts.canPose(b.x,b.z,b.yaw)))break;
+   prefix.push({x:b.x,z:b.z,yaw:b.yaw,direction:-(a.direction??1)});
+   if(length<thresholds[next])continue;next++;
+   const suffix=yield* search(b,goal,more,r);
+   if(!suffix||!(yield* attachMotion(suffix,b,goal,more,r,opts)))continue;
+   const plan=routeInfo.get(suffix);if(!plan?.motion)continue;
+   const joined=[XZ(start.x,start.z),XZ(b.x,b.z),...suffix.slice(1)];
+   routeInfo.set(joined,{...plan,start:{...start},motion:prefix.concat(plan.motion)});return joined;
+  }
+  return null;
  }
  function* pickupSteps(start,patient,opts={}){
   if(!valid(start)||!valid(patient))return null;
@@ -233,7 +253,7 @@ function calcPose(a,d,k){
 function traversable(a,b,can){
  if(!can(b.x,b.z,b.yaw))return false;
  const dy=wrap(b.yaw-a.yaw);
- for(const t of [.2,.4,.6,.8])
+ for(const t of [.1,.2,.3,.4,.5,.6,.7,.8,.9])
   if(!can(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,wrap(a.yaw+dy*t)))return false;
  return true;
 }

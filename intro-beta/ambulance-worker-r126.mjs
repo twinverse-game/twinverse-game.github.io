@@ -1,10 +1,10 @@
-import {createAmbulanceRouter,exportRouteMotion} from './ambulance-routing.mjs?v=r130';
+import {createAmbulanceRouter,exportRouteMotion} from './ambulance-routing.mjs?v=r132';
 import {vehicleFootprint,footprintInside,footprintContact} from './driving.mjs?v=r71';
 
 let navigator,bounds;
 self.onmessage=({data})=>{
  if(data.config){bounds=data.config.bounds;navigator=createAmbulanceRouter({...data.config,cell:data.config.cell??.65,radius:.92,roadBias:data.config.legacyBias===false?undefined:(x,z)=>Math.min(Math.abs(x),Math.abs(x-25),Math.abs(x+25),Math.abs(z),Math.abs(z-21),Math.abs(z+21))<=3.35?0:1.75});return;}
- const {id,kind,start,goal,obstacles,shapes,hull,distances}=data;
+ const {id,kind,start,goal,obstacles,shapes,hull,distances,egress}=data;
  try{
   // The snapshot is fixed during this job. Bucket the footprints once so
   // a candidate turn checks nearby geometry instead of the whole district.
@@ -26,7 +26,7 @@ self.onmessage=({data})=>{
    }
    return true;
   };
-  const opts={obstacles,distances,canPose},fallback={distances,canPose};
+  const opts={obstacles,distances,canPose,egress},fallback={distances,canPose,egress};
   const pickup=kind==='pickup'?(navigator.findPickup(start,goal,opts)??navigator.findPickup(start,goal,fallback)):null;
   const path=kind==='pickup'?pickup?.path:(navigator.findPath(start,goal,opts)??navigator.findPath(start,goal,fallback));
   const motion=path?exportRouteMotion(path):null;

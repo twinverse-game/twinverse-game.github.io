@@ -16,12 +16,13 @@ export function sideEdges(frame,aspect,nearZ,padding=.28){
  return {minX:frame.x-half,maxX:frame.x+half};
 }
 // Called once at the cut from the overhead approach. Never fed live actors.
-export function voltaFrame({player,enemies,aspect,nearZ}){
+export function voltaFrame({player,enemies,aspect,nearZ,lane}){
  const at=[player,...enemies.map(e=>e.pos??e)];
  const left=Math.min(...at.map(p=>p.x)),right=Math.max(...at.map(p=>p.x));
- const x=(left+right)*.5,depth=groundDepth(VOLTA_LENS,nearZ??Math.min(...at.map(p=>p.z)));
+ const lens=Number.isFinite(lane)?{...VOLTA_LENS,lane}:VOLTA_LENS;
+ const x=(left+right)*.5,depth=groundDepth(lens,nearZ??Math.min(...at.map(p=>p.z)));
  const fov=Math.max(groupBaseFov,2*Math.atan(((right-left)*.5+.54)/(depth*aspectRatio(aspect))));
- return Object.freeze(pose(VOLTA_LENS,x,fov));
+ return Object.freeze(pose(lens,x,fov));
 }
 const CHECKOUT_X=20.25;
 export function auroraGroupFrame({player,checkout=false}){
