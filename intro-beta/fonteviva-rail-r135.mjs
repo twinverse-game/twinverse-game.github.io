@@ -63,6 +63,10 @@ export function railGeometry(){
   for(let j=0;j<n;j++){const f=j/n,g=(j+1)/n,m=(f+g)/2,x=a[0]+(b[0]-a[0])*m,z=a[1]+(b[1]-a[1])*m;if(railCovered(x,z))continue;
    for(const side of [-1,1]){const r=t.w/2+.42,ox=-dz*r*side,oz=dx*r*side,u=[a[0]+(b[0]-a[0])*f+ox,a[1]+(b[1]-a[1])*f+oz],v=[a[0]+(b[0]-a[0])*g+ox,a[1]+(b[1]-a[1])*g+oz],q=[(u[0]+v[0])/2,(u[1]+v[1])/2];
     if(UNDERPASSES.some(other=>other!==t&&other.p.slice(1).some((end,k)=>projection(q,other.p[k],end,.35).d<other.w/2+.22)))continue;
+    // End the retaining wall before the adjacent public carriageway, not at
+    // the tunnel polyline's abstract endpoint. Test both ends and midpoint
+    // so the visible mesh and physical collider cannot obstruct the turn.
+    if(geo.roads.some(([id,,kind,w,points])=>id!==t.id&&['motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','residential','unclassified','living_street','service','track','road','pedestrian','cycleway','footway','path'].includes(kind)&&points.slice(1).some((end,k)=>{const a=points[k],bb=bounds(a,end,w/2+.45);return [u,q,v].some(p=>p[0]>=bb.minX&&p[0]<=bb.maxX&&p[1]>=bb.minZ&&p[1]<=bb.maxZ&&projection(p,a,end).d<w/2+.40); })))continue;
     const bb=bounds(u,v,.17),id='rampa-'+t.id+'-'+i+'-'+j+'-'+side;walls.push({a:u,b:v,k:'retaining_wall',id,bb});solids.push({...bb,id,kind:'wall',label:'Muretto rampa sottopasso'});
    }
   }

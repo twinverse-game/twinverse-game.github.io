@@ -11,7 +11,7 @@
 <link rel="icon" type="image/svg+xml" href="./twinverse-logo-r58.svg">
 <link rel="manifest" href="./twinverse.webmanifest?v=r127">
 <title>TwinVerse · Introduzione beta</title>
-<link rel="stylesheet" href="./intro.css?v=r135">
+<link rel="stylesheet" href="./intro.css?v=r136">
 </head>
 <body>
 <main id="game" aria-label="TwinVerse, introduzione giocabile">
@@ -148,6 +148,25 @@ const game=document.getElementById('game');
 for(const event of ['gesturestart','gesturechange']) {
  game.addEventListener(event,preventNativeGesture,{capture:true,passive:false});
 }
+// Safari can still rubber-band the viewport on an uncovered part of the
+// cabinet, even if the directional pad owns its own gestures. Preserve only
+// deliberate vertical scrolling within the index or booklet.
+let scrollFinger=null;
+document.addEventListener('touchstart',event=>{
+ if(event.touches.length!==1){scrollFinger=null;return;}
+ const t=event.touches[0],pane=event.target instanceof Element?event.target.closest('.paper-contents'):null;
+ scrollFinger={id:t.identifier,x:t.clientX,y:t.clientY,pane};
+},{capture:true,passive:true});
+document.addEventListener('touchmove',event=>{
+ const f=scrollFinger,t=event.touches.length===1?event.touches[0]:null,pane=f?.pane;
+ if(!t||!f||t.identifier!==f.id||!pane||!pane.getClientRects().length){preventNativeGesture(event);return;}
+ const dx=t.clientX-f.x,dy=t.clientY-f.y;f.x=t.clientX;f.y=t.clientY;
+ const max=pane.scrollHeight-pane.clientHeight;
+ if(max<=1||Math.abs(dx)>Math.abs(dy)*1.5||dy>0&&pane.scrollTop<=0||dy<0&&pane.scrollTop>=max-1)preventNativeGesture(event);
+},{capture:true,passive:false});
+for(const event of ['touchend','touchcancel'])document.addEventListener(event,e=>{if(!e.touches.length||!Array.from(e.touches).some(t=>t.identifier===scrollFinger?.id))scrollFinger=null;},{capture:true,passive:true});
+game.addEventListener('dragstart',preventNativeGesture,{capture:true});
+game.addEventListener('contextmenu',event=>{if(!event.target.closest?.('.paper-contents'))preventNativeGesture(event);},{capture:true});
 const start=document.getElementById('startButton');
 const note=document.getElementById('index-load-info');
 let ready=false,failed=false,graphFinished=false,shown=0;
@@ -186,7 +205,7 @@ addEventListener('twinverse-ready',()=>{
  note.textContent='';
 },{once:true});
 addEventListener('twinverse-boot-error',e=>blocked(e.detail),{once:true});
-import('./intro.mjs?v=r135').catch(blocked);
+import('./intro.mjs?v=r136').catch(blocked);
 </script>
 </body>
 </html>

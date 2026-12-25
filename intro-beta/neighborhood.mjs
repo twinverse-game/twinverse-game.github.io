@@ -1,4 +1,4 @@
-import {attachFonteviva,fonteParking,fonteTrafficLoops,fonteAmbulanceBase} from './fonteviva-r130.mjs?v=r135';
+import {attachFonteviva,fonteParking,fonteTrafficLoops,fonteAmbulanceBase} from './fonteviva-r130.mjs?v=r136';
 import {HOME,AURORA,RESCUE} from './fonte-viva-story-r132.mjs';
 import {createRoundedRoute} from './driving.mjs?v=r15';
 import {attachCarArt,smokeForCar} from './neighborhood-art.mjs?v=r35';
@@ -70,7 +70,7 @@ export function createNeighborhood(B,scene){
     return distance>.001&&distance<5.4&&Math.hypot(other.x-car.x,other.z-car.z)<5.5;
    });
    // Brake early but creep until the car is actually within interaction reach.
-   const target=tight||gap<2.17?0:gap<8.5?Math.min(car.pace,1.20):car.pace;
+   const target=tight||gap<2.17||physics?.shouldYield?.(car)?0:gap<8.5?Math.min(car.pace,1.20):car.pace;
    car.flow=car.flow>target?Math.max(target,car.flow-dt*23):Math.min(target,car.flow+dt*5.4);
    // Test each short pose including its continuously rotating hull. If rejected,
    // keep both the model and path cursor at the last valid pose.

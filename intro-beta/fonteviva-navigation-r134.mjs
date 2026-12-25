@@ -1,4 +1,4 @@
-import './fonteviva-rail-r135.mjs';
+import './fonteviva-rail-r135.mjs?v=r136';
 import {FONTEVIVA as geo} from './fonteviva-map-r130.mjs';
 import {streetGuide as storyGuide,routeFor} from './fonte-viva-story-r132.mjs';
 // A cached shortest-path tree on the actual joined OSM roads, built only when

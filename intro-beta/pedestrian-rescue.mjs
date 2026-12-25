@@ -191,13 +191,13 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  }
  function rememberResident(p){
   if(!p?.route)return;
-  residentProfiles[profile()].set(residentKey(p.route),{id:p.id,variant:p.variant,frac:p.frac,sign:p.sign,pos:{...p.pos},heading:{...p.heading},health:p.health,combatHP:p.combatHP,state:p.state,engaged:p.engaged,role:roles[p.id],pauseUntil:p.pauseUntil,tripUntil:p.tripUntil});
+  residentProfiles[profile()].set(residentKey(p.route),{id:p.id,variant:p.variant,frac:p.frac,sign:p.sign,pos:{...p.pos},heading:{...p.heading},health:p.health,combatHP:p.combatHP,state:p.state,engaged:p.engaged,role:roles[p.id],pauseUntil:p.pauseUntil,tripUntil:p.tripUntil,crossingCommitted:p.crossingCommitted,waitingTraffic:p.waitingTraffic});
  }
  function placeWalker(i,r,cached=null){
   let p=walkers[i];
   if(!p){p={sprite:outdoors(createDriverNpc(B,scene)),variant:i%4};walkers[i]=p;}
   const dynamic=i>=baseCount(),id=dynamic?(cached?.id??nextResidentId++):i;
-  Object.assign(p,{id,variant:r.variant??i%4,engaged:false,combatPose:'idle',route:r,frac:r.offset,sign:i%2?-1:1,health:1,combatHP:maxCombatHP,state:'walk',stun:0,tripUntil:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset),pauseUntil:0,bump:null,bumpReady:0,paintVisible:false},cached??{}, {id,route:r});
+  Object.assign(p,{id,variant:r.variant??i%4,engaged:false,combatPose:'idle',route:r,frac:r.offset,sign:r.crossing?(r.offset<.5?1:-1):r.oneWay?1:i%2?-1:1,health:1,combatHP:maxCombatHP,state:'walk',stun:0,tripUntil:0,heading:normal(r.a,r.b),cooldown:0,pos:mix(r.a,r.b,r.offset),pauseUntil:0,bump:null,bumpReady:0,paintVisible:false,crossingCommitted:false,waitingTraffic:false},cached??{}, {id,route:r});
   if(dynamic)roles[id]=cached?.role??(r.variant%5===0?'flee':'counter');
   if(p.state==='walk')drawWalker(p,true);else p.sprite.setEnabled(false);
  }
@@ -261,7 +261,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
    let target=null;
    for(const [x,z] of choices){
     const q={x:hit.pos.x+x*.53,z:hit.pos.z+z*.53};
-    if([.25,.5,.75,1].every(t=>{const o=mix(hit.pos,q,t);return walkable(o)&&!walkers.slice(0,spots.length).some(p=>p!==hit&&p.state==='walk'&&dist(p.pos,o)<.52)})) {target=q;break;}
+    if([.25,.5,.75,1].every(t=>{const o=mix(hit.pos,q,t);return walkable(o)&&(riot||hit.route?.crossing||!town.pedestrianRoad?.(o))&&!walkers.slice(0,spots.length).some(p=>p!==hit&&p.state==='walk'&&dist(p.pos,o)<.52)})) {target=q;break;}
    }
    hit.heading=heading;hit.bump={from:{...hit.pos},to:target??{...hit.pos},start:clock,duration:.23};hit.bumpReady=clock+.65;hit.pauseUntil=clock+.62;
    if(clock>=nextBumpCaption){caption('«Ehi tu, cosa stai facendo?»',2.1,speaker);nextBumpCaption=clock+2.25;}
@@ -276,8 +276,24 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   p.sprite.update(p.pos,p.heading,moving,p.variant,pose);
   if(!p.paintVisible){p.sprite.setEnabled(true);p.paintVisible=true;}
  }
- function updateWalkers(dt,player){
-  const current=walkers.slice(0,spots.length);
+ function drivingVehicles(car){
+  const out=[];if(car&&Math.abs(car.speed??0)>.05)out.push({x:car.x,z:car.z,yaw:car.yaw,speed:car.speed,player:true});
+  for(const entry of town.traffic??[]){if(entry.claimed||entry.locked)continue;const p=entry.mesh?.position??entry;out.push({x:p.x,z:p.z,yaw:entry.mesh?.rotation?.y??entry.yaw??0,speed:entry.flow??0});}
+  return out;
+ }
+ function crossingClear(route,vehicles){
+  const c=route.crossing?.center;if(!c)return true;const time=dist(route.a,route.b)/Math.max(1.3,route.speed)+.65;
+  for(const v of vehicles){if(dist(v,c)>Math.min(135,Math.abs(v.speed)*time+9))continue;const dx=Math.sin(v.yaw)*v.speed,dz=Math.cos(v.yaw)*v.speed,den=dx*dx+dz*dz;
+   if(den<.04){if(dist(v,c)<3.2)return false;continue;}
+   const t=clamp(((c.x-v.x)*dx+(c.z-v.z)*dz)/den,0,time),q={x:v.x+dx*t,z:v.z+dz*t};
+   if(dist(q,c)<Math.max(3,route.crossing.width*.43))return false;
+  }return true;
+ }
+ function shouldYield(entry){if(riot)return false;const v=entry.mesh?.position??entry,yaw=entry.mesh?.rotation?.y??entry.yaw??0,dx=Math.sin(yaw),dz=Math.cos(yaw);
+  for(const p of walkers.slice(0,spots.length)){if(p.state!=='walk'||!p.route?.crossing||!p.crossingCommitted)continue;const c=p.route.crossing.center,rx=c.x-v.x,rz=c.z-v.z,front=rx*dx+rz*dz,side=Math.abs(rx*dz-rz*dx);if(front>=-1.0&&front<Math.max(7,(entry.flow??0)*1.5+3)&&side<p.route.crossing.width/2+1.5)return true;}return false;
+ }
+ function updateWalkers(dt,player,car){
+  const current=walkers.slice(0,spots.length),vehicles=riot?[]:drivingVehicles(car);
   if(riot&&player&&clock>=grace){
    const threatening=current.filter(p=>['approach','windup'].includes(fights.mood(p))).length;
    let free=Math.max(0,2-threatening);
@@ -301,24 +317,34 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
     if(t>=1)p.bump=null;
     continue;
    }
-   const passable=q=>walkable(q)&&(!player||dist(q,player)>=CONTACT_RADIUS||dist(q,player)>dist(p.pos,player));
+   const passable=q=>walkable(q)&&(riot||p.route.crossing||!town.pedestrianRoad?.(q)||town.pedestrianRoad?.(p.pos))&&(!player||dist(q,player)>=CONTACT_RADIUS||dist(q,player)>dist(p.pos,player));
    if(p.stun>0){p.stun-=dt;drawWalker(p,false);continue;}
    if(p.pauseUntil>clock){p.combatPose='idle';drawWalker(p,false);continue;}
    const response=fights.step(p,dt,player);p.combatPose=response?.pose??'idle';
    if(response){drawWalker(p,response.moving,p.combatPose);continue;}
    const q=p.route,len=dist(q.a,q.b);
+   // Crossing residents start on the pavement and wait for a clear approach.
+   // Once committed, they walk steadily across instead of turning back into
+   // traffic. Other residents never leave their sidewalk/shoulder route.
+   if(!riot&&q.crossing){
+    const c=q.crossing,atEdge=p.sign>0?p.frac<=c.from:p.frac>=c.to;
+    if(atEdge&&!p.crossingCommitted){if(!crossingClear(q,vehicles)){p.combatPose='idle';p.waitingTraffic=true;drawWalker(p,false);continue;}p.crossingCommitted=true;p.waitingTraffic=false;}
+    if(p.sign>0&&p.frac>=c.to||p.sign<0&&p.frac<=c.from)p.crossingCommitted=false;
+   }
    const target=mix(q.a,q.b,clamp(p.frac,0,1));
    const on=dist(p.pos,target);
    if(on>.088){
     const t=Math.min(1,dt*q.speed/Math.max(.05,on)),candidate=mix(p.pos,target,t);
-    if(passable(candidate)){p.heading=normal(p.pos,candidate);p.pos=candidate;}else{p.sign*=-1;p.frac=clamp(p.frac+p.sign*.045,0,1);}
+    if(passable(candidate)){p.heading=normal(p.pos,candidate);p.pos=candidate;}else if(!q.crossing&&!q.oneWay){p.sign*=-1;p.frac=clamp(p.frac+p.sign*.045,0,1);}
     drawWalker(p,true);continue;
    }
    let frac=p.frac+p.sign*dt*q.speed/len;
-   if(frac>1||frac<0){p.sign*=-1;frac=clamp(frac,0,1);if(p.route.key)p.pauseUntil=clock+.65+(p.id%3)*.65;}
+   if(frac>1||frac<0){frac=clamp(frac,0,1);p.crossingCommitted=false;
+    if(!riot&&q.oneWay){p.frac=frac;p.pauseUntil=clock+2.6;p.waitingTraffic=false;drawWalker(p,false);continue;}
+    p.sign*=-1;if(p.route.key)p.pauseUntil=clock+.65+(p.id%3)*.65;}
    const z=mix(q.a,q.b,frac);
    if(passable(z)){p.heading=normal(p.pos,z);p.pos=z;p.frac=frac;}
-   else {p.sign*=-1;p.frac=clamp(p.frac+p.sign*.018,0,1);}
+   else if(!q.crossing&&!q.oneWay){p.sign*=-1;p.frac=clamp(p.frac+p.sign*.018,0,1);}
    drawWalker(p,true);
   }
  }
@@ -551,7 +577,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  }
  function update(dt,car,from,drivers=[],player=null,focus=player??car){
   if(!active)return;
-  clock+=dt;paintFocus=focus??paintFocus;syncPopulation(focus);updateWalkers(dt,player);
+  clock+=dt;paintFocus=focus??paintFocus;syncPopulation(focus);updateWalkers(dt,player,car);
   // Quiet residents in the extended town pause for small neighborhood chatter.
   // Never interrupt the original authored core or the post-boato story.
   if(player&&!riot&&clock>=nextChatter&&dist(player,HOME)>12&&dist(player,AURORA)>12){
@@ -563,9 +589,9 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  function state(){
   return {stage:dispatch?.stage??'idle',queued:queue.length,delivered,lastHit,patient:dispatch?.patient.cause??null,waiting:queue.map(p=>p.cause),
    ambulance:amb?{x:getVehicle(amb).x,z:getVehicle(amb).z,rear:amb.getRearDoors?.()??0}:null,
-   encounter:fights.state(),profile:riot?'aftermath':'quiet',aggression:riot?aftermathAggression:.30,pedestrians:walkers.slice(0,spots.length).map(p=>({id:p.id,route:residentKey(p.route),variant:p.variant,x:p.pos.x,z:p.pos.z,state:p.state,health:p.combatHP,role:riot?roles[p.id]:null,reaction:fights.mood(p),pose:p.combatPose??'idle'}))};
+   encounter:fights.state(),profile:riot?'aftermath':'quiet',aggression:riot?aftermathAggression:.30,pedestrians:walkers.slice(0,spots.length).map(p=>({id:p.id,route:residentKey(p.route),variant:p.variant,x:p.pos.x,z:p.pos.z,state:p.state,health:p.combatHP,role:riot?roles[p.id]:null,reaction:fights.mood(p),pose:p.combatPose??'idle',routeKind:p.route?.kind,markedCrossing:p.route?.crossing?.marked,waitingTraffic:!!p.waitingTraffic,crossing:!!p.crossingCommitted}))};
  }
- return {start,setAftermath,setStreetView(on){overheadRoot.setEnabled(!!on);},reset,update,state,streetAction,bumpPlayer,admitAlley,saveCombat,restoreCombat,
+ return {start,setAftermath,setStreetView(on){overheadRoot.setEnabled(!!on);},reset,update,state,shouldYield,streetAction,bumpPlayer,admitAlley,saveCombat,restoreCombat,
   hasNearby:(pos,heading)=>Boolean(fights.find(walkers.slice(0,spots.length),pos,heading,'voice')),
   activeWarnings:()=>walkers.filter(p=>fights.mood(p)==='windup').map(p=>({...p.pos,id:p.id}))};
 }

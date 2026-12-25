@@ -1,6 +1,6 @@
 import {createFonteSymposia} from './fonteviva-symposia-r134.mjs';
 import {HOME,AURORA,ALLEY,routeFor} from './fonte-viva-story-r132.mjs';
-import {navigationGuide as streetGuide,navigationRoute,navigationTurn} from './fonteviva-navigation-r134.mjs?v=r135';
+import {navigationGuide as streetGuide,navigationRoute,navigationTurn} from './fonteviva-navigation-r134.mjs?v=r136';
 import {ENDING_START,chapterFinale} from './chapter-ending-r127.mjs';
 import {showStreetGlyphs} from './ludubo-street-dialogue-r100.mjs';
 import {preloadZenith} from './zenith-sprites-r96.mjs';
@@ -31,7 +31,7 @@ import {createAurora} from './aurora.mjs?v=r135';
 import {validateAuroraAtlas,validateAuroraPoses} from './aurora-sprite.mjs?v=r26';
 import {laneAction,laneActionTiming} from './arcade-scroll.mjs?v=r36';
 import {createAuroraCliff} from './aurora-cliff.mjs?v=r132';
-import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r134';
+import {createPedestrianRescue} from './pedestrian-rescue.mjs?v=r136';
 import {createDriverNpc} from './driver-npc.mjs?v=r130';
 import {driverReaction,localPoint,bestDoorSide,routeToDoor,pathLength,pointOnDoorPath} from './vehicle-beats.mjs?v=r13';
 import {makeIgnazioOverheadAtlas,makeIgnazioOverheadPunch,selectIgnazioOverhead,drawIgnazioCafeBreakfastSide} from './ignazio-topdown.mjs?v=r96';
@@ -43,7 +43,7 @@ import {createDemo6Continuation} from './demo6-continuation.mjs?v=r132';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
 import {createApartment} from './apartment.mjs?v=r130';
 import {paintNovelPage} from './letter-page.mjs?v=r55';
-import {createNeighborhood} from './neighborhood.mjs?v=r135';
+import {createNeighborhood} from './neighborhood.mjs?v=r136';
 import {createDriveFleet,vehicleHull,vehicleFootprint,footprintContact,obstacleFootprint,pointInFootprint,footprintInside,applyCollisionImpact,impactApproach} from './driving.mjs?v=r71';
 
 const $=id=>document.getElementById(id);
@@ -122,6 +122,15 @@ let camSwitch=false, oldMode=null;
 const wakeDuration=minimal?4.38:8.06;
 let wakePullStart=null;
 const riseTime=minimal?3.05:5.21;
+// Original Demo 6 rise atlas cels, anchored to the mattress, bed edge and
+// floor rather than placing an entire recovery animation at the floor spawn.
+function bedWakePose(t){
+ const elapsed=t-riseTime,bed={x:-3.37,z:1.49},edge={x:-2.89,z:1.43},land={x:-2.15,z:1.15};
+ if(elapsed<0)return {cel:0,x:bed.x,z:bed.z,lift:.555,bed:true};
+ if(elapsed<.38){const f=ease(elapsed/.38);return {cel:1,x:lerp(bed.x,edge.x,f),z:lerp(bed.z,edge.z,f),lift:.545,bed:true};}
+ if(elapsed<.79){const f=ease((elapsed-.38)/.41);return {cel:2,x:lerp(edge.x,land.x,f),z:lerp(edge.z,land.z,f),lift:lerp(.44,.015,f),bed:false};}
+ const f=ease((elapsed-.79)/.34),end=room?.spawn??{x:-2.08,z:.88};return {cel:-1,x:lerp(land.x,end.x,f),z:lerp(land.z,end.z,f),lift:0,bed:false};
+}
 let wasPausedForIndex=false,devRun=false,indexBootstrapping=false;
 function setDevRun(value){
  devRun=Boolean(value);game.dataset.dev=String(devRun);
@@ -351,8 +360,8 @@ function startGame(test=false){
  if(!room||paper.opened)return;
  if(storyIndex.inGame)storyIndex.close();setDevRun(test===true);postAurora=false;afterScene?.set(false);office?.hide();$('office-flash').setAttribute('hidden','');officeStory.reset();officeWorkDone=false;officeReturn=0;officeSitting=false;brawlEntry=null;alleyApproach=false;alleyFight?.reset();eveningHome=false;eveningLamp?.setEnabled(false);officeFocus=null;game.classList.remove('office-evening','evening-home','office-reading');paper.resetLog();streetReady=0;streetGesture=null;streetVoiceCue=0;vitals.reset();display.paint(vitals.state);runClock=0;defeated=false;checkpoint='room';serial++;paused=false;crossing=false;cafeVisited=false;wakeSaid=false;closeKind='';cafeGesture=null;cafeCliffBeat=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;aurora?.root.setEnabled(false);auroraCliff?.reset();game.classList.remove('unrest');$('modal').hidden=true;
  wakeSound();room.root.setEnabled(true);town.root.setEnabled(false);room.setDoor?.(false);
- room.ceiling?.(true);insideAvatar.plane.setEnabled(false);icon.setEnabled(false);shadow.setEnabled(false);
- pos={...room.spawn};heading={x:.4,z:.92};resetFleet();
+ room.ceiling?.(false);insideAvatar.plane.setEnabled(true);icon.setEnabled(false);shadow.setEnabled(true);
+ pos={x:-3.37,z:1.49};heading={x:1,z:0};resetFleet();
  fade.classList.remove('on');setPhase('wake');lids.classList.add('on');lids.style.setProperty('--aperture','0%');
  wakePullStart=null;camSwitch=true;
 }
@@ -777,19 +786,17 @@ function cameraAim(dt){
   aim.eye=new B.Vector3(f.x,f.eyeY,f.eyeZ);aim.target=new B.Vector3(f.x,f.targetY,f.targetZ);
   aim.ortho=false;aim.fov=f.fov;freeze(dt);return;
  }
- if(phase==='wake'&&phaseClock<riseTime){
-  const t=phaseClock,v=room.anchors?.eye??{x:-3.24,y:.92,z:2.55};
-  const u=minimal?ease((t-1.6)/1.8):ease((t-3.15)/2.48);
-  const target=new B.Vector3(lerp(v.x+.11,room.letter.x,u),lerp(3.1,room.letter.y+.15,u),lerp(v.z+.25,room.letter.z,u));
-  aim.eye=new B.Vector3(v.x+Math.sin(t*1.83)*.012,v.y+Math.cos(t*2.15)*.024+u*.44,v.z-.32*u);
-  aim.target=target;aim.ortho=false;aim.fov=.72;
+ if(phase==='wake'&&phaseClock<riseTime+.79){
+  const t=phaseClock,shift=ease((t-riseTime)/.79);
+  aim.eye=new B.Vector3(lerp(-3.37,-2.62,shift),4.15,-3.85);
+  aim.target=new B.Vector3(lerp(-3.27,-2.70,shift),.88,1.42);aim.ortho=false;aim.fov=.79;
  }else if(phase==='room'||phase==='inspect'||phase==='wake'){
   if(phase==='wake'){
    // Take off from the actual last POV frame, then hand the exact room
    // exploration pose to the player. The path rises after clearing the room.
    wakePullStart??={eye:camera.position.clone(),target:camera._tvTarget.clone(),fov:camera.fov};
    const a=wakePullStart,r=INDOOR_EXPLORE,q=roomCameraCenter(pos,canvas.clientWidth/Math.max(1,canvas.clientHeight));
-   const u=ease((phaseClock-riseTime)/(wakeDuration-riseTime-.16)),v=1-u;
+   const u=ease((phaseClock-riseTime-.79)/Math.max(.16,wakeDuration-riseTime-.95)),v=1-u;
    const end=new B.Vector3(q.x,r.height,q.z-r.setback),focus=new B.Vector3(q.x,r.targetY,q.z);
    const p1=new B.Vector3(a.eye.x-.09,a.eye.y+.18,a.eye.z-.85),p2=new B.Vector3(q.x-.88,2.32,end.z+2.88);
    aim.eye=a.eye.scale(v*v*v).add(p1.scale(3*v*v*u)).add(p2.scale(3*v*u*u)).add(end.scale(u*u*u));
@@ -829,7 +836,7 @@ function aperture(t){
 function captureSafe(){
  if(window.__introQA)return;
  window.__introQA={
-  get state(){return {phase,night:night?.state??null,score:score.state,demo6:inContinuation()?continuation?.state:null,evy:phase==='evy'?mission?.state:null,postAurora,officeReturn,alleyPassers:phase==='street'&&officeReturn===1&&alleyApproach?alleyFight.logic.actors.map(x=>({...x.pos})):null,brawl:phase==='brawl'?{beat:brawlBeat,stone:alleyFight.logic.stone?.status,held:alleyFight.logic.held?.id,loose:alleyFight.logic.loose.map(({id,x,z,status})=>({id,x,z,status})),stonePosition:alleyFight.logic.stone?{x:alleyFight.logic.stone.x,z:alleyFight.logic.stone.z}:null,enemies:alleyFight.logic.actors.map(x=>({id:x.id,x:x.pos.x,z:x.pos.z,hp:x.hp,pose:x.pose,progress:x.progress,variant:x.variant,cel:alleyFight.art[x.id].avatar.mesh.metadata}))}:null,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',driveMode,clock:phaseClock,car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,symposia:symposia?.state()??[],vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
+  get state(){return {phase,wakePose:phase==='wake'?{...bedWakePose(phaseClock),spriteY:insideAvatar?.plane?.position?.y}:null,night:night?.state??null,score:score.state,demo6:inContinuation()?continuation?.state:null,evy:phase==='evy'?mission?.state:null,postAurora,officeReturn,alleyPassers:phase==='street'&&officeReturn===1&&alleyApproach?alleyFight.logic.actors.map(x=>({...x.pos})):null,brawl:phase==='brawl'?{beat:brawlBeat,stone:alleyFight.logic.stone?.status,held:alleyFight.logic.held?.id,loose:alleyFight.logic.loose.map(({id,x,z,status})=>({id,x,z,status})),stonePosition:alleyFight.logic.stone?{x:alleyFight.logic.stone.x,z:alleyFight.logic.stone.z}:null,enemies:alleyFight.logic.actors.map(x=>({id:x.id,x:x.pos.x,z:x.pos.z,hp:x.hp,pose:x.pose,progress:x.progress,variant:x.variant,cel:alleyFight.art[x.id].avatar.mesh.metadata}))}:null,office:phase==='office'?{...officeStory.state(phaseClock),staff:office.staffState()}:null,vitals:vitals.state,pos:{...pos},engine:B?.Engine?.Version,render:{w:engine.getRenderWidth(),h:engine.getRenderHeight(),cssW:canvas.clientWidth,cssH:canvas.clientHeight,dpr:window.devicePixelRatio},driving:phase==='drive',driveMode,clock:phaseClock,car:{x:driver?.x,z:driver?.z,yaw:driver?.yaw,speed:driver?.speed},shots:streetShots?.state(),reverseArmed:vehInput.reverseArmed,target:modeTarget?.kind??null,cafe:phase==='cafe'?aurora?.state():null,cafeGesture:cafeGesture?{...cafeGesture}:null,chapter:chapter.textContent,axes:axes(),camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,mode:camera.mode,fov:camera.fov,target:camera._tvTarget?{x:camera._tvTarget.x,y:camera._tvTarget.y,z:camera._tvTarget.z}:null},damageStage:driver?.damageStage,rescue:streetRescue?.state()??null,symposia:symposia?.state()??[],vehicleBeat:vehicleBeat?{kind:vehicleBeat.kind,door:vehicleBeat.entry.getDoor?.()??0,occupied:!!vehicleBeat.occupied}:null,lastVehicleEvent,driverNpcs:driverNpcs.map(n=>({mode:n.mode,x:n.pos.x,z:n.pos.z})),overhead:icon?.metadata??null,interactionRing:interactionRing?.isEnabled()?{x:interactionRing.position.x,y:interactionRing.position.y,z:interactionRing.position.z,scale:interactionRing.scaling.x}:null}},
   get stageSprites(){
   const outside=scene.meshes.filter(m=>/^(Conducente dall’alto|Soccorritore|Barella da trasporto|Persona a terra)/.test(m.name));
   const inside=scene.meshes.filter(m=>m.metadata?.art&&m.isEnabled());
@@ -850,8 +857,11 @@ function loop(){
    lids.style.setProperty('--aperture',aperture(phaseClock)+'%');
    game.classList.toggle('blurry',!minimal&&phaseClock>1.47&&phaseClock<2.77);
    if(!wakeSaid&&phaseClock>(minimal?1.7:3.29)){wakeSaid=true;say('«Oddio, che ore sono? Ho fatto tardi anche ieri sera.»',2.45,playerSpeaker)}
-   if(phaseClock>=riseTime){if(!insideAvatar.plane.isEnabled()){room.ceiling?.(false);lids.classList.remove('on');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);}insideAvatar.draw(0,false,phaseClock-riseTime);shadow.position.set(pos.x,.019,pos.z);}
-   if(phaseClock>wakeDuration){room.ceiling?.(false);lids.classList.remove('on');game.classList.remove('blurry');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);setPhase('room');say('La Lettera 22 è ancora sul tavolino. È ora di uscire.',3.1);}
+   const pose=bedWakePose(phaseClock);pos={x:pose.x,z:pose.z};insideAvatar.plane.setEnabled(true);room.ceiling?.(false);
+   if(phaseClock>=riseTime)lids.classList.remove('on');
+   insideAvatar.draw(0,false,pose.cel<0?-1:pose.cel*.16+.001);insideAvatar.plane.position.y=.81+pose.lift;
+   shadow.setEnabled(pose.bed||pose.lift<.08);shadow.position.set(pos.x,pose.bed?.551:.019,pos.z);shadow.scaling.x=pose.bed&&pose.cel===0?1.65:1;shadow.scaling.y=pose.bed&&pose.cel===0?.45:.71;
+   if(phaseClock>wakeDuration){pos={...room.spawn};heading={x:.4,z:.92};shadow.scaling.x=1;shadow.scaling.y=.71;room.ceiling?.(false);lids.classList.remove('on');game.classList.remove('blurry');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);setPhase('room');say('La Lettera 22 è ancora sul tavolino. È ora di uscire.',3.1);}
   }
   if(phase==='room'||phase==='street')walkStep(dt);
   if(phase==='street'&&officeReturn===1&&!crossing)prepareBrawl(dt);
@@ -1143,6 +1153,7 @@ function stopCollidedVehicle(hit){
  else if(hit.vehicle)hit.vehicle.speed=0;
 }
 const ambientCollisions={
+ shouldYield(entry){return streetRescue?.shouldYield?.(entry)??false;},
  canMove(entry,q){return canCar(q.x,q.z,q.yaw,fleet.get(entry));},
  onContact(entry,hit,speed,yaw){
   const controller=fleet.get(entry);
