@@ -83,8 +83,11 @@ for(const [id,k,name,p] of URBAN_OBJECTS)if(!mappedPOIs.some(o=>o.id===id))mappe
 const trees=gridIndex(CELL,mappedPOIs.filter(o=>o.k==='tree'),o=>o.b);
 const poiIndex=gridIndex(CELL,mappedPOIs,o=>o.b);
 const areaIndex=gridIndex(CELL,sourceAreas,o=>o.b);
+// OSM tunnel=yes/culvert: exact geometry matches against the immutable R130 map.
+// These channels are underground, so no surface water, walls or collision.
+const undergroundWater=new Set([3,8,9,12,13,14,16,22,23,27,34,35,38,39,56,67,69,73,74,78,81,82,83,84,87,88,92,103,111,113,118,121,122,124,130,137,138,140,152,153,154,155,157,159,162,163,164,165,167,173,174,179,181,183,184,185,186,188,190,192,194,195,197,199,201,219,226,229,232,234,236,239,255,258,262,264,265,275,288,289,292,294,296,300,311,313,315,317,319,321,322,324,329,332,335,337,339,343,345,347,350,352,358,359,361,363,365,369,370,372,375,377,378,379,380,381,383,384,386,389,416,422,430,431,433,435,437,439,441,446,447,450,451,453,455,459,462,469,470,473,477,478,484,495,496,499,501,502,507,509,510,511,514,515,516,517,521,522,523,524,525,531,532,535,536,538,546,548,549,552,553,555,560,565,572,574,576,577,578,582,586,588,589,593,595,597,599,601,605,606,607,609,616,623,631,635,637,639,643,645,647,648,653,654,666,669,670,678,680,681,682,685,689,691,693,695,697]);
 const lineSegments=[];
-for(const [k,p] of geo.lines)for(let i=1;i<p.length;i++)for(const [a,b] of outsideSegments(p[i-1],p[i]))for(const [c,d] of splitSegment(a,b)){lineSegments.push({k,a:c,b:d,bb:boxOf([c,d])});}
+for(const [k,p] of geo.lines.filter((_,index)=>!undergroundWater.has(index)))for(let i=1;i<p.length;i++)for(const [a,b] of outsideSegments(p[i-1],p[i]))for(const [c,d] of splitSegment(a,b)){lineSegments.push({k,a:c,b:d,bb:boxOf([c,d])});}
 const lineIndex=gridIndex(CELL,lineSegments,o=>o.bb);
 function buildingsAt(p,r=.5){return buildingIndex.query(around(p,r)).some(o=>inside(p,o.p));}
 // Add lamp posts at actual mapped coordinates and at observed lit-road spacing, as in the approved diorama.

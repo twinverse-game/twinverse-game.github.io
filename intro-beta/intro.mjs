@@ -43,7 +43,7 @@ import {createDemo6Continuation} from './demo6-continuation.mjs?v=r132';
 import {createAdaptiveScore,scoreCueForScene} from './score.mjs?v=r72';
 import {createApartment} from './apartment.mjs?v=r130';
 import {paintNovelPage} from './letter-page.mjs?v=r55';
-import {createNeighborhood} from './neighborhood.mjs?v=r136';
+import {createNeighborhood} from './neighborhood.mjs?v=r137';
 import {createDriveFleet,vehicleHull,vehicleFootprint,footprintContact,obstacleFootprint,pointInFootprint,footprintInside,applyCollisionImpact,impactApproach} from './driving.mjs?v=r71';
 
 const $=id=>document.getElementById(id);
@@ -119,9 +119,11 @@ const down=new Set();
 const touch={id:null,x:0,y:0};
 const aim={eye:null,target:null,fov:.75,ortho:false,width:14,snap:false};
 let camSwitch=false, oldMode=null;
-const wakeDuration=minimal?4.38:8.06;
+const wakePOVEnd=minimal?3.05:5.21;
+const bedRevealHold=minimal?.42:.70;
+const wakeDuration=(minimal?4.38:8.06)+bedRevealHold;
 let wakePullStart=null;
-const riseTime=minimal?3.05:5.21;
+const riseTime=wakePOVEnd+bedRevealHold;
 // Original Demo 6 rise atlas cels, anchored to the mattress, bed edge and
 // floor rather than placing an entire recovery animation at the floor spawn.
 function bedWakePose(t){
@@ -360,7 +362,7 @@ function startGame(test=false){
  if(!room||paper.opened)return;
  if(storyIndex.inGame)storyIndex.close();setDevRun(test===true);postAurora=false;afterScene?.set(false);office?.hide();$('office-flash').setAttribute('hidden','');officeStory.reset();officeWorkDone=false;officeReturn=0;officeSitting=false;brawlEntry=null;alleyApproach=false;alleyFight?.reset();eveningHome=false;eveningLamp?.setEnabled(false);officeFocus=null;game.classList.remove('office-evening','evening-home','office-reading');paper.resetLog();streetReady=0;streetGesture=null;streetVoiceCue=0;vitals.reset();display.paint(vitals.state);runClock=0;defeated=false;checkpoint='room';serial++;paused=false;crossing=false;cafeVisited=false;wakeSaid=false;closeKind='';cafeGesture=null;cafeCliffBeat=0;cafeSpeechUntil=0;cafeBackgroundSpeechUntil=0;aurora?.root.setEnabled(false);auroraCliff?.reset();game.classList.remove('unrest');$('modal').hidden=true;
  wakeSound();room.root.setEnabled(true);town.root.setEnabled(false);room.setDoor?.(false);
- room.ceiling?.(false);insideAvatar.plane.setEnabled(true);icon.setEnabled(false);shadow.setEnabled(true);
+ room.ceiling?.(true);insideAvatar.plane.setEnabled(false);icon.setEnabled(false);shadow.setEnabled(false);
  pos={x:-3.37,z:1.49};heading={x:1,z:0};resetFleet();
  fade.classList.remove('on');setPhase('wake');lids.classList.add('on');lids.style.setProperty('--aperture','0%');
  wakePullStart=null;camSwitch=true;
@@ -786,13 +788,19 @@ function cameraAim(dt){
   aim.eye=new B.Vector3(f.x,f.eyeY,f.eyeZ);aim.target=new B.Vector3(f.x,f.targetY,f.targetZ);
   aim.ortho=false;aim.fov=f.fov;freeze(dt);return;
  }
- if(phase==='wake'&&phaseClock<riseTime+.79){
+ if(phase==='wake'&&phaseClock<wakePOVEnd){
+  const t=phaseClock,v=room.anchors?.eye??{x:-3.24,y:.92,z:2.55};
+  const u=minimal?ease((t-1.6)/1.8):ease((t-3.15)/2.48);
+  const target=new B.Vector3(lerp(v.x+.11,room.letter.x,u),lerp(3.1,room.letter.y+.15,u),lerp(v.z+.25,room.letter.z,u));
+  aim.eye=new B.Vector3(v.x+Math.sin(t*1.83)*.012,v.y+Math.cos(t*2.15)*.024+u*.44,v.z-.32*u);
+  aim.target=target;aim.ortho=false;aim.fov=.72;
+ }else if(phase==='wake'&&phaseClock<riseTime+.79){
   const t=phaseClock,shift=ease((t-riseTime)/.79);
   aim.eye=new B.Vector3(lerp(-3.37,-2.62,shift),4.15,-3.85);
   aim.target=new B.Vector3(lerp(-3.27,-2.70,shift),.88,1.42);aim.ortho=false;aim.fov=.79;
  }else if(phase==='room'||phase==='inspect'||phase==='wake'){
   if(phase==='wake'){
-   // Take off from the actual last POV frame, then hand the exact room
+   // Take off from the actual last bed shot, then hand the exact room
    // exploration pose to the player. The path rises after clearing the room.
    wakePullStart??={eye:camera.position.clone(),target:camera._tvTarget.clone(),fov:camera.fov};
    const a=wakePullStart,r=INDOOR_EXPLORE,q=roomCameraCenter(pos,canvas.clientWidth/Math.max(1,canvas.clientHeight));
@@ -857,10 +865,13 @@ function loop(){
    lids.style.setProperty('--aperture',aperture(phaseClock)+'%');
    game.classList.toggle('blurry',!minimal&&phaseClock>1.47&&phaseClock<2.77);
    if(!wakeSaid&&phaseClock>(minimal?1.7:3.29)){wakeSaid=true;say('«Oddio, che ore sono? Ho fatto tardi anche ieri sera.»',2.45,playerSpeaker)}
-   const pose=bedWakePose(phaseClock);pos={x:pose.x,z:pose.z};insideAvatar.plane.setEnabled(true);room.ceiling?.(false);
-   if(phaseClock>=riseTime)lids.classList.remove('on');
+   const pose=bedWakePose(phaseClock);pos={x:pose.x,z:pose.z};
+   const reveal=phaseClock>=wakePOVEnd;
+   if(reveal&&!insideAvatar.plane.isEnabled()){room.ceiling?.(false);lids.classList.remove('on');insideAvatar.plane.setEnabled(true);camSwitch=true;}
+   if(reveal){
    insideAvatar.draw(0,false,pose.cel<0?-1:pose.cel*.16+.001);insideAvatar.plane.position.y=.81+pose.lift;
    shadow.setEnabled(pose.bed||pose.lift<.08);shadow.position.set(pos.x,pose.bed?.551:.019,pos.z);shadow.scaling.x=pose.bed&&pose.cel===0?1.65:1;shadow.scaling.y=pose.bed&&pose.cel===0?.45:.71;
+   }
    if(phaseClock>wakeDuration){pos={...room.spawn};heading={x:.4,z:.92};shadow.scaling.x=1;shadow.scaling.y=.71;room.ceiling?.(false);lids.classList.remove('on');game.classList.remove('blurry');insideAvatar.plane.setEnabled(true);shadow.setEnabled(true);setPhase('room');say('La Lettera 22 è ancora sul tavolino. È ora di uscire.',3.1);}
   }
   if(phase==='room'||phase==='street')walkStep(dt);
