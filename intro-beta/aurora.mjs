@@ -311,7 +311,9 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
  for(let x=2;x<=13.8;x+=.60)flat(x,2.87,.34,.055,amber,.027);
  for(let x=.60;x<=20.0;x+=.51)flat(x,-2.62,.29,.043,trim,.027);
  for(const x of [3.1,7.7,17.4]){box(x,1.75,6.399,2.3,1.4,.064,window,'Vetro opaco Aurora a filo parete');box(x,1.75,6.364,.06,1.4,.019,border,'Montante');}
- for(const x of [4.1,9.3,14.4,18.75]){const a=box(x,.031,-1.89,.36,.017,.065,softGold,'Freccia pavimento destra');a.rotation.y=.54;const b=box(x,.032,-2.08,.36,.017,.065,softGold,'Freccia pavimento destra');b.rotation.y=-.54;}
+ const floorArrows=[];
+ for(const x of [4.1,9.3,14.4,18.75]){const pivot=new B.TransformNode('Freccia pavimento Aurora',scene);pivot.parent=root;pivot.position.set(x,0,-1.985);const a=box(0,.031,.095,.36,.017,.065,softGold,'Freccia pavimento',pivot);a.rotation.y=.54;const b=box(0,.032,-.095,.36,.017,.065,softGold,'Freccia pavimento',pivot);b.rotation.y=-.54;floorArrows.push(pivot);}
+ function orientFloorArrows(back){for(const arrow of floorArrows)arrow.rotation.y=back?Math.PI:0;}
  const ring=(x,z)=>{
   const o=B.MeshBuilder.CreateTorus('Segno interazione Aurora',{diameter:1.28,thickness:.049,tessellation:30},scene);
   o.position.set(x,.04,z);o.material=softGold;o.parent=root;o.isPickable=false;return o;
@@ -451,7 +453,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
   }
   for(const [i,n] of tables.entries()){n.phase='seated';n.seated=true;n.i=i+crowd.length;n.pos={x:n.x,z:n.z};n.heading={x:-n.side,z:0};n.art?.setEnabled(true);n.art?.update({x:n.x,z:n.z,seatSide:n.side},{x:-n.side,z:0},false,'sit');}
   for(const n of staff){n.art?.setEnabled(true);n.art?.update(n,{x:0,z:-1},false,'work');}
-  trayModel.setEnabled(false);registerRing.setEnabled(true);exitRing.setEnabled(false);
+  trayModel.setEnabled(false);registerRing.setEnabled(true);exitRing.setEnabled(false);orientFloorArrows(false);
   for(const accent of accents)accent.setEnabled(false);
  }
  function canStand(x,z){
@@ -518,7 +520,7 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
    if(!trayModel.isEnabled(true))trayModel.setEnabled(true);
    if(notice!=='tray'){notice='tray';cue={kind:'tray',caption:'«Ecco qui! Il vassoio è pronto.»',speaker:staff[0].art?.speaker};}
   }
-  if(phase==='eating'&&clock>=finishAt){phase='served';exitRing.setEnabled(true);cue={kind:'served',caption:'Colazione fatta. Torna alla porta a sinistra.'};}
+  if(phase==='eating'&&clock>=finishAt){phase='served';orientFloorArrows(true);exitRing.setEnabled(true);cue={kind:'served',caption:'Colazione fatta. Torna alla porta a sinistra.'};}
   registerRing.setEnabled(phase==='queue'||phase==='ordered');
   registerRing.scaling.set(.94+Math.sin(clock*4)*.06,1,.94+Math.sin(clock*4)*.06);
   exitRing.scaling.set(.98+Math.sin(clock*4)*.10,1,.98+Math.sin(clock*4)*.10);
@@ -640,13 +642,13 @@ export function createAurora(B,scene,{createPatron,atlas}={}){
   }
   return null;
  }
- function state(){return {phase,asked,served,madeRoom,seated:tables.length,staff:staff.length,rivalHits,retaliationStarts,fleeing:Number.isFinite(fleeAt),escaped:served,attackSlots:pressure(players[0]?.x??0)<.24?1:pressure(players[0]?.x??0)<.52?2:pressure(players[0]?.x??0)<.77?3:4,art:crowd[0]?.art?.mesh?.metadata?.art??'unknown',cooldown:Math.max(0,(actors.get('p1')?.readyAt??0)-clock),tray:phase==='ordered'&&clock>=collectAt,queue:crowd.filter(n=>n.phase!=='gone').map(n=>({x:n.pos.x,z:n.pos.z,pose:n.knock?(clock-n.knock.at<(n.knock.move==='grapple'?.29:.34)?'fall':clock-n.knock.at<(n.knock.move==='grapple'?.73:.78)?'down':'recover'):n.intent==='tell'?'tell':n.retaliate?'retaliate':n.turn?'startle':n.phase}))};}
+ function state(){return {phase,floorArrows:floorArrows.map(a=>a.rotation.y===Math.PI?'left':'right'),asked,served,madeRoom,seated:tables.length,staff:staff.length,rivalHits,retaliationStarts,fleeing:Number.isFinite(fleeAt),escaped:served,attackSlots:pressure(players[0]?.x??0)<.24?1:pressure(players[0]?.x??0)<.52?2:pressure(players[0]?.x??0)<.77?3:4,art:crowd[0]?.art?.mesh?.metadata?.art??'unknown',cooldown:Math.max(0,(actors.get('p1')?.readyAt??0)-clock),tray:phase==='ordered'&&clock>=collectAt,queue:crowd.filter(n=>n.phase!=='gone').map(n=>({x:n.pos.x,z:n.pos.z,pose:n.knock?(clock-n.knock.at<(n.knock.move==='grapple'?.29:.34)?'fall':clock-n.knock.at<(n.knock.move==='grapple'?.73:.78)?'down':'recover'):n.intent==='tell'?'tell':n.retaliate?'retaliate':n.turn?'startle':n.phase}))};}
  reset();
  function restoreProgress(progress){
   reset();
   if(progress==='ordered'){phase='ordered';collectAt=0;notice='tray';trayModel.setEnabled(true);}
   if(progress==='served'||progress==='eating'){
-   phase='served';asked=true;fleeAt=0;served=crowd.length+tables.length;
+   phase='served';orientFloorArrows(true);asked=true;fleeAt=0;served=crowd.length+tables.length;
    for(const n of [...crowd,...tables]){n.phase='gone';n.art?.setEnabled(false);}
    registerRing.setEnabled(false);exitRing.setEnabled(true);
   }

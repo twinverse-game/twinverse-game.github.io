@@ -70,11 +70,16 @@ export function createArcadeHud(root){
    if(ignazio||evy){speech.classList.remove('talking');void speech.offsetWidth;speech.classList.add('talking')}
    words.textContent=text;caption.hidden=false;
   },
+  turn(kind){
+   const paths={straight:'M12 23V9H6L15 0l9 9h-6v14z',right:'M5 23V10a7 7 0 0 1 7-7h6V0l12 9-12 8v-6h-6v12z',left:'M25 23V10a7 7 0 0 0-7-7h-6V0L0 9l12 8v-6h6v12z',uturn:'M5 23V9a9 9 0 0 1 18 0v5h6l-9 10-9-10h6V9a3 3 0 0 0-6 0v14z'};
+   const key='turn-'+kind;if(dirCache!==key){dirCache=key;arrow.dataset.dir=key;arrow.dataset.navigation='true';arrow.style.setProperty('--go-angle','0deg');arrow.querySelector('path').setAttribute('d',paths[kind]??paths.straight);}
+   arrow.hidden=false;
+  },
   go(dx,dy){
    if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<.015){arrow.hidden=true;return}
    const direction=((Math.round(Math.atan2(dy,dx)*4/Math.PI)%8)+8)%8,key=String(direction);
    if(dirCache!==key){
-    dirCache=key;arrow.dataset.dir=key;
+    dirCache=key;arrow.dataset.dir=key;delete arrow.dataset.navigation;arrow.querySelector('path').setAttribute('d','M1 7h15V1h5v4h4v4h4v6h-4v4h-4v4h-5v-6H1z');
     arrow.style.setProperty('--go-angle',direction*45+'deg');
    }
    arrow.hidden=false;

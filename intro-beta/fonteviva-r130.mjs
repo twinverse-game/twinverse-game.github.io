@@ -1,3 +1,4 @@
+import {rail,UNDERPASSES,tunnelAt,railCovered,underpassVisual,envelope} from './fonteviva-rail-r135.mjs';
 import {PARKING_STALLS,PARKING_AUDIT} from './fonteviva-parking-r134.mjs';
 import {vehicleFootprint,footprintContact,obstacleFootprint} from './driving.mjs?v=r15';
 import {LAYOUT} from './fonteviva-layout-r134.mjs';
@@ -214,6 +215,11 @@ for(const o of sourceAreas.filter(a=>parkAreaKinds.has(a.k))){const p=ring(o.p);
 const mappedBollards=[];for(const [id,k,p] of ACCESS.gates){if(k!=='bollard'||protectedPoint(p,.35)||buildingsAt(p))continue;const q={id,p,b:around(p,.25)};mappedBollards.push(q);const prop={...q.b,id,kind:'object',label:'Dissuasore'};mappedProps.push(prop);mappedPropIndex.add(prop);}
 const bollardIndex=gridIndex(CELL,mappedBollards,o=>o.b);
 function drawParkKerb(d,o){if(o.path){const p=midpoint(o.a,o.b);d.cube(p[0],.37,p[1],.17,.74,.17,col('#777c78'));return;}d.strip(o.a,o.b,.28,.20,col('#8e9082'));d.face(o.a,o.b,0,.20,col('#77796b'));d.face(o.b,o.a,0,.20,col('#77796b'));}
+// Existing property/ditch geometry must not close surveyed tunnel mouths.
+for(let i=mappedSolids.length-1;i>=0;i--){const o=mappedSolids[i],p=center(o);if(o.kind==='wall'&&tunnelAt(p[0],p[1],false,.2,1.4))mappedSolids.splice(i,1);}
+for(let i=vehicleOnly.length-1;i>=0;i--){const o=vehicleOnly[i],p=center(o);if(tunnelAt(p[0],p[1],true,.2,1.4))vehicleOnly.splice(i,1);}
+mappedSolids.push(...rail.solids);vehicleOnly.push(...rail.vehicleOnly);
+const railWallIndex=gridIndex(CELL,rail.walls,o=>o.bb);
 const mappedSolidIndex=gridIndex(24,mappedSolids);
 function drawBarrier(d,o){
  const {a,b,k}=o,h=k==='hedge'?1.03:k==='wall'||k==='city_wall'||k==='retaining_wall'?1.32:1.55,w=k==='hedge'?.50:k==='wall'||k==='city_wall'||k==='retaining_wall'?.38:.22;
@@ -305,7 +311,7 @@ function groundTile(B,scene,holder,b,key){
  const wide={minX:b.minX-9,maxX:b.maxX+9,minZ:b.minZ-9,maxZ:b.maxZ+9};
  for(const o of waterPaintIndex.query(wide)){const w=waterWidth(o.k);stroke(o.a,o.b,w+.45,'#606f65','round');stroke(o.a,o.b,w,palettes.water,'round');}
  for(const o of lineIndex.query(wide)){
-  if(['rail','light_rail','disused'].includes(o.k)){stroke(o.a,o.b,3,'#746f62','round');stroke(o.a,o.b,1.4,'#444746','round');}
+  if(['rail','light_rail','disused'].includes(o.k))continue;
   else if(o.k==='hedge'||o.k==='tree_row')stroke(o.a,o.b,.72,'#627155','round');
  }
  const roadsHere=roadIndex.query(wide);
@@ -320,6 +326,23 @@ function groundTile(B,scene,holder,b,key){
   if(o.k==='crossing'){const q=nearestRoad(o.p,13);if(!q||q.d>4)continue;const l=dist(q.o.a,q.o.b),dx=(q.o.b[0]-q.o.a[0])/l,dz=(q.o.b[1]-q.o.a[1])/l;for(let i=-Math.floor(q.o.w*.66);i<=Math.floor(q.o.w*.66);i++){const p=[x-dz*i*.7,z+dx*i*.7];stroke([p[0]-dx*.48,p[1]-dz*.48],[p[0]+dx*.48,p[1]+dz*.48],.33,palettes.paint);}}
  }
  for(const o of stallIndex.query(wide)){const {p,along,side}=o,at=(u,v)=>[p[0]+along[0]*u+side[0]*v,p[1]+along[1]*u+side[1]*v];const hl=o.halfLength,hw=o.halfWidth;for(const v of [-hw,hw])stroke(at(-hl,v),at(hl,v),.10,palettes.paint);if(o.mode==='parallel'){stroke(at(-hl,-hw),at(-hl,hw),.10,palettes.paint);stroke(at(hl,-hw),at(hl,hw),.10,palettes.paint);}else stroke(at(-hl,-hw),at(-hl,hw),.10,palettes.paint);}
+ // R135: short tunnel approaches, then the continuous above-ground tracks.
+ for(const t of UNDERPASSES){if(!over(boxOf(t.p),wide,2))continue;for(let i=1;i<t.p.length;i++){
+  const a=t.p[i-1],z=t.p[i],l=dist(a,z),n=Math.max(1,Math.ceil(l/1.2));
+  for(let j=0;j<n;j++){const u=j/n,v=(j+1)/n,p=[a[0]+(z[0]-a[0])*u,a[1]+(z[1]-a[1])*u],q=[a[0]+(z[0]-a[0])*v,a[1]+(z[1]-a[1])*v],m=midpoint(p,q);
+   if(railCovered(...m))continue;const depth=underpassVisual(...m,t.car).depth,shade=Math.round(85-34*depth/3.1),gray='#'+[shade,shade,shade+3].map(x=>x.toString(16).padStart(2,'0')).join('');stroke(p,q,t.w+0.65,'#85827a');stroke(p,q,t.w,gray);
+  }
+ }}
+ // One continuous ballast surface covers all road markings below the deck.
+ const railLow=[],railHigh=[];for(let x=b.minX-1;x<=b.maxX+1;x+=1){const e=envelope(x);if(e){railLow.push([x,e[0]]);railHigh.push([x,e[1]]);}}
+ if(railLow.length>1&&Math.min(...railLow.map(p=>p[1]))<b.maxZ+2&&Math.max(...railHigh.map(p=>p[1]))>b.minZ-2)polygon({p:[...railLow,...railHigh.reverse()]},'#6e685e');
+ const railHere=lineIndex.query(wide).filter(o=>['rail','light_rail','disused'].includes(o.k));
+ for(const o of railHere)stroke(o.a,o.b,3.3,'#80766a','round');
+ for(const o of railHere){
+  const l=dist(o.a,o.b);if(l<.05)continue;const dx=(o.b[0]-o.a[0])/l,dz=(o.b[1]-o.a[1])/l;
+  for(let j=0;j<l;j+=.65){const x=o.a[0]+dx*j,z=o.a[1]+dz*j;stroke([x-dz*1.12,z+dx*1.12],[x+dz*1.12,z-dx*1.12],.19,'#4e4841');}
+  for(const sign of [-1,1]){const x=-dz*.76*sign,z=dx*.76*sign;stroke([o.a[0]+x,o.a[1]+z],[o.b[0]+x,o.b[1]+z],.15,'#34393a','round');stroke([o.a[0]+x-.045,o.a[1]+z],[o.b[0]+x-.045,o.b[1]+z],.06,'#a5a8a2','round');}
+ }
  if(pointIn(geo.rescueBase[0],geo.rescueBase[1],wide)){const p=geo.rescueBase;rect(p[0],p[1],7,5,'#5b605e');rect(p[0],p[1],.38,1.7,'#b4c6bc');rect(p[0],p[1],1.7,.38,'#b4c6bc');}
  c.restore();texture.update();texture.hasAlpha=false;texture.wrapU=texture.wrapV=B.Texture.CLAMP_ADDRESSMODE;texture.anisotropicFilteringLevel=4;
  const mat=makeMat(B,scene,'Fonteviva suolo opaco '+key,0);mat.disableLighting=true;mat.emissiveColor=B.Color3.White();mat.diffuseTexture=texture;mat.diffuseColor=B.Color3.White();mat.specularColor=B.Color3.Black();
@@ -394,7 +417,7 @@ export function attachFonteviva(B,scene,town){
  town.coreBounds=null;town.bounds={...geo.bounds};for(const o of mappedSolids)town.solids.push(o);for(const o of mappedProps)town.props.push(o);
  const solidsIdx=gridIndex(24,town.solids),propsIdx=gridIndex(24,town.props),driveOnlyIdx=gridIndex(24,vehicleOnly);town.vehicleOnly=vehicleOnly;town.nearVehicleOnly=b=>driveOnlyIdx.query(b);
  town.nearSolids=b=>solidsIdx.query(b);town.nearProps=b=>propsIdx.query(b);town.nearRoads=b=>roadIndex.query(b).filter(o=>DRIVE.has(o.k));
- town.cityRoutesNear=cityRoutesNear;town.fontePrivate=p=>privateIndex.query(around([p.x,p.z],1)).some(a=>inArea([p.x,p.z],a))&&roadClearance([p.x,p.z],1.6)&&!protectedPoint([p.x,p.z])&&!parkingIndex.query(around([p.x,p.z],1)).some(a=>inArea([p.x,p.z],a));town.fonteviva={source:geo.source,origin:geo.origin,buildings:sourceBuildings.length,roads:geo.roads.length,lamps:lamps.length,trees:mappedPOIs.filter(o=>o.k==='tree').length,springs:mappedPOIs.filter(o=>o.k==='spring').map(o=>({name:o.name,x:o.p[0],z:o.p[1]})),rescueBase:geo.rescueBase,parkingAudit:PARKING_AUDIT};
+ town.underpassVisual=underpassVisual;town.cityRoutesNear=cityRoutesNear;town.fontePrivate=p=>privateIndex.query(around([p.x,p.z],1)).some(a=>inArea([p.x,p.z],a))&&roadClearance([p.x,p.z],1.6)&&!protectedPoint([p.x,p.z])&&!parkingIndex.query(around([p.x,p.z],1)).some(a=>inArea([p.x,p.z],a));town.fonteviva={source:geo.source,origin:geo.origin,buildings:sourceBuildings.length,roads:geo.roads.length,lamps:lamps.length,trees:mappedPOIs.filter(o=>o.k==='tree').length,springs:mappedPOIs.filter(o=>o.k==='spring').map(o=>({name:o.name,x:o.p[0],z:o.p[1]})),rescueBase:geo.rescueBase,parkingAudit:PARKING_AUDIT};
  const tiles=new Map(),wanted=new Set();let foregroundHidden=false;
  town.setForegroundHidden=hidden=>{foregroundHidden=hidden;for(const t of tiles.values())t.metadata?.foreground?.setEnabled(!hidden);};
  let lastKey='',pending=[],built=0;
@@ -404,9 +427,10 @@ export function attachFonteviva(B,scene,town){
   const roadList=roadIndex.query(b).filter(o=>owned(x,z,midpoint(o.a,o.b)));
   for(const o of buildingIndex.query(b))if(owned(x,z,center(o.b))){const f=o.b.maxZ<ALLEY.minZ+.5&&o.b.maxZ>ALLEY.minZ-25&&o.b.maxX>ALLEY.minX-12&&o.b.minX<ALLEY.maxX+12;building(f?fg:g,f?fr:r,o);}
   for(const o of drawPoiIndex.query(b))if(owned(x,z,o.p))furniture(g,l,o);
-  for(const o of barrierIndex.query(b))if(owned(x,z,midpoint(o.a,o.b)))drawBarrier(g,o);
-  for(const o of waterWallIndex.query(b))if(owned(x,z,midpoint(o.a,o.b)))drawWaterWall(g,o);
-  for(const o of kerbIndex.query(b))if(owned(x,z,midpoint(o.a,o.b)))drawParkKerb(g,o);
+  for(const o of barrierIndex.query(b))if(owned(x,z,midpoint(o.a,o.b))&&!tunnelAt(...midpoint(o.a,o.b),false,.2,1.4))drawBarrier(g,o);
+  for(const o of railWallIndex.query(b))if(owned(x,z,midpoint(o.a,o.b)))drawBarrier(g,o);
+  for(const o of waterWallIndex.query(b))if(owned(x,z,midpoint(o.a,o.b))&&!tunnelAt(...midpoint(o.a,o.b),false,.2,1.4))drawWaterWall(g,o);
+  for(const o of kerbIndex.query(b))if(owned(x,z,midpoint(o.a,o.b))&&!tunnelAt(...midpoint(o.a,o.b),true,.2,1.4))drawParkKerb(g,o);
   for(const o of bollardIndex.query(b))if(owned(x,z,o.p))g.cube(o.p[0],.39,o.p[1],.22,.78,.22,col('#777c78'));
   for(const story of [HOME,AURORA,OFFICE])if(owned(x,z,[story.door.x,story.door.z]))storyDoor(g,story);
   const holder=new B.TransformNode('Fonteviva tile '+key,scene);holder.parent=root;groundTile(B,scene,holder,b,key);
@@ -430,7 +454,7 @@ export function attachFonteviva(B,scene,town){
  }
  // Preload one tile at the actual house before first street frame.
  updateTileFocus(town.spawn);
- town.streamFonteviva=updateTileFocus;town.fontevivaStats=()=>({loadedTiles:tiles.size,builtTiles:built,queuedTiles:pending.length,totalBuildings:sourceBuildings.length,totalRoads:geo.roads.length,collisionStrips:mappedSolids.length,walkRoutes:routeCandidates.length,anchor:'Via Alessandro Manzoni / Via Vittorio Veneto',legacyPocket:false,opaqueGroundSurfaces:tiles.size,overlaidGroundSurfaces:0,waterBarriers:waterWalls.length,parkKerbs:parkKerbs.length,mappedBollards:mappedBollards.length,...fonteAccessStats()});
+ town.streamFonteviva=updateTileFocus;town.fontevivaStats=()=>({loadedTiles:tiles.size,builtTiles:built,queuedTiles:pending.length,totalBuildings:sourceBuildings.length,totalRoads:geo.roads.length,collisionStrips:mappedSolids.length,walkRoutes:routeCandidates.length,anchor:'Via Alessandro Manzoni / Via Vittorio Veneto',legacyPocket:false,opaqueGroundSurfaces:tiles.size,overlaidGroundSurfaces:0,railwayWalls:rail.walls.length,railwayColliders:rail.solids.length,roadUnderpasses:UNDERPASSES.filter(t=>t.car).length,waterBarriers:waterWalls.length,parkKerbs:parkKerbs.length,mappedBollards:mappedBollards.length,...fonteAccessStats()});
  town.routeConfig=(start,goal)=>{
   
   const pad=26,b={minX:Math.max(geo.bounds.minX,Math.min(start.x,goal.x)-pad),maxX:Math.min(geo.bounds.maxX,Math.max(start.x,goal.x)+pad),minZ:Math.max(geo.bounds.minZ,Math.min(start.z,goal.z)-pad),maxZ:Math.min(geo.bounds.maxZ,Math.max(start.z,goal.z)+pad)};

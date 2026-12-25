@@ -1,4 +1,4 @@
-import {attachFonteviva,fonteParking,fonteTrafficLoops,fonteAmbulanceBase} from './fonteviva-r130.mjs?v=r134';
+import {attachFonteviva,fonteParking,fonteTrafficLoops,fonteAmbulanceBase} from './fonteviva-r130.mjs?v=r135';
 import {HOME,AURORA,RESCUE} from './fonte-viva-story-r132.mjs';
 import {createRoundedRoute} from './driving.mjs?v=r15';
 import {attachCarArt,smokeForCar} from './neighborhood-art.mjs?v=r35';
@@ -53,7 +53,7 @@ export function createNeighborhood(B,scene){
  }
  const allCars=[ownCar,...parked,...traffic],damageFX=new Map();
  for(const car of allCars)if(car!==ownCar)car.mesh.setEnabled(false);
- function carVisibility(focus){if(!focus)return;for(const car of allCars){const p=car.mesh.position,on=Math.hypot(focus.x-p.x,focus.z-p.z)<60;if(on)car.ensureArt?.();if(car.mesh.isEnabled(false)!==on)car.mesh.setEnabled(on);}}
+ function carVisibility(focus){if(!focus)return;for(const car of allCars){const p=car.mesh.position,on=Math.hypot(focus.x-p.x,focus.z-p.z)<60&&!town?.underpassVisual?.(p.x,p.z,true).covered;if(on)car.ensureArt?.();if(car.mesh.isEnabled(false)!==on)car.mesh.setEnabled(on);}}
  function update(dt,player,physics){
   dt=Math.min(.12,Math.max(0,Number(dt)||0));
   town?.streamFonteviva(player);

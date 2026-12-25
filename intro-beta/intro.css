@@ -433,3 +433,6 @@ body[data-intro-state=night] #view{visibility:hidden}
 
 /* R134: the same index button is a genuine boot-progress bar, then the original Inizia button. */
 #index-contents #startButton[data-loading="true"]{opacity:1;cursor:progress;background:linear-gradient(to right,#4b2943 0%,#4b2943 var(--load-progress,0%),#a99a9d var(--load-progress,0%),#a99a9d 100%);border-color:#765b69;color:#fff4ea;text-shadow:0 1px 2px #382837;transition:background .16s linear}
+
+/* In auto: stesso pannello GO, simbolo della prossima manovra. */
+#arcade-go[data-navigation=true] svg{width:24px;height:20px;transform:none}
