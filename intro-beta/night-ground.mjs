@@ -1,3 +1,4 @@
+import {paintIndoorMargin} from './indoor-backdrop-r138.mjs?v=r138';
 import {paintMirrorSeam} from '../demo-6/assets/dimensional-mirror-seam.mjs';
 import {CLOSE_START,ENDING_START,ENDING_END,finaleOpen} from './chapter-ending-r127.mjs';
 import {paintFallbackPull} from './lair-portal-r118.mjs';
@@ -657,6 +658,8 @@ export function createNightGround(kind,{onFinish=()=>{},onEvent=()=>{},onDialogu
   const scale=Math.min(width/W,height/H),side=(width-W*scale)*.5,top=(height-H*scale)*.5;
   g.save();rect(g,'#0a0b17',0,0,width,height);
   const isShop=kind==='ludubo'&&stage!=='departure';
+  const marginKind=isShop?'expert':kind==='portal'?'lair':['hangar-entry','hangar','board'].includes(stage)?'hangar':stage==='departure'?'cockpit':null;
+  if(marginKind)paintIndoorMargin(g,width,height,marginKind);
   if(side>.5&&isShop&&ready(art)){
    // Extend only the wood architecture at the sides; keep the authored
    // central staging and the intentional upper/lower narrative bands.

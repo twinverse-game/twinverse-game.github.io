@@ -1,5 +1,5 @@
 import {createAmbulanceRouter,exportRouteMotion} from './ambulance-routing.mjs?v=r132';
-import {vehicleFootprint,footprintInside,footprintContact} from './driving.mjs?v=r71';
+import {vehicleFootprint,footprintInside,footprintContact} from './driving.mjs?v=r138';
 
 let navigator,bounds;
 self.onmessage=({data})=>{

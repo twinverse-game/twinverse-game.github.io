@@ -1,3 +1,4 @@
+import {createIndoorBackdrop} from './indoor-backdrop-r138.mjs?v=r138';
 import {DEMO6_HEALTH_SCALE} from './demo6-runtime-patches.mjs?v=r117';
 import {demo6DuelFrame} from './volta-camera.mjs?v=r132';
 /* Native Demo 6 continuation: its actual director, physics and renderer reuse
@@ -9,7 +10,7 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
  const portalFrame={posX:2.90,posY:1.55,posZ:-1.62,targetX:5.68,targetY:1.34,targetZ:.68,fovRadians:.88};
  let knobTime=0,knobClosed=false;
  let lockedDuel=null;
- let stage,director,audio,ownedAudio=false,active=false,failed=false,ready=false,completed=false,hud=null,tick=0,pendingA=false,pendingB=false,pendingGrapple=false,heldA=false,heldB=false,bDown=0,error=null;
+ let stage,director,audio,indoorBackdrop,ownedAudio=false,active=false,failed=false,ready=false,completed=false,hud=null,tick=0,pendingA=false,pendingB=false,pendingGrapple=false,heldA=false,heldB=false,bDown=0,error=null;
  const stopped=()=>!active||!ready||isPaused()||completed||failed||document.hidden;
  const clear=()=>{pendingA=pendingB=pendingGrapple=heldA=heldB=false;bDown=0;duel?.reset();};
  const sound=()=>{
@@ -29,7 +30,7 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
    audio=new Audio();const shared=audioContext();if(shared)audio.ctx=shared;
    audio.muted=isMuted();
    director=new Director(audio);
-   stage=new Stage(canvas,audio,engine);
+   stage=new Stage(canvas,audio,engine);if(stage.scene&&stage.camera)indoorBackdrop=createIndoorBackdrop(B,stage.scene,stage.camera,canvas);
    return true;
   }catch(e){failed=true;error=e;console.error('Continuazione della tana non disponibile',e);return false;}
  }
@@ -46,7 +47,7 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
   active=false;lockedDuel=null;clear();ready=false;completed=false;
   delete document.body.dataset.state;
   if(director){window.__twinVerseEntrance.disposeEntrance(director);window.__twinVerseGrapple.reset(director);}
-  stage?.dispose();
+  stage?.dispose();indoorBackdrop=null;
   if(audio?.ctx&&ownedAudio)audio.ctx.close().catch(()=>{});
   ownedAudio=false;stage=director=audio=hud=null;
   failed=false;error=null;
@@ -92,6 +93,7 @@ export function createDemo6Continuation({B,engine,canvas,audioContext,onHud,onFa
   window.__twinVerseEntrance.tickEntrance(director,stage.isReady);
   if(stage.isReady){
    try{
+    indoorBackdrop?.update(director.levelId===1||String(director.cameraProfile).startsWith('INDOOR')?'lair':null,stage.currentFov);
     if(director.phase===4&&director.cameraProfile==='INDOOR_DUEL'){
      lockedDuel??=demo6DuelFrame(canvas.clientWidth/Math.max(1,canvas.clientHeight));
      // Keep the real physics body within the same screen edges as the sprite.

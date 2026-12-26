@@ -1,5 +1,5 @@
-import {HOME,AURORA,OFFICE} from './fonte-viva-story-r132.mjs';
-import {aftermathPaths,getAftermathRoles,aftermathAggression} from './after-aurora.mjs?v=r132';
+import {HOME,AURORA,OFFICE} from './fonte-viva-story-r132.mjs?v=r138';
+import {aftermathPaths,getAftermathRoles,aftermathAggression} from './after-aurora.mjs?v=r138';
 import {createStreetEncounters} from './street-encounters.mjs?v=r31';
 import {createDriverNpc} from './driver-npc.mjs?v=r130';
 import {createAmbulanceActors} from './ambulance-actors.mjs?v=r95';
@@ -70,7 +70,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
  // A route is the identity of a resident, not the sprite slot. The camera has a
  // smaller visible radius than this safe band even at full car speed. A change
  // in the 'nearest routes' result cannot remove a character from the screen.
- const APPEAR_OUTSIDE=36,KEEP_UNTIL=72,POPULATION_MAX=28,CONTACT_RADIUS=.68;
+ const APPEAR_OUTSIDE=36,KEEP_UNTIL=72,POPULATION_MAX=36,CONTACT_RADIUS=.68;
  const residentProfiles={quiet:new Map(),aftermath:new Map()};
  const speaker={id:'passante',name:'Passante',portrait:'./narrator-portrait.svg?v=r47'};
  const residentKey=r=>r.key??`${r.a.x},${r.a.z}:${r.b.x},${r.b.z}`;
@@ -221,13 +221,13 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   }
   // Prepopulate the next streets outside the camera, so new people enter the
   // view naturally instead of appearing on the opposite sidewalk.
-  const routes=unique([...around(focus,16),...[[32,0],[-32,0],[0,32],[0,-32]].flatMap(([x,z])=>around({x:focus.x+x,z:focus.z+z},9))]);
+  const density=town.cityDensity?.(focus)??.6;const routes=unique([...around(focus,22),...[[32,0],[-32,0],[0,32],[0,-32]].flatMap(([x,z])=>around({x:focus.x+x,z:focus.z+z},12))]);
   const point=r=>cache.get(residentKey(r))?.pos??mix(r.a,r.b,r.offset);
-  routes.sort((a,b)=>dist(point(a),focus)-dist(point(b),focus));
+  routes.sort((a,b)=>dist(point(a),focus)-dist(point(b),focus)+12*((town.cityDensity?.(point(b))??density)-(town.cityDensity?.(point(a))??density)));
   let count=walkers.slice(n,spots.length).filter(p=>p.state!=='off').length;
   // Initial entry (or intentional far teleport) has no preceding visible frame.
   // Subsequent updates add actors only beyond the visible safety band.
-  const limit=first?14:POPULATION_MAX;
+  const localMax=riot?POPULATION_MAX:(density<.065?0:Math.round(2+density*32));const limit=first?Math.min(localMax,Math.round(2+density*23)):localMax;
   for(const r of routes){
    if(count>=limit)break;
    const key=residentKey(r),saved=cache.get(key),p=point(r),gap=dist(p,focus);
@@ -388,7 +388,7 @@ export function createPedestrianRescue(B,scene,town,{getVehicle,walkable,caption
   if(workerDisabled||typeof Worker==='undefined'||!routeShapes)return null;
   if(worker)return worker;
   try{
-   worker=new Worker(new URL('./ambulance-worker-r126.mjs?v=r132',import.meta.url),{type:'module'});
+   worker=new Worker(new URL('./ambulance-worker-r126.mjs?v=r138',import.meta.url),{type:'module'});
    worker.onmessage=({data})=>{
     const job=routeJob;if(!job||data.id!==job.id)return;
     if(data.failed){disableWorker();return;}

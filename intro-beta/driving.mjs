@@ -6,7 +6,7 @@ const defaults=Object.freeze({
  forwardAccel:7.8,reverseAccel:5.0,brake:13.6,coast:3.85,
  maxSteerRate:2.85,turnRadius:1.88,steerDeadzone:.055,pedalDeadzone:.045,
  maxStep:1/120,maxFrame:.12,
- minDamageSpeed:1.55,impactCooldown:.32
+ minDamageSpeed:1.55,impactCooldown:.32,damageResistance:1
 });
 const sat=(n)=>Math.max(-1,Math.min(1,Number.isFinite(n)?n:0));
 const finite=(n,fallback=0)=>Number.isFinite(n)?n:fallback;
@@ -66,7 +66,7 @@ function recordImpact(car,kind,force,id,threshold,now,cooldown){
  if(!state||state.hp<=0||force<threshold||now-state.lastAt<cooldown)return false;
  const damage=Math.min(62,Math.round((force-.97)**1.39*3.9*(weight[kind]??1)));
  if(damage<1)return false;
- state.hp=Math.max(0,state.hp-damage);
+ state.hp=Math.max(0,state.hp-damage/Math.max(1,state.rules.damageResistance));
  state.lastAt=now;
  state.last=Object.freeze({serial:++state.serial,kind,force,id:id??null});
  if(!state.hp)car.speed=0;
@@ -113,14 +113,14 @@ export function createDrive(spawn={},options={}){
  const car={
   owned:spawn.owned,usable:spawn.usable===true,hull:vehicleHull(spawn),
   get damageStage(){return state.hp<=0?3:state.hp<=40?2:state.hp<76?1:0;},
-  get condition(){return state.hp;},
+  get condition(){return Math.ceil(state.hp);},
   restoreCondition(hp){state.hp=Math.round(Math.max(0,Math.min(100,finite(hp,100))));this.stop();},
   get smoke(){return state.hp<=40;},
   get immobilized(){return state.hp<=0;},
   get lastImpact(){return state.last;},
   // Optionally apply an impact from an independently driven traffic actor.
   takeImpact(force,kind='car',id=null){return recordImpact(this,kind,Math.max(0,finite(force)),id,rules.minDamageSpeed,state.age,rules.impactCooldown);},
-  takeArcadeHit(){if(state.hp<=0)return false;state.hp=Math.max(0,state.hp-13);state.last=Object.freeze({serial:++state.serial,kind:'arcade',id:null});if(!state.hp)car.speed=0;return true;},
+  takeArcadeHit(){if(state.hp<=0)return false;state.hp=Math.max(0,state.hp-13/Math.max(1,rules.damageResistance));state.last=Object.freeze({serial:++state.serial,kind:'arcade',id:null});if(!state.hp)car.speed=0;return true;},
   x:finite(spawn.x),z:finite(spawn.z),yaw:normalized(finite(spawn.yaw)),speed:0,collided:false,contact:null,
   get direction(){return Math.abs(this.speed)<.035?0:Math.sign(this.speed)},
   stop(){this.speed=0;this.collided=false;this.contact=null;return this;},
@@ -156,7 +156,7 @@ export function createDrive(spawn={},options={}){
     const ox=this.x,oz=this.z;
     const blocker=response(canMove(ox+dx,oz+dz,nextYaw,this));
     if(!blocker){
-      this.x+=dx;this.z+=dz;this.yaw=nextYaw;
+      this.x+=dx;this.z+=dz;this.yaw=nextYaw;rules.onPose?.(this);
       continue;
     }
     this.collided=true;this.contact=blocker;
@@ -172,7 +172,7 @@ export function createDrive(spawn={},options={}){
       hit(contactForce??pace);this.speed=0;break;
     }
     if(turn&&can(ox+legacyX,oz+legacyZ,oldYaw)){
-      this.x+=legacyX;this.z+=legacyZ;
+      this.x+=legacyX;this.z+=legacyZ;rules.onPose?.(this);
       this.speed*=Math.exp(-2.1*t);
       hit(contactForce??pace*.3);
       if(this.immobilized)break;
@@ -180,8 +180,8 @@ export function createDrive(spawn={},options={}){
     }
     if(can(ox,oz,nextYaw))this.yaw=nextYaw;
     dx=Math.sin(this.yaw)*distance;dz=Math.cos(this.yaw)*distance;
-    const updateX=()=>{if(dx&&can(this.x+dx,this.z,this.yaw))this.x+=dx;};
-    const updateZ=()=>{if(dz&&can(this.x,this.z+dz,this.yaw))this.z+=dz;};
+    const updateX=()=>{if(dx&&can(this.x+dx,this.z,this.yaw)){this.x+=dx;rules.onPose?.(this);}};
+    const updateZ=()=>{if(dz&&can(this.x,this.z+dz,this.yaw)){this.z+=dz;rules.onPose?.(this);}};
     if(Math.abs(dx)>=Math.abs(dz)){updateX();updateZ();}else{updateZ();updateX();}
     // Drag, not a ricochet. Preserve the tangential portion whenever a wall only
     // blocks one axis. A completely blocked pose slows to a crawl, never accelerates

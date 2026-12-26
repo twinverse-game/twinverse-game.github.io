@@ -1,4 +1,4 @@
-import {AURORA,AFTER_SPAWN,OFFICE,streetGuide} from './fonte-viva-story-r132.mjs';
+import {AURORA,AFTER_SPAWN,OFFICE,streetGuide} from './fonte-viva-story-r132.mjs?v=r138';
 // Story aftermath dressing on the real road/sidewalks, with no replaced street.
 export const workDoor=OFFICE;
 export const afterAuroraSpawn=AFTER_SPAWN;
@@ -22,7 +22,7 @@ export function createAfterAurora(B,scene,town,{minimal=false}={}){
  const M=B.MeshBuilder, C=x=>B.Color3.FromHexString(x);
  const mat=(name,color,light=null)=>{const a=new B.StandardMaterial(name,scene);a.diffuseColor=C(color);if(light)a.emissiveColor=C(light);a.specularColor=B.Color3.Black();a.backFaceCulling=false;return a;};
  const rock=mat('Aurora · cemento freddo','#747175'),chip=mat('Aurora · mattone','#77534e'),cut=mat('Aurora · fondo della faglia','#211e24','#19161a'),lip=mat('Aurora · bordo slabbrato','#504b51'),iron=mat('Aurora · ferro torto','#3e4544'),wood=mat('Aurora · frammenti di assi','#94795e'),red=mat('Aurora · nastro sporco','#994e58','#3c1822');
- const batches=new Map(),foreground=new B.TransformNode('Via Volta · facciata davanti alla camera',scene);foreground.parent=root;
+ const batches=new Map(),foreground=new B.TransformNode('Via Nikola Tesla · facciata davanti alla camera',scene);foreground.parent=root;
  let cutawayPart=false;
  function box(label,m,x,y,z,w,h,d,yaw=0,tilt=0){
   const q=M.CreateBox(label,{width:w,height:h,depth:d},scene);q.material=m;q.position.set(x,y,z);q.rotation.set(tilt,yaw,tilt*.5);

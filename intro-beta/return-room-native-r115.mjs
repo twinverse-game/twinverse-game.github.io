@@ -1,3 +1,4 @@
+import {createIndoorBackdrop} from './indoor-backdrop-r138.mjs?v=r138';
 import {paintDemo6RingGlyph} from './demo6-floor-ring.mjs?v=r125';
 import {bedroomSeat} from '../demo-6/assets/room-r1.js';
 import {preloadReturnArt} from './lair-portal-r118.mjs';
@@ -17,14 +18,14 @@ function world(a,isEvy=false){
  return {x,y:0,z,facing,moveDir:facing,anim:a.moving?'Walk':'Idle'};
 }
 export function attachOriginalLair({B,engine,canvas}){
- let stage,director,error=false,artReady=false,focus=0,lastClock=null,lastMode=null,modeAt=0,doorSeam=null;
+ let stage,director,indoorBackdrop,error=false,artReady=false,focus=0,lastClock=null,lastMode=null,modeAt=0,doorSeam=null;
  const clockAfterPickup=clock=>clamp((clock-modeAt)/.9);
  function preload(){
   if(stage||error)return;
   try{
    const {Stage,Director,Audio}=B.Demo6;
    const audio=new Audio();audio.muted=true;
-   stage=new Stage(canvas,audio,engine);
+   stage=new Stage(canvas,audio,engine);if(stage.scene&&stage.camera)indoorBackdrop=createIndoorBackdrop(B,stage.scene,stage.camera,canvas);
    director=new Director(audio);director.resetToPhase(5);
    preloadReturnArt().then(()=>{artReady=true},e=>{error=true;console.error('Sprite del portale non disponibili',e);});
   }catch(e){error=true;console.error('Tana originale non disponibile',e);}
@@ -79,7 +80,7 @@ export function attachOriginalLair({B,engine,canvas}){
    }
   }
   try{
-   stage.fonembaloFadeAlpha=0;stage.renderFrame(shot,1/60);
+   stage.fonembaloFadeAlpha=0;indoorBackdrop?.update('lair',c.fovRadians);stage.renderFrame(shot,1/60);
    // Copy before leaving the WebGL frame; the shared engine owns its buffer.
    g.drawImage(canvas,0,0,w,h);
    // Stage.projectWorldToScreen returns back-buffer pixels divided by the
@@ -98,6 +99,6 @@ export function attachOriginalLair({B,engine,canvas}){
    return true;
   }catch(e){error=true;console.error('Errore nella regia del rientro',e);return false;}
  }
- function dispose(){stage?.dispose();stage=director=null;error=artReady=false;focus=0;lastClock=null;lastMode=null;doorSeam=null;}
+ function dispose(){stage?.dispose();indoorBackdrop=null;stage=director=null;error=artReady=false;focus=0;lastClock=null;lastMode=null;doorSeam=null;}
  return {preload,paint,dispose,get doorSeam(){return doorSeam;},get pending(){return Boolean(stage&&(!stage.isReady||!artReady)&&!error);}};
 }

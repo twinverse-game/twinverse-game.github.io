@@ -17,9 +17,9 @@ export function viaVoltaCell(pose,progress,walkPhase,variant=0,face=1,armed=true
 }
 export function createViaVoltaSprite(B,scene,image,id,kit){
  const width=1.905,height=id===0?1.77:1.59,foot=110;
- const mesh=B.MeshBuilder.CreatePlane('Via Volta · tavola '+id,{width,height},scene);
- const tex=new B.DynamicTexture('Via Volta · fotogramma '+id,{width:w,height:h},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
- const mat=new B.StandardMaterial('Via Volta · pixel art '+id,scene);
+ const mesh=B.MeshBuilder.CreatePlane('Via Nikola Tesla · tavola '+id,{width,height},scene);
+ const tex=new B.DynamicTexture('Via Nikola Tesla · fotogramma '+id,{width:w,height:h},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
+ const mat=new B.StandardMaterial('Via Nikola Tesla · pixel art '+id,scene);
  tex.hasAlpha=true;mat.diffuseTexture=tex;mat.useAlphaFromDiffuseTexture=true;mat.emissiveColor=B.Color3.White();mat.disableLighting=true;
  mat.specularColor=B.Color3.Black();mat.alphaCutOff=.29;mat.transparencyMode=3;mesh.material=mat;mesh.isPickable=false;
  let last=null,stride=0,key='',face=id===0?1:-1;

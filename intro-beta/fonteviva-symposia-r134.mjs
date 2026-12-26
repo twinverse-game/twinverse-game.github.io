@@ -1,5 +1,6 @@
-import {FONTEVIVA as geo} from './fonteviva-map-r130.mjs';
-import {HOME,AURORA,OFFICE,ALLEY,RESCUE} from './fonte-viva-story-r132.mjs';
+import {URBAN_AREAS} from './fonteviva-urban-r136.mjs?v=r138';
+import {FONTEVIVA as geo} from './fonteviva-map-r130.mjs?v=r138';
+import {HOME,AURORA,OFFICE,ALLEY,RESCUE} from './fonte-viva-story-r132.mjs?v=r138';
 import {createDriverNpc} from './driver-npc.mjs?v=r130';
 
 // Optional pre-boato glimpses: the meeting positions are deterministic and
@@ -10,16 +11,16 @@ const speaker={id:'fonteviva-oratore',name:'Oratore',portrait:'./narrator-portra
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),P=q=>({x:q[0],z:q[1]});
 const pathTypes=new Set(['footway','path','cycleway','pedestrian']);
 const driveTypes=new Set(['motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','residential','unclassified','living_street','service','track','road']);
-const publicSpaces=geo.areas.filter(a=>['park','recreation_ground','village_green'].includes(a[0]));
+const publicSpaces=[...geo.areas.filter(a=>['park','recreation_ground','village_green'].includes(a[0])),...URBAN_AREAS.filter(a=>a.kind==='plaza').map(a=>['plaza',a.name,a.p,a.holes])];
 const waters=geo.areas.filter(a=>['water','basin','pond','riverbank'].includes(a[0]));
 const playgrounds=geo.areas.filter(a=>a[0]==='playground');
 const springs=geo.pois.filter(o=>o[1]==='spring').map(o=>P(o[3]));
 const parkSpecs=[
- {key:'manzoni',kind:'village_green',name:'',label:'Area verde presso via Alessandro Manzoni',target:{x:-234,z:-194},variant:2},
- {key:'marconi',name:'',target:{x:28,z:-111},variant:0}, // public park beside Via Guglielmo Marconi
+ {key:'manzoni',kind:'village_green',name:'',label:'Area verde presso via Italo Svevo',target:{x:-234,z:-194},variant:2},
+ {key:'marconi',name:'',target:{x:28,z:-111},variant:0}, // public park beside Via Antonio Meucci
  {key:'malpaghetto',name:'Parco Malpaghetto',target:{x:-315,z:105},variant:3},
- {key:'boccadoro',name:'Parco Boccadoro',target:{x:260,z:-109},variant:1},
- {key:'deledda',name:'Parco Deledda',target:{x:36,z:156},variant:2},
+ {key:'boccadoro',name:'Parco Fontechiara',target:{x:260,z:-109},variant:1},
+ {key:'deledda',name:'Parco Morante',target:{x:36,z:156},variant:2},
  {key:'trenzanesio',kind:'recreation_ground',name:'Parco Trenzanesio',target:{x:-470,z:-427},variant:0},
  {key:'santambrogio',name:"Parco Sant'Ambrogio",target:{x:-553,z:-260},variant:3} // reserve if a primary site is inaccessible
 ];
@@ -57,7 +58,7 @@ function buildMeeting(spec,town,walkable){
     const lectern=add(p,face.x*.63,face.z*.63),listeners=[add(p,face.x*2.15+cross.x*.83,face.z*2.15+cross.z*.83),add(p,face.x*2.35-cross.x*.82,face.z*2.35-cross.z*.82)];
     if(![p,lectern,...listeners].every(q=>inArea(q,area)))continue;
     const score=dist(p,spec.target)+Math.abs(offset-5.6)*2;
-    candidates.push({key:spec.key,name:spec.label||spec.name||'Parco presso via Marconi',variant:spec.variant,p,face,lectern,listeners,anchor,pathId:r.id,score,offset,cross});
+    candidates.push({key:spec.key,name:spec.label||spec.name||(spec.key==='marconi'?'Parco presso via Meucci':'Spazio pubblico del quartiere'),variant:spec.variant,p,face,lectern,listeners,anchor,pathId:r.id,score,offset,cross});
    }
   }
  }
@@ -76,12 +77,32 @@ function buildMeeting(spec,town,walkable){
  }
  return null;
 }
-export function selectFonteSymposia(town,walkable=()=>true){
- const out=[];for(const spec of parkSpecs){
-  const site=buildMeeting(spec,town,walkable);
-  if(site&&out.every(q=>dist(q.p,site.p)>125))out.push(site);
-  if(out.length>=6)break;
+function cornerMeeting(town,target,variant,walkable){
+ const routes=(town.cityRoutesNear?.(target,26)??[]).filter(r=>r.kind==='path'||r.kind==='sidewalk');
+ for(const r of routes){
+  const len=dist(r.a,r.b);if(len<3.6)continue;
+  const h={x:(r.b.x-r.a.x)/len,z:(r.b.z-r.a.z)/len},mid=add(r.a,h.x*len*.50,h.z*len*.50);
+  for(const side of [-1,1])for(const offset of [2.4,3.8,5.3]){
+   const n={x:-h.z*side,z:h.x*side},p=add(mid,n.x*offset,n.z*offset),face={x:-n.x,z:-n.z},cross={x:-face.z,z:face.x};
+   const lectern=add(p,face.x*.63,face.z*.63),listeners=[add(p,face.x*1.6+cross.x*.83,face.z*1.6+cross.z*.83),add(p,face.x*1.6-cross.x*.82,face.z*1.6-cross.z*.82)];
+   const safe=q=>!town.fontePrivate?.(q)&&!town.pedestrianRoad?.(q)&&town.nearRoads?.({minX:q.x-4,maxX:q.x+4,minZ:q.z-4,maxZ:q.z+4}).every(road=>dist(q,closest(q,P(road.a),P(road.b)))>road.w/2+.92)!==false&&walkable(q)&&!storyPoints.some(a=>dist(a,q)<minStoryDistance)&&!waters.some(a=>inArea(q,a))&&!playgrounds.some(a=>inArea(q,a));
+   const points=[p,lectern,...listeners];if(!points.every(q=>[[0,0],[.28,0],[-.28,0],[0,.28],[0,-.28]].every(([x,z])=>safe(add(q,x,z)))))continue;
+   if(![0,.25,.5,.75,1].every(t=>safe(add(mid,(p.x-mid.x)*t,(p.z-mid.z)*t))))continue;
+   const box=[[-4,-4],[4,-4],[4,4],[-4,4],[-4,-4]].map(([x,z])=>[p.x+x,p.z+z]);
+   return {key:'angolo-'+Math.round(p.x)+'-'+Math.round(p.z),name:'Incontro di quartiere',variant,p,face,lectern,listeners,anchor:mid,pathId:r.key,area:['plaza','',box,[]]};
+  }
  }
+ return null;
+}
+export function selectFonteSymposia(town,walkable=()=>true){
+ const out=[],addSite=site=>{if(site&&out.every(q=>dist(q.p,site.p)>82)){out.push(site);return true;}return false;};
+ for(const spec of parkSpecs)addSite(buildMeeting(spec,town,walkable));
+ const additional=publicSpaces.map((area,i)=>{const b=bounds(area),target={x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2};return {key:'piazza-parco-'+i,name:area[1],kind:area[0],target,variant:i%4,rank:town.cityDensity?.(target)??Math.max(0,1-Math.hypot(target.x+90,target.z+60)/750)};}).filter(s=>s.rank>.25).sort((a,b)=>b.rank-a.rank);
+ for(const spec of additional){if(out.length>=13)break;addSite(buildMeeting(spec,town,walkable));}
+ // Populate central street corners without blocking the footway or a crossing.
+ const targets=[];for(let z=-510;z<=510;z+=105)for(let x=-560;x<=440;x+=105){const p={x,z};targets.push({p,rank:town.cityDensity?.(p)??Math.max(0,1-Math.hypot(x+90,z+60)/600)});}
+ targets.push({p:{x:-520,z:835},rank:.92});targets.sort((a,b)=>b.rank-a.rank);
+ for(const [i,t] of targets.entries()){if(out.length>=18)break;if(t.rank<.26||out.some(q=>dist(q.p,t.p)<65))continue;addSite(cornerMeeting(town,t.p,i%4,walkable));}
  return out;
 }
 export function createFonteSymposia(B,scene,town,{walkable=()=>true,caption=()=>{}}={}){

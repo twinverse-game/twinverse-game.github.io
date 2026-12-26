@@ -11,10 +11,10 @@ export function drawVoltaWalk(c,id,dir,frame,held){
 const size=64;
 export const validateVoltaOverhead=a=>a?.naturalWidth===size*10&&a?.naturalHeight===size*16;
 export function createVoltaOverhead(B,scene,image,id,prone=false,gear=null){
- const mesh=B.MeshBuilder.CreatePlane(prone?'Via Volta · a terra':'Via Volta · otto direzioni',{size:prone?1.90:1.55},scene);
+ const mesh=B.MeshBuilder.CreatePlane(prone?'Via Nikola Tesla · a terra':'Via Nikola Tesla · otto direzioni',{size:prone?1.90:1.55},scene);
  mesh.rotation.x=Math.PI/2;mesh.isPickable=false;
- const tex=new B.DynamicTexture('Via Volta · dall’alto',{width:size,height:size},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
- const mat=new B.StandardMaterial('Via Volta · dall’alto',scene);
+ const tex=new B.DynamicTexture('Via Nikola Tesla · dall’alto',{width:size,height:size},scene,false,B.Texture.NEAREST_SAMPLINGMODE);
+ const mat=new B.StandardMaterial('Via Nikola Tesla · dall’alto',scene);
  tex.hasAlpha=true;mat.diffuseTexture=tex;mat.useAlphaFromDiffuseTexture=true;mat.emissiveColor=B.Color3.White();mat.disableLighting=true;
  mat.specularColor=B.Color3.Black();mat.alphaCutOff=.42;mat.transparencyMode=1;mat.backFaceCulling=false;mesh.material=mat;
  let direction=id?6:2,stride=0,last=null,k='';

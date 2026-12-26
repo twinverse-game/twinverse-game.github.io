@@ -1,7 +1,7 @@
-import {FONTEVIVA as geo} from './fonteviva-map-r130.mjs';
+import {FONTEVIVA as geo} from './fonteviva-map-r130.mjs?v=r138';
 /** Fictional story doors attached to the existing OSM building outlines. No replacement street geometry. */
-export const HOME=Object.freeze({x:-200.02,z:-71.3,label:'Casa',building:'w250166908',sourceAddress:'Via Alessandro Manzoni 41',door:{x:-201.02,z:-71.3,yaw:Math.PI/2},park:{x:-192.25,z:-76.5,yaw:Math.PI}});
-export const AURORA=Object.freeze({x:-128.6,z:-167.65,label:'Caffè Aurora',building:'w250105882',sourceAddress:'Via Vittorio Veneto 24',door:{x:-128.62,z:-168.95,yaw:.19},park:{x:-138.6,z:-172.55,yaw:1.13}});
+export const HOME=Object.freeze({x:-200.02,z:-71.3,label:'Casa',building:'w250166908',fictionalAddress:'Via Italo Svevo 41',door:{x:-201.02,z:-71.3,yaw:Math.PI/2},park:{x:-192.25,z:-76.5,yaw:Math.PI}});
+export const AURORA=Object.freeze({x:-128.6,z:-167.65,label:'Caffè Aurora',building:'w250105882',fictionalAddress:'Via della Concordia 24',door:{x:-128.62,z:-168.95,yaw:.19},park:{x:-138.6,z:-172.55,yaw:1.13}});
 export const AFTER_SPAWN=Object.freeze({x:-129.2,z:-167.40});
 // Interim office: use the existing building across the street, never an invented footprint.
 export const OFFICE=Object.freeze({x:-129.15,z:-164.0,label:'Ufficio',building:'w250191773',door:{x:-128.9,z:-162.55,yaw:Math.PI-.24},exit:{x:-129.3,z:-165.0},park:{x:-136.25,z:-165.58,yaw:1.28}});

@@ -1,7 +1,7 @@
-import {ALLEY,HOME} from './fonte-viva-story-r132.mjs';
+import {ALLEY,HOME} from './fonte-viva-story-r132.mjs?v=r138';
 import {arcadeItems,paintObject} from './street-object-art.mjs?v=r64';
-import {createViaVoltaSprite} from './via-volta-sprites.mjs?v=r76';
-import {createVoltaOverhead} from './via-volta-overhead.mjs?v=r95';
+import {createViaVoltaSprite} from './via-volta-sprites.mjs?v=r138';
+import {createVoltaOverhead} from './via-volta-overhead.mjs?v=r138';
 export const alley=ALLEY;
 export const goHomePoint=Object.freeze({x:HOME.x,z:HOME.z,label:'Casa'});
 export const approachRadius=10.4,contactRadius=5.8;
@@ -240,14 +240,14 @@ export function createAlleyLogic({playerLeft=false}={}){
 }
 
 export function createAlleyEncounter(B,scene,town,{body,kits,overhead:overheadAtlas,overheadGear}){
- const root=new B.TransformNode('Via Volta · incontro sul marciapiede',scene);root.parent=town.root;
+ const root=new B.TransformNode('Via Nikola Tesla · incontro sul marciapiede',scene);root.parent=town.root;
  const avatars=body.map((sheet,id)=>createViaVoltaSprite(B,scene,sheet,id,kits[id]));
  const names=['Giulio','Ginetto'];
  const tops=names.map((_,i)=>createVoltaOverhead(B,scene,overheadAtlas,i,false,overheadGear));
  for(const q of tops)q.mesh.parent=root;
  const art=avatars.map((avatar,i)=>({avatar,speaker:{portrait:'./via-volta-r77-'+(i?'asse':'tubo')+'-volto.webp',name:names[i],id:'alley-'+i}}));
  const prone=names.map((_,i)=>createVoltaOverhead(B,scene,overheadAtlas,i,true));
- const ringMaterial=new B.StandardMaterial('Via Volta · preparazione attacco',scene);
+ const ringMaterial=new B.StandardMaterial('Via Nikola Tesla · preparazione attacco',scene);
  ringMaterial.emissiveColor=B.Color3.FromHexString('#f496dc');ringMaterial.disableLighting=true;
  const rings=names.map((n,i)=>{const ring=B.MeshBuilder.CreateTorus('Preavviso '+i,{diameter:.84,thickness:.045,tessellation:20},scene);
  ring.parent=root;ring.material=ringMaterial;ring.isPickable=false;return ring;});

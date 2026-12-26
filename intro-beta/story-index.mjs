@@ -3,7 +3,7 @@ export const GROUPS=[
  ['Introduzione',[
   ['wake','Il risveglio'],['room','La casa di Ignazio'],['street','Il quartiere'],['drive','Verso il lavoro'],
   ['cafe','Caffè Aurora'],['unrest','Il boato'],['aftermath','Dopo il boato'],['office','L’ufficio'],
-  ['return','Verso casa'],['brawl','I teppisti di Via Due Giugno'],['home','Di nuovo a casa'],['writing','La Lettera 22'],
+  ['return','Verso casa'],['brawl','I teppisti di Via della Costituzione'],['home','Di nuovo a casa'],['writing','La Lettera 22'],
   ['reveal','Prima scena di Evy'],['fight','Il Trio della Morte'],['boarding','L’imbarco'],['launch','Il decollo'],
   ['flight','La fuga nello spazio'],['arrive','Il pianetino tra gli asteroidi'],['port','La passerella del porto'],
   ['bunker','Arrivo da Chank-Cki X'],['deal','La trattativa'],['escape','La fuga dal bunker'],['warp','Il ritorno'],
